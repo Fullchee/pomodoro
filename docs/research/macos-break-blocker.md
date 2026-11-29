@@ -84,6 +84,12 @@ Reddit could not be fetched by the research tools. Reddit sentiment is **[unveri
 - **Time Out.** Offers "Disable switching apps", aimed at people who shut down to dodge a break ([Advanced](https://dejal.com/help/timeout/en/advanced.html)). How it works inside is **[unverified]**: it is closed source.
 - **Cold Turkey Frozen Turkey.** Locks, logs off or shuts down the account for the chosen time ([user guide](https://getcoldturkey.com/support/user-guide/)). How the macOS version keeps you out is **[unverified]**. One AlternativeTo user said it logged out only the admin account, not the others ([AlternativeTo](https://alternativeto.net/software/cold-turkey/about)).
 
+### Prototype result (2026-11-29, macOS 27.2.1, one screen)
+
+A borderless window at `CGShieldingWindowLevel()`, kiosk options and an active session event tap held for a full 60-second run. Nothing took the front. Blocked: Cmd+Tab, Cmd+Q/W/H/M, Cmd+Opt+Esc, Ctrl+Cmd+Q, the Touch ID button, Shift+Cmd+Q, Spotlight, the Mission Control and Launchpad keys, hot corners, trackpad swipes, Notification Center, fast user switching and a power button tap. This settles the **[test]** rows above for this Mac. Still open: power button hold and SSH, which no app can block, plus multiple screens.
+
+The probe dropped every system-defined event, including volume. The real app should allow volume and brightness keys. Code, run log and verdict: branch `prototype/lock-probe`.
+
 ## 3. Privileged helper
 
 ### Options
