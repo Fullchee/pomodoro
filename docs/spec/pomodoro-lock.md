@@ -1,0 +1,161 @@
+# Pomodoro lock: spec and build plan
+
+Builds the [confirmed intent](../intent/pomodoro-lock.md). Background: [research](../research/macos-break-blocker.md). Written 2026-11-29.
+
+## Components
+
+| Component | Repo | Runs as | Owns |
+|---|---|---|---|
+| **Lock app** (`Pomodoro.app`) | pomodoro | Me, in the login session | Menu-bar timer, warnings, lock windows, Check-in picker, settings UI |
+| **Relauncher** | pomodoro | Me, LaunchAgent with KeepAlive | Restarting the lock app when it dies |
+| **Daemon** (`pomodorod`) | pomodoro | root, LaunchDaemon via `SMAppService` | Timeline, rules, tamper log, settings password hash, uploads, alerts |
+| **CLI** (`pomo`) | pomodoro | Me | Agent and terminal entry point; talks to the daemon |
+| **Worker routes** | journal | Cloudflare Worker | Storage in D1, calendar busy times, shared timeline for the phone |
+| **Dashboard and Target measure** | journal | Expo web and Android | Stats |
+| **Orca blocker** | journal | Android Accessibility service | Blocking Orca during breaks, auto-start on the phone |
+
+The daemon is the only writer of the timeline. The app and the CLI send it requests over XPC (a Mach service the daemon registers) and render what it returns. The daemon can't draw UI, so a lock with no app running counts as tampering (trigger 1).
+
+## Rules
+
+All of these are constants in one Swift file, `Rules.swift`. Constants marked **fixed** have no setting. The rest are settings behind the password.
+
+| Rule | Value | Kind |
+|---|---|---|
+| Section length | 10–45 min | **fixed** |
+| Break length | 5 min after a section ≤ 30 min, 10 min after a longer one | setting |
+| Warning | 5 min, stronger at 1 min, 10 s countdown | setting |
+| Call delay cap | 30 min, then lock anyway | setting |
+| Idle that counts as a break | ≥ the break length with no input | setting |
+| Check-in prompt | at most once every 2 hours, skippable | setting |
+| Storm or Rain cap | sections ≤ 25 min while the Day's newest Check-in is Rain or Storm | setting |
+| Tamper penalty | +5 min on the next break per tamper event, up to 30 min | setting |
+| Calendar gap | sections end ≥ 5 min before an event | setting |
+
+## State model
+
+```mermaid
+stateDiagram-v2
+  [*] --> Idle
+  Idle --> Working: auto-start, pomo start, or plan
+  Working --> Warning: 5 min left
+  Warning --> CallHold: section ends during a call
+  CallHold --> Break: call ends or cap reached
+  Warning --> Break: section ends (missed)
+  Working --> Break: pomo done (finished early)
+  Warning --> Break: pomo done (finished early)
+  Working --> Idle: idle ≥ break length (counts as a break)
+  Break --> Working: next section in the plan
+  Break --> Idle: no sections left
+```
+
+- **Section**: one unit of work with a label, planned minutes and an outcome: `done` (finished early or on time) or `missed` (the lock came down first).
+- **Plan**: an ordered list of sections for one task. A manual or auto-started session is a plan of one section, labelled from its Check-in or "Untitled".
+- **No extension path**: no state transition adds time to a section. Re-planning creates a new plan after the break.
+- **Clock**: every duration is measured with `mach_continuous_time`, which keeps running in sleep. The wall clock only stamps events. A gap between the two is trigger 4.
+- **Auto-start**: when I'm in Idle, active (input in the last minute), and the calendar shows no event now, the daemon starts a 25-minute section (or the Storm/Rain cap if lower), clipped to the next event.
+
+## CLI (`pomo`)
+
+The agent-facing contract. Every command prints JSON with `--json`.
+
+| Command | Does |
+|---|---|
+| `pomo status` | Current state, section, time left, next break |
+| `pomo context` | What an agent needs to plan: busy times for today, the Day's newest Check-in zone, the last 30 days of planned vs. actual per section |
+| `pomo plan <file\|->` | Starts a plan from JSON: `{"task": "...", "sections": [{"label": "...", "minutes": 20}]}`. Rejects the whole plan if any section breaks a rule, and says which rule. |
+| `pomo start [--minutes N] [--label "..."]` | One-section plan. Same checks. |
+| `pomo done` | Ends the current section as `done` and starts its break now |
+| `pomo settings` | Opens the settings UI; changes need the password |
+
+No `extend`, `skip`, `stop` or `pause` command exists.
+
+**Agent skill**: a Claude skill, `plan-pomodoro`, in this repo. It runs `pomo context`, splits the task into logical sections that fit the rules and the calendar, shows me the plan, then runs `pomo plan`. After a missed section, it asks how much is left and re-plans.
+
+## Mac lock
+
+Proven by the [lock prototype](../research/macos-break-blocker.md#prototype-result-2026-11-29-macos-2721-one-screen) (branch `prototype/lock-probe`).
+
+- **Windows**: one borderless window per screen at `CGShieldingWindowLevel()`, `[.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]`, rebuilt on screen changes.
+- **Kiosk options**: `hideDock`, `hideMenuBar`, `disableProcessSwitching`, `disableForceQuit`, `disableSessionTermination`, `disableAppleMenu`, `disableHideApplication`.
+- **Event tap**: drops every key event except volume and brightness. Needs Accessibility for the lock app.
+- **Front check**: re-activates on `didResignActive` or another app's activation, and logs each one as trigger 6.
+- **Self-test**: on launch, after an OS update and after a screen change, the app shows a 1-second invisible lock and checks every screen is covered and the tap is on. Failure is trigger 7.
+- **Lock screen content**: countdown, the section label, "Section ran out of time" when missed, and the Check-in picker when due.
+
+## Call detection
+
+1. **Device level**: `kAudioDevicePropertyDeviceIsRunningSomewhere` on input devices, and `kCMIODevicePropertyDeviceIsRunningSomewhere` on cameras.
+2. **Process level**: CoreAudio process objects name the apps using the mic. An allow-list of dictation apps (Wispr Flow, macOS Dictation, Hex) doesn't count as a call.
+3. **Hold**: a section that ends during a call waits in CallHold until the call ends or the cap is reached. The hold is logged, not alerted.
+
+## Tamper handling
+
+| # | Trigger | Detected by |
+|---|---|---|
+| 1 | App killed during a break | Daemon sees the app's XPC connection drop in Break |
+| 2 | Helper unloaded or deleted | Missed healthchecks.io ping |
+| 3 | App uninstalled | Missed ping |
+| 4 | Clock or time zone changed | Wall-clock vs. monotonic gap > 2 min; `NSSystemClockDidChange` |
+| 5 | Shutdown or restart during a break | Daemon finds an unfinished break at boot |
+| 6 | Lock escaped | Front check in the app |
+| 7 | Self-test failed | App reports to the daemon |
+| 8 | Wrong password 3 times | Daemon counter |
+| 9 | Network blocked | Missed ping while awake and online |
+
+- **Log**: append-only SQLite file in `/Library/Application Support/Pomodoro/`, root-owned, readable by me.
+- **Push alerts**: the daemon posts to an ntfy topic the password holder subscribes to. The topic name is the secret, stored in the daemon's root-owned config.
+- **Missed pings**: the daemon pings healthchecks.io every 5 minutes while awake and logged in. The check pauses through sleep using healthchecks' grace period plus a `/start` ping on wake.
+- **Password**: set once by the holder. Stored as a salted PBKDF2 hash in the daemon's config, not the Keychain, so my login can't read or replace it.
+
+## Journal changes
+
+Uploads use the Macs' existing Access service token. Access admits that token per path, so each new `/mac` path needs adding to the Access policy (`scripts/owner-gate.sh`).
+
+| Change | Detail |
+|---|---|
+| **Migration `0013_pomodoro.sql`** | `pomodoro_sections` (id, client_id, device, plan_id, task, label, planned_minutes, started_at, ended_at, outcome) and `pomodoro_events` (id, client_id, device, at, type, detail). `client_id` makes uploads idempotent. |
+| **`POST /api/pomodoro/mac`** | Batch upload of sections and events, `authorizeWriter`, like `/api/screen-time/mac` |
+| **`GET /api/plan/busy/mac`** | Busy times for the daemon's auto-start and `pomo context`. Today `/api/plan/busy` is owner-only (`authorize`). |
+| **`POST /api/check-ins/mac`** | Saves a Check-in from the lock screen: score, zone, `doing` = section label |
+| **`GET` and `POST /api/pomodoro/now`** | The shared timeline: the current section or break. The phone reads it, and the phone and Mac claim it on start. |
+| **Dashboard** | Breaks taken, focus minutes, on-time rate, planned vs. actual, tamper events |
+| **Target measure** | `focus-time`, like `screen-time` (rebuilds `goal_targets` for the CHECK) |
+| **Glossary** | Add **Section**, **Plan** (check for a clash with "Plan the day"), **Break** |
+
+## Android companion
+
+- **Blocker**: an `AccessibilityService` in `modules/journal-android` watches the foreground app. When Orca opens during a break, it shows a full-screen activity with the countdown, then sends me home.
+- **Auto-start**: Orca opens with no section running → `POST /api/pomodoro/now` claims a 25-minute section.
+- **Sync**: polls `/api/pomodoro/now` every 30 s while Orca is open, and receives an FCM push on change if polling proves too slow.
+- **Tampering**: the service being turned off, or the app being force-stopped, posts an event on next launch, and the Worker sends the ntfy alert.
+
+## Build plan
+
+Each milestone ends with something I can use daily.
+
+| # | Milestone | Repo | Done when |
+|---|---|---|---|
+| **M1** | **Lock and timer, app only.** State model, rules, menu-bar timer, warning, lock, `done`, sleep as break, self-test. Manual start. | pomodoro | I use it for a day with manual starts, and every break locks |
+| **M2** | **Daemon, relauncher and CLI.** XPC, timeline moves to the daemon, `pomo status/start/done/plan`, settings password. | pomodoro | Killing the app relaunches it into the lock; `pomo plan` runs a 3-section plan |
+| **M3** | **Calls, idle and local auto-start.** Mic and camera detection with the dictation allow-list, CallHold, idle as break, auto-start without the calendar. | pomodoro | A Zoom call delays the lock; walking away counts as a break |
+| **M4** | **Tampering.** Tamper log, all 9 triggers, penalty, ntfy, healthchecks. | pomodoro | Each trigger, fired by hand, reaches the holder's phone |
+| **M5** | **Journal sync.** Migration, `/mac` routes, uploads with an offline queue, calendar-aware auto-start, Check-in picker. | both | A day's sections appear in D1; a lock-screen Check-in shows in the Journal |
+| **M6** | **Agent planning.** `pomo context`, `plan-pomodoro` skill, Storm/Rain cap, re-plan after a miss. | pomodoro | An agent plans and starts a task around a meeting |
+| **M7** | **Dashboard and Target.** | journal | The week's stats show on the phone |
+| **M8** | **Android companion.** Shared timeline, Orca blocker, phone auto-start. | journal | Orca is blocked on the phone during a Mac break |
+
+## Testing
+
+- **Core logic**: the state model, rules and plan checks are a Swift package with no AppKit, tested with Swift Testing. A fake clock drives sleep, clock changes and call holds.
+- **Daemon**: XPC contract tests against the core with a fake transport.
+- **Lock**: the self-test is the automated check. Manual escape runs repeat the prototype's list on each macOS major version and with 2 screens.
+- **Journal**: Worker route tests in `worker/test`, like `screen-time`.
+
+## Open questions
+
+- **Signing:** do the `SMAppService` daemon and agent load with an Apple Development certificate on my Mac, or do they need Developer ID and notarization? Answer it at the start of M2.
+- **Auto-start hours:** should auto-start run outside work hours, such as evenings and weekends? The intent says always.
+- **Offline phone and Mac:** both could start a section while offline, giving two claims. Proposal: the earlier `started_at` wins, and the other device's section becomes a plain log entry.
+- **Orca's Android package name:** check it on the phone.
+- **"Plan" in the Journal:** the name may clash with "Plan the day". If so, pick another name in the Glossary.
