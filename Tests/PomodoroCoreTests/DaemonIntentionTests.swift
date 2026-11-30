@@ -67,6 +67,18 @@ internal struct DaemonIntentionTests {
   }
 
   @Test
+  internal func anIdleIntentionNamesTheUploadedTask() async throws {
+    let daemon = try await syncing()
+    _ = await daemon.poll(.quiet)
+    _ = await daemon.app(.setIntention("Inbox zero"))
+    _ = await daemon.cli(.start(minutes: 10, label: nil))
+    _ = await daemon.cli(.done)
+    await daemon.service.deliver()
+    let sections = try bodies(daemon.http, kUploadPath).flatMap { ($0["sections"] as? [[String: Any]]) ?? [] }
+    #expect(sections.map { $0["task"] as? String } == ["Inbox zero"])
+  }
+
+  @Test
   internal func idleIntentionSurvivesTheRulesReset() async throws {
     let daemon = try Harness()
     _ = await daemon.app(.setIntention("Inbox zero"))

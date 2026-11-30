@@ -30,7 +30,7 @@ extension DaemonService {
     }
     do {
       let events = try state.timeline.start(plan, at: clock.now, autoStarted: autoStarted)
-      state.journal.planStarted(task: plan.task)
+      state.journal.planStarted(task: Status(state.timeline, at: clock.now).section?.task ?? plan.task)
       record(events, autoStarted: autoStarted, in: &state)
       return nil
     } catch .invalidPlan(let reason) {

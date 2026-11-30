@@ -16,6 +16,13 @@ internal struct JournalSyncSectionTests {
   }
 
   @Test
+  internal func aRenameUpdatesTheWaitingClaim() {
+    var sync = started("Write", minutes: 25, autoStarted: true, at: kMorning)
+    sync.relabelOpenSection("Edit")
+    #expect(sync.claims.map(\.label) == ["Edit"])
+  }
+
+  @Test
   internal func anEndUploadsTheSectionAndRepostsTheClaim() throws {
     var sync = started()
     sync.sectionEnded(outcome: .done, at: minutes(20))

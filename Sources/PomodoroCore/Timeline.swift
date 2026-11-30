@@ -85,14 +85,14 @@ public struct Timeline: Codable, Equatable, Sendable {
       return [.intentionSet(intention, at: now)]
 
     case .working(let active):
-      let (renamed, event) = relabel(active, to: intention, at: now)
+      let (renamed, events) = relabel(active, to: intention, at: now)
       state = .working(renamed)
-      return [event]
+      return events
 
     case .callHold(let active):
-      let (renamed, event) = relabel(active, to: intention, at: now)
+      let (renamed, events) = relabel(active, to: intention, at: now)
       state = .callHold(renamed)
-      return [event]
+      return events
 
     case .onBreak(var rest):
       rest.intention = intention
@@ -104,10 +104,13 @@ public struct Timeline: Codable, Equatable, Sendable {
 
   private func relabel(
     _ active: ActiveSection, to label: String, at now: MonotonicInstant
-  ) -> (ActiveSection, TimelineEvent) {
+  ) -> (ActiveSection, [TimelineEvent]) {
+    guard label != active.section.label else {
+      return (active, [])
+    }
     var renamed = active
     renamed.plan.sections[active.index].label = label
-    return (renamed, .relabeled(from: active.section.label, to: label, at: now))
+    return (renamed, [.relabeled(from: active.section.label, to: label, at: now)])
   }
 
   /// The break lock's "Did you do it?", answered once per break.

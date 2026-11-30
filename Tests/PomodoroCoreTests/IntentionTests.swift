@@ -109,6 +109,13 @@ internal struct IntentionTests {
   }
 
   @Test
+  internal func theSameLabelLogsNoRename() throws {
+    var timeline = Timeline()
+    _ = try timeline.start(kTwoSections, at: at(0))
+    #expect(try timeline.setIntention("Draft", at: at(5)).isEmpty)
+  }
+
+  @Test
   internal func aCallHoldRenamesTheHeldSection() throws {
     var timeline = Timeline()
     _ = try timeline.start(kTwoSections, at: at(0))

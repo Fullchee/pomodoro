@@ -27,6 +27,11 @@ internal final class LockFieldEditor: NSTextView {
     nil
   }
 
+  /// A force click opens Look Up, which activates another app.
+  override internal func quickLook(with _: NSEvent) {
+    // Dropped on purpose.
+  }
+
   deinit {
     // Holds no state beyond the text view AppKit owns.
   }

@@ -28,6 +28,14 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
   private var statusItem: NSStatusItem?
   private var selfTestFailures: [SelfTestFailure] = []
 
+  /// A refused request leaves the daemon reachable; only an unreachable one can't take the intention.
+  private var daemonUnreachable: Bool {
+    guard case .unreachable = daemonError else {
+      return false
+    }
+    return true
+  }
+
   internal func applicationDidFinishLaunching(_: Notification) {
     let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     let menu = NSMenu()
@@ -136,13 +144,15 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
   /// Once the break's time is up, the lock holds for an intention, but only while the daemon can take one.
   private func render() {
     let remaining = status?.remaining(after: clock.now - polledAt)
-    let waitsForIntention = status?.intentionDue == true && daemonError == nil
+    let waitsForIntention = status?.intentionDue == true && !daemonUnreachable
     let phase = remaining == .zero && !waitsForIntention ? .idle : status?.phase ?? .idle
     statusItem?.button?.title = Display.menuTitle(phase: phase, remaining: phase == .idle ? nil : remaining)
     statusItem?.button?.image = MenuGlyphImage.image(for: MenuGlyph(phase: phase))
 
     if phase == .onBreak, let section = status?.section, let remaining {
       warningPanel.hide()
+      // An app-modal dialog blocks clicks on the shields, so the intention field and buttons couldn't be reached.
+      if NSApp.modalWindow != nil { NSApp.abortModal() }
       let intentionDue = status?.intentionDue ?? false
       lock.lock(
         lines: Display.lockLines(
