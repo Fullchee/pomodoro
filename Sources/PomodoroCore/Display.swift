@@ -24,6 +24,11 @@ public enum Display {
     "Add \(Rules.extensionMinutes) min (\(left) left today)"
   }
 
+  /// Whole minutes, rounding down, for lengths that are whole minutes by rule.
+  public static func wholeMinutes(_ duration: Duration) -> Int {
+    wholeSeconds(duration) / TimeUnits.secondsPerMinute
+  }
+
   /// `m:ss`, rounding up so the countdown reads 0:00 only when time is up.
   public static func clock(_ duration: Duration) -> String {
     let seconds = wholeSeconds(duration)

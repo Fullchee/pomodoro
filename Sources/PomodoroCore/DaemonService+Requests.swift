@@ -53,15 +53,14 @@ extension DaemonService {
     if let refusal = extensionRefusal(state) {
       return .failure(refusal)
     }
-    do {
-      let events = try state.timeline.extend(at: clock.now)
-      if case .working(let active) = state.timeline.state {
-        state.journal.extended(label: active.section.label, at: host.wallClock)
-      }
-      record(events, autoStarted: false, in: &state)
-    } catch {
-      return .failure(.notWorking)
+    guard let events = try? state.timeline.extend(at: clock.now) else {
+      preconditionFailure("extensionRefusal refuses an idle timeline, the only one extend throws for")
     }
+    guard case .working(let active) = state.timeline.state else {
+      preconditionFailure("extend always leaves a running section")
+    }
+    state.journal.extended(label: active.section.label, at: host.wallClock)
+    record(events, autoStarted: false, in: &state)
     return .status(status(state))
   }
 
@@ -71,8 +70,8 @@ extension DaemonService {
     if state.timeline.state == .idle {
       return .notWorking
     }
-    if !rules.isWorkDay(at: host.wallClock) {
-      return .outsideWorkDay(startHour: rules.workDayStartHour, endHour: rules.workDayEndHour)
+    if !rules.isWorkHours(at: host.wallClock) {
+      return .outsideWorkHours(startHour: rules.workDayStartHour, endHour: rules.workDayEndHour)
     }
     if extensionsLeft(state) == 0 {
       return .noExtensionsLeft

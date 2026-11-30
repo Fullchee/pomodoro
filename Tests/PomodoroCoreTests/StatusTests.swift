@@ -96,7 +96,7 @@ internal struct StatusTests {
 
   @Test(arguments: [
     DaemonError.notIdle, .notWorking, .invalidPlan(.noSections), .invalidSetting(.unknown("x")), .passwordNotSet,
-    .wrongPassword, .emptyPassword, .onBreak, .noExtensionsLeft, .outsideWorkDay(startHour: 9, endHour: 17),
+    .wrongPassword, .emptyPassword, .onBreak, .noExtensionsLeft, .outsideWorkHours(startHour: 9, endHour: 17),
     .invalidAlertURL("x"), .badRequest("x"), .unreachable("x"),
     .invalidJournal("x"), .checkInNotDue, .invalidScore(9), .emptyIntention, .reviewNotDue,
   ])

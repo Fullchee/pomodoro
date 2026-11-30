@@ -39,7 +39,7 @@ extension DaemonService {
       state.journal.sectionStarted(
         label: label,
         minutes: minutes,
-        breakMinutes: Display.wholeSeconds(breakLength) / TimeUnits.secondsPerMinute,
+        breakMinutes: Display.wholeMinutes(breakLength),
         autoStarted: autoStarted,
         at: wall(at)
       )
@@ -48,7 +48,7 @@ extension DaemonService {
       let breakLength = state.timeline.breakLength(afterSectionMinutes: minutes)
       state.journal.openSectionExtended(
         minutes: minutes,
-        breakMinutes: Display.wholeSeconds(breakLength) / TimeUnits.secondsPerMinute
+        breakMinutes: Display.wholeMinutes(breakLength)
       )
 
     case .sectionEnded(_, let outcome, let at):
@@ -67,7 +67,7 @@ extension DaemonService {
       state.journal.log("call-hold-ended", detail: capReached ? "cap reached" : "call ended", at: wall(at))
 
     case .breakStarted(let length, let at):
-      let minutes = Display.wholeSeconds(length) / TimeUnits.secondsPerMinute
+      let minutes = Display.wholeMinutes(length)
       state.journal.log("break", detail: "\(minutes) min", at: wall(at))
 
     case .intentionSet(let intention, let at):

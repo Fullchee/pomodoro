@@ -61,29 +61,8 @@ public struct Rules: Codable, Equatable, Sendable {
     // Every setting has its default.
   }
 
-  /// Decodes settings, including ones saved before the work day existed.
-  ///
-  /// An older config.json still loads, so an upgrade keeps every setting.
-  public init(from decoder: any Decoder) throws {
-    let container = try decoder.container(keyedBy: CodingKeys.self)
-    shortBreakMinutes = try container.decode(Int.self, forKey: .shortBreakMinutes)
-    longBreakMinutes = try container.decode(Int.self, forKey: .longBreakMinutes)
-    shortBreakMaxSectionMinutes = try container.decode(Int.self, forKey: .shortBreakMaxSectionMinutes)
-    warningMinutes = try container.decode(Int.self, forKey: .warningMinutes)
-    strongWarningMinutes = try container.decode(Int.self, forKey: .strongWarningMinutes)
-    countdownSeconds = try container.decode(Int.self, forKey: .countdownSeconds)
-    callDelayCapMinutes = try container.decode(Int.self, forKey: .callDelayCapMinutes)
-    checkInIntervalHours = try container.decode(Int.self, forKey: .checkInIntervalHours)
-    stormOrRainCapMinutes = try container.decode(Int.self, forKey: .stormOrRainCapMinutes)
-    tamperPenaltyMinutes = try container.decode(Int.self, forKey: .tamperPenaltyMinutes)
-    tamperPenaltyCapMinutes = try container.decode(Int.self, forKey: .tamperPenaltyCapMinutes)
-    calendarGapMinutes = try container.decode(Int.self, forKey: .calendarGapMinutes)
-    workDayStartHour = try container.decodeIfPresent(Int.self, forKey: .workDayStartHour) ?? workDayStartHour
-    workDayEndHour = try container.decodeIfPresent(Int.self, forKey: .workDayEndHour) ?? workDayEndHour
-  }
-
   /// Monday to Friday, from `workDayStartHour` up to `workDayEndHour`, in the Journal's Toronto time.
-  public func isWorkDay(at date: Date) -> Bool {
+  public func isWorkHours(at date: Date) -> Bool {
     var calendar = Calendar(identifier: .gregorian)
     calendar.timeZone = JournalDay.timeZone
     let parts = calendar.dateComponents([.weekday, .hour], from: date)

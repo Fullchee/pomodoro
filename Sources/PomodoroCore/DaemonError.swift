@@ -15,7 +15,7 @@ public enum DaemonError: Error, Codable, Equatable, Sendable, CustomStringConver
   case notLockApp
   case notWorking
   case onBreak
-  case outsideWorkDay(startHour: Int, endHour: Int)
+  case outsideWorkHours(startHour: Int, endHour: Int)
   case passwordNotSet
   case reviewNotDue
   case unreachable(String)
@@ -52,7 +52,7 @@ public enum DaemonError: Error, Codable, Equatable, Sendable, CustomStringConver
     case .noExtensionsLeft:
       "All \(Rules.extensionsPerDay) extensions are used today."
 
-    case .outsideWorkDay(let start, let end):
+    case .outsideWorkHours(let start, let end):
       "Extensions work only Monday to Friday, \(start):00-\(end):00 Toronto time."
 
     case .notLockApp:

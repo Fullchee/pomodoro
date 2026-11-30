@@ -54,7 +54,7 @@ internal struct DaemonExtendTests {
     let daemon = try Harness()
     _ = await daemon.cli(.start(minutes: 25, label: nil))
     #expect(await daemon.status()?.canExtend == false)
-    #expect(await daemon.cli(.extend) == .failure(.outsideWorkDay(startHour: 9, endHour: 17)))
+    #expect(await daemon.cli(.extend) == .failure(.outsideWorkHours(startHour: 9, endHour: 17)))
   }
 
   @Test

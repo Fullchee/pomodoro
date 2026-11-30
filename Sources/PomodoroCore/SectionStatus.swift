@@ -26,7 +26,7 @@ public struct SectionStatus: Codable, Equatable, Sendable {
     count = plan.sections.count
     self.minutes = minutes
     self.outcome = outcome
-    breakMinutes = Display.wholeSeconds(breakLength) / TimeUnits.secondsPerMinute
+    breakMinutes = Display.wholeMinutes(breakLength)
     self.autoStarted = autoStarted
   }
 }

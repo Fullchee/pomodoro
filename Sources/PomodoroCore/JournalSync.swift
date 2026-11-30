@@ -165,7 +165,10 @@ public struct JournalSync: Codable, Equatable, Sendable {
 
   /// Extensions run on that Day.
   internal func extensions(on day: String) -> Int {
-    extensionsOnDay?.day == day ? extensionsOnDay?.count ?? 0 : 0
+    guard let extensionsOnDay, extensionsOnDay.day == day else {
+      return 0
+    }
+    return extensionsOnDay.count
   }
 
   /// Counts toward the daily limit and goes up as an `extended` event.

@@ -18,7 +18,7 @@ internal struct WorkDayTests {
     ("2027-01-18T10:00:00", true),
   ])
   internal func workDayIsWeekdaysNineToFiveInToronto(time: String, isWorkDay: Bool) throws {
-    #expect(Rules().isWorkDay(at: try toronto(time)) == isWorkDay)
+    #expect(Rules().isWorkHours(at: try toronto(time)) == isWorkDay)
   }
 
   @Test(arguments: [
@@ -36,5 +36,15 @@ internal struct WorkDayTests {
     saved["workDayEndHour"] = nil
     let rules = try JSONDecoder().decode(Rules.self, from: JSONSerialization.data(withJSONObject: saved))
     #expect(rules == Rules())
+  }
+
+  @Test
+  internal func everySavedSettingLoads() throws {
+    var changed = Rules()
+    for (offset, name) in Rules.settingNames.enumerated() {
+      changed = try changed.setting(name, to: try #require(changed.value(of: name)) + offset % 2)
+    }
+    let rules = try JSONDecoder().decode(Rules.self, from: JSONEncoder().encode(changed))
+    #expect(rules == changed)
   }
 }
