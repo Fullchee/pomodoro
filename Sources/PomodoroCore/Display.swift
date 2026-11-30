@@ -2,8 +2,7 @@
 public enum Display {
   /// `m:ss`, rounding up so the countdown reads 0:00 only when time is up.
   public static func clock(_ duration: Duration) -> String {
-    let nanos = max(duration.nanoseconds, 0)
-    let seconds = (nanos + 999_999_999) / 1_000_000_000
+    let seconds = wholeSeconds(duration)
     let minutes = seconds / 60
     let rest = seconds % 60
     return "\(minutes):\(rest < 10 ? "0" : "")\(rest)"
@@ -14,9 +13,14 @@ public enum Display {
     return phase == .onBreak ? "Break \(clock(remaining))" : clock(remaining)
   }
 
-  public static func lockLines(for rest: ActiveBreak, remaining: Duration) -> [String] {
-    var lines = ["Break", clock(remaining), rest.section.label]
-    if rest.outcome == .missed { lines.append("Section ran out of time") }
+  /// Seconds left, rounded up and never negative.
+  public static func wholeSeconds(_ duration: Duration) -> Int {
+    Int((max(duration.nanoseconds, 0) + 999_999_999) / 1_000_000_000)
+  }
+
+  public static func lockLines(label: String, outcome: SectionOutcome?, remaining: Duration) -> [String] {
+    var lines = ["Break", clock(remaining), label]
+    if outcome == .missed { lines.append("Section ran out of time") }
     return lines
   }
 

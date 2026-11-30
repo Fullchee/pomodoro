@@ -8,7 +8,7 @@ public enum SectionOutcome: String, Codable, Equatable, Sendable {
   case rested
 }
 
-public struct ActiveSection: Equatable, Sendable {
+public struct ActiveSection: Codable, Equatable, Sendable {
   public var plan: Plan
   public var index: Int
   public var startedAt: MonotonicInstant
@@ -17,7 +17,7 @@ public struct ActiveSection: Equatable, Sendable {
   public var section: PlannedSection { plan.sections[index] }
 }
 
-public struct ActiveBreak: Equatable, Sendable {
+public struct ActiveBreak: Codable, Equatable, Sendable {
   public var plan: Plan
   /// The section this break follows.
   public var index: Int
@@ -28,18 +28,18 @@ public struct ActiveBreak: Equatable, Sendable {
   public var section: PlannedSection { plan.sections[index] }
 }
 
-public enum TimelineState: Equatable, Sendable {
+public enum TimelineState: Codable, Equatable, Sendable {
   case idle
   case working(ActiveSection)
   case onBreak(ActiveBreak)
 }
 
 /// What the menu bar and lock show. Warning is working with the warning lead or less left.
-public enum Phase: Equatable, Sendable {
+public enum Phase: String, Codable, Equatable, Sendable {
   case idle
   case working
   case warning
-  case onBreak
+  case onBreak = "break"
 }
 
 public enum TimelineEvent: Equatable, Sendable {
@@ -56,7 +56,7 @@ public enum TimelineError: Error, Equatable, Sendable {
 }
 
 /// The state model. No transition adds time to a section or shortens a break.
-public struct Timeline: Equatable, Sendable {
+public struct Timeline: Codable, Equatable, Sendable {
   public let rules: Rules
   public private(set) var state: TimelineState = .idle
 

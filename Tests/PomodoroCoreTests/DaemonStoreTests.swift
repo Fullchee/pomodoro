@@ -1,0 +1,50 @@
+import Foundation
+import PomodoroCore
+import Testing
+
+func temporaryDirectory() throws -> URL {
+  let url = FileManager.default.temporaryDirectory.appending(path: "pomodoro-tests-\(UUID().uuidString)")
+  try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+  return url
+}
+
+struct DaemonStoreTests {
+  @Test func missingFilesLoadAsNil() throws {
+    let store = FileDaemonStore(directory: try temporaryDirectory())
+    #expect(try store.loadConfig() == nil)
+    #expect(try store.loadTimeline() == nil)
+  }
+
+  @Test func configRoundTripsAndIsPrivate() throws {
+    let store = FileDaemonStore(directory: try temporaryDirectory())
+    var config = DaemonConfig()
+    config.rules.shortBreakMinutes = 6
+    config.password = PasswordHash(password: "pw", iterations: 1_000)
+    try store.save(config)
+    #expect(try store.loadConfig() == config)
+    let attributes = try FileManager.default.attributesOfItem(
+      atPath: store.directory.appending(path: "config.json").path)
+    #expect(attributes[.posixPermissions] as? Int == 0o600)
+  }
+
+  @Test func timelineRoundTrips() throws {
+    let store = FileDaemonStore(directory: try temporaryDirectory())
+    var timeline = Timeline()
+    _ = try timeline.start(.single(minutes: 20, label: "Draft"), at: MonotonicInstant(nanoseconds: 9))
+    let saved = SavedTimeline(bootSession: "boot", totalSleepNanoseconds: 42, timeline: timeline)
+    try store.save(saved)
+    #expect(try store.loadTimeline() == saved)
+  }
+
+  @Test func corruptFileThrows() throws {
+    let store = FileDaemonStore(directory: try temporaryDirectory())
+    try Data("{".utf8).write(to: store.directory.appending(path: "config.json"))
+    #expect(throws: (any Error).self) { try store.loadConfig() }
+  }
+
+  @Test func bootSessionIsAStableUUID() {
+    let session = BootSession.current()
+    #expect(UUID(uuidString: session) != nil)
+    #expect(BootSession.current() == session)
+  }
+}

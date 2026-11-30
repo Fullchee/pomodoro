@@ -1,0 +1,122 @@
+import Foundation
+import PomodoroCore
+
+/// `pomo`: the agent and terminal entry point. Every command prints JSON with `--json`.
+public enum Pomo {
+  public static let usage = """
+    Usage: pomo <command> [--json]
+      status                                 Current state, section, time left, next break
+      start [--minutes N] [--label "..."]    One-section plan (10-45 min, default 25)
+      plan <file|->                          Start a plan: {"task": "...", "sections": [{"label": "...", "minutes": 20}]}
+      done                                   End the section now and start its break
+      settings                               Show the settings
+      settings set <name> <value>            Change a setting (asks for the settings password)
+      settings set-password                  Set or change the settings password (holder only)
+      uninstall                              Ask the daemon to allow `make uninstall` (asks for the password)
+    """
+
+  /// Everything `pomo` touches outside the daemon, so tests can drive it.
+  public struct IO: Sendable {
+    public var readFile: @Sendable (String) throws -> Data
+    /// Shows the prompt and reads a line without echo. nil when no terminal is attached.
+    public var readPassword: @Sendable (String) -> String?
+    public var out: @Sendable (String) -> Void
+    public var err: @Sendable (String) -> Void
+
+    public init(
+      readFile: @escaping @Sendable (String) throws -> Data, readPassword: @escaping @Sendable (String) -> String?,
+      out: @escaping @Sendable (String) -> Void, err: @escaping @Sendable (String) -> Void
+    ) {
+      self.readFile = readFile
+      self.readPassword = readPassword
+      self.out = out
+      self.err = err
+    }
+  }
+
+  /// Exit codes: 0 success, 1 the daemon refused or failed, 2 bad usage.
+  public static func run(_ arguments: [String], client: DaemonClient, io: IO) async -> Int32 {
+    let command: Command
+    let json: Bool
+    do {
+      switch try parse(arguments) {
+      case .help:
+        io.out(usage)
+        return 0
+      case .run(let parsed, let wantsJSON):
+        command = parsed
+        json = wantsJSON
+      }
+    } catch {
+      io.err("\(error)\n\n\(usage)")
+      return 2
+    }
+    let request: DaemonRequest
+    do {
+      request = try makeRequest(command, io: io)
+    } catch {
+      io.err(json ? Output.json(["error": error.description]) : error.description)
+      return 1
+    }
+    let response = await client.send(request)
+    let text = json ? Output.json(response) : Output.text(response)
+    if case .failure = response {
+      io.err(text)
+      return 1
+    }
+    io.out(text)
+    return 0
+  }
+
+  private static func makeRequest(_ command: Command, io: IO) throws(CommandError) -> DaemonRequest {
+    switch command {
+    case .status: return .status
+    case .start(let minutes, let label): return .start(minutes: minutes, label: label)
+    case .done: return .done
+    case .settings: return .settings
+    case .plan(let source): return .plan(try readPlan(source, io: io))
+    case .setSetting(let name, let value):
+      return .changeSetting(name: name, value: value, password: try password("Settings password: ", io: io))
+    case .setPassword:
+      let current = try password("Current password (blank if none is set): ", io: io)
+      let new = try password("New password: ", io: io)
+      guard try password("New password again: ", io: io) == new else { throw .passwordsDiffer }
+      return .setPassword(current: current.isEmpty ? nil : current, new: new)
+    case .uninstall:
+      return .authorizeUninstall(password: try password("Settings password: ", io: io))
+    }
+  }
+
+  private static func readPlan(_ source: String, io: IO) throws(CommandError) -> Plan {
+    let data: Data
+    do {
+      data = try io.readFile(source)
+    } catch {
+      throw .unreadablePlan("\(source): \(error.localizedDescription)")
+    }
+    do {
+      return try JSONDecoder().decode(Plan.self, from: data)
+    } catch {
+      throw .unreadablePlan("not a plan: \(error)")
+    }
+  }
+
+  private static func password(_ prompt: String, io: IO) throws(CommandError) -> String {
+    guard let entered = io.readPassword(prompt) else { throw .noTerminal }
+    return entered
+  }
+}
+
+enum CommandError: Error, CustomStringConvertible {
+  case unreadablePlan(String)
+  case noTerminal
+  case passwordsDiffer
+
+  var description: String {
+    switch self {
+    case .unreadablePlan(let detail): "Can't read the plan: \(detail)"
+    case .noTerminal: "The settings password must be typed at a terminal."
+    case .passwordsDiffer: "The new passwords don't match."
+    }
+  }
+}

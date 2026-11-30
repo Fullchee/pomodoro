@@ -2,19 +2,22 @@ import AppKit
 import OSLog
 import PomodoroCore
 
-/// Menu-bar timer. Owns the timeline in M1; M2 moves the timeline to the daemon.
+/// Menu-bar timer. `pomodorod` owns the timeline; the app polls it and draws the warning and the lock.
 @MainActor
 final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
   private static let startChoices = [10, 15, 20, 25, 30, 45]
 
   private let clock = MachContinuousClock()
   private let log = Logger(subsystem: "local.pomodoro", category: "app")
-  private var timeline = Timeline()
+  private let daemon = DaemonClient(transport: XPCTransport.daemon())
+  private var status: Status?
+  private var polledAt = MonotonicInstant(nanoseconds: 0)
+  private var polling = false
+  private var daemonError: DaemonError?
   private var warnings = WarningTracker()
   private let lock = LockController()
   private let warningPanel = WarningPanel()
   private var statusItem: NSStatusItem!
-  private var sleptAt: MonotonicInstant?
   private var selfTestFailures: [SelfTestFailure] = []
 
   func applicationDidFinishLaunching(_ notification: Notification) {
@@ -23,12 +26,15 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     menu.delegate = self
     statusItem.menu = menu
 
-    lock.onEscape = { [log] reason in log.warning("tamper 6, lock escaped: \(reason, privacy: .public)") }
+    lock.onEscape = { [weak self] reason in
+      self?.log.warning("tamper 6, lock escaped: \(reason, privacy: .public)")
+      self?.report(.lockEscaped(reason: reason))
+    }
     lock.onSelfTestFailed = { [weak self] failures in
       self?.selfTestFailures = failures
       self?.log.error("tamper 7, self-test failed: \(failures.description, privacy: .public)")
+      self?.report(.selfTestFailed(failures.map(\.description)))
     }
-    observeSleep()
     runLaunchSelfTest()
 
     let timer = Timer(timeInterval: 0.25, repeats: true) { _ in
@@ -40,52 +46,78 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
   /// A break never ends early. Outside a break, logout and restart must still work.
   func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-    timeline.phase(at: clock.now) == .onBreak ? .terminateCancel : .terminateNow
+    status?.phase == .onBreak ? .terminateCancel : .terminateNow
   }
 
+  /// The poll is `attachApp`, so a daemon restart re-learns which connection is the lock app.
   private func tick() {
-    // A tick that beats didWake would replay the sleep as working time and lose the rested outcome.
-    if sleptAt == nil { record(timeline.advance(to: clock.now)) }
+    render()
+    guard !polling else { return }
+    polling = true
+    Task {
+      apply(await daemon.send(.attachApp))
+      polling = false
+    }
+  }
+
+  private func send(_ request: DaemonRequest) {
+    Task {
+      let response = await daemon.send(request)
+      if case .failure(let error) = response { showRefusal(error) }
+      apply(response)
+    }
+  }
+
+  /// Reports fire during a lock, where a refusal alert would sit unseen behind the shield, so failures only log.
+  private func report(_ report: AppReport) {
+    Task {
+      if case .failure(let error) = await daemon.send(.report(report)) {
+        log.error("report not delivered: \(error.description, privacy: .public)")
+      }
+    }
+  }
+
+  /// Keeps the last status when the daemon is unreachable, so the lock stays up until the break's own end.
+  private func apply(_ response: DaemonResponse) {
+    switch response {
+    case .status(let fresh):
+      status = fresh
+      polledAt = clock.now
+      daemonError = nil
+    case .failure(let error):
+      daemonError = error
+    case .ok, .settings:
+      return
+    }
     render()
   }
 
-  private func record(_ events: [TimelineEvent]) {
-    for event in events {
-      log.info("\(String(describing: event), privacy: .public)")
-      if case .sectionStarted = event { warnings.reset() }
-    }
-  }
-
   private func render() {
-    let now = clock.now
-    let phase = timeline.phase(at: now)
-    let remaining = timeline.remaining(at: now)
-    statusItem.button?.title = Display.menuTitle(phase: phase, remaining: remaining)
+    let remaining = status?.remaining(after: clock.now - polledAt)
+    let phase = remaining == .zero ? .idle : status?.phase ?? .idle
+    statusItem.button?.title = Display.menuTitle(phase: phase, remaining: phase == .idle ? nil : remaining)
 
-    if case .onBreak(let rest) = timeline.state, let remaining {
+    if phase == .onBreak, let section = status?.section, let remaining {
       warningPanel.hide()
-      lock.lock(lines: Display.lockLines(for: rest, remaining: remaining))
+      lock.lock(lines: Display.lockLines(label: section.label, outcome: section.outcome, remaining: remaining))
       return
     }
     lock.unlock()
-    guard phase == .warning, let remaining else { return warningPanel.hide() }
-    if warnings.update(remaining: remaining, rules: timeline.rules) == .urgent { NSSound.beep() }
+    guard phase == .warning, let remaining, let rules = status?.rules else {
+      // Every section follows idle or a break, so this resets the warnings once per section.
+      warnings.reset()
+      return warningPanel.hide()
+    }
+    if warnings.update(remaining: remaining, rules: rules) == .urgent { NSSound.beep() }
     warningPanel.show(warnings.fired, remaining: remaining)
   }
 
-  private func observeSleep() {
-    let workspace = NSWorkspace.shared.notificationCenter
-    workspace.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { _ in
-      MainActor.assumeIsolated { self.sleptAt = self.clock.now }
-    }
-    workspace.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { _ in
-      MainActor.assumeIsolated {
-        guard let asleep = self.sleptAt else { return }
-        self.sleptAt = nil
-        self.record(self.timeline.systemSlept(from: asleep, to: self.clock.now))
-        self.render()
-      }
-    }
+  private func showRefusal(_ error: DaemonError) {
+    let alert = NSAlert()
+    alert.messageText = "Pomodoro"
+    alert.informativeText = error.description
+    NSApp.activate(ignoringOtherApps: true)
+    alert.runModal()
   }
 
   /// An OS update always restarts the Mac and so relaunches the app, so this also covers "after an OS update".
@@ -99,9 +131,11 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
   func menuNeedsUpdate(_ menu: NSMenu) {
     menu.removeAllItems()
-    let now = clock.now
-    switch timeline.state {
-    case .idle:
+    if let daemonError {
+      menu.addItem(disabled(daemonError.description))
+    }
+    switch status?.phase {
+    case nil, .idle:
       menu.addItem(item("Start \(Rules.defaultSectionMinutes) min", #selector(startDefault)))
       let more = NSMenuItem(title: "Start for", action: nil, keyEquivalent: "")
       let choices = NSMenu()
@@ -113,8 +147,10 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
       more.submenu = choices
       menu.addItem(more)
       menu.addItem(item("Start with label…", #selector(startWithLabel)))
-    case .working(let active):
-      menu.addItem(disabled("\(active.section.label): \(Display.clock(timeline.remaining(at: now) ?? .zero)) left"))
+    case .working, .warning:
+      if let section = status?.section, let left = status?.remaining(after: clock.now - polledAt) {
+        menu.addItem(disabled("\(section.label): \(Display.clock(left)) left"))
+      }
       menu.addItem(item("Done, start break now", #selector(done)))
     case .onBreak:
       menu.addItem(disabled("On break"))
@@ -124,9 +160,6 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
       menu.addItem(disabled("Self-test: \(failure)"))
     }
     menu.addItem(item("Run self-test", #selector(selfTest)))
-    if timeline.state == .idle {
-      menu.addItem(item("Quit", #selector(NSApplication.terminate(_:)), target: NSApp))
-    }
   }
 
   private func item(_ title: String, _ action: Selector, target: AnyObject? = nil) -> NSMenuItem {
@@ -163,17 +196,11 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
   }
 
   private func start(_ plan: Plan) {
-    do {
-      record(try timeline.start(plan, at: clock.now))
-    } catch {
-      log.error("start refused: \(String(describing: error), privacy: .public)")
-    }
-    render()
+    send(.plan(plan))
   }
 
   @objc private func done() {
-    record((try? timeline.finishSection(at: clock.now)) ?? [])
-    render()
+    send(.done)
   }
 
   @objc private func selfTest() {
