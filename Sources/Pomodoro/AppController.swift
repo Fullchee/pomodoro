@@ -144,7 +144,8 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
   /// Once the break's time is up, the lock holds for an intention, but only while the daemon can take one.
   private func render() {
     let remaining = status?.remaining(after: clock.now - polledAt)
-    let holdsForIntention = remaining.map { status?.holdsForIntention(remaining: $0) == true } == true
+    let holdsForIntention =
+      remaining.map { status?.holdsForIntention(remaining: $0) == true } == true
       && !daemonUnreachable
     let phase = remaining == .zero && !holdsForIntention ? .idle : status?.phase ?? .idle
     statusItem?.button?.title = Display.menuTitle(phase: phase, remaining: phase == .idle ? nil : remaining)
