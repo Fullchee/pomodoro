@@ -19,4 +19,14 @@ public struct Activity: Codable, Equatable, Sendable {
     self.call = call
     self.calendar = calendar
   }
+
+  /// Decodes a report, including one from an app built before it read the Mac's Calendar.
+  ///
+  /// The daemon can be updated before the app relaunches, and an unreadable poll leaves the app unattached.
+  public init(from decoder: any Decoder) throws {
+    let container = try decoder.container(keyedBy: CodingKeys.self)
+    idleSeconds = try container.decode(Int.self, forKey: .idleSeconds)
+    call = try container.decode(CallReading.self, forKey: .call)
+    calendar = try container.decodeIfPresent(BusyTimes.self, forKey: .calendar) ?? BusyTimes(day: "", source: .unknown)
+  }
 }

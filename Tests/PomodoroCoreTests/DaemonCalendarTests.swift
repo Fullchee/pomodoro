@@ -111,4 +111,24 @@ internal struct DaemonCalendarTests {
     #expect(context.calendar == .ok)
     #expect(context.busy.count == 2)
   }
+
+  @Test
+  internal func calendarAccessOffShowsOverAJournalOutage() async throws {
+    let daemon = try await syncing(busy: #"{"status":"unreachable"}"#)
+    await daemon.service.deliver()
+    let local = BusyTimes(day: JournalDay.of(kMorning), source: .notAllowed)
+    _ = await daemon.poll(Activity(idleSeconds: 0, call: .noCall, calendar: local))
+    guard case .context(let context) = await daemon.cli(.context) else {
+      Issue.record("expected a context")
+      return
+    }
+    #expect(context.calendar == .notAllowed)
+  }
+
+  @Test
+  internal func aPollFromAnAppWithoutCalendarStillAttaches() throws {
+    let json = #"{"idleSeconds":3,"call":{"micInUse":false,"cameraInUse":false,"micApps":[]}}"#
+    let activity = try JSONDecoder().decode(Activity.self, from: Data(json.utf8))
+    #expect(activity == Activity(idleSeconds: 3, call: .noCall))
+  }
 }
