@@ -19,6 +19,8 @@ final class LockController {
   private var checkInShown = false
   private let tap = KeyTap()
   private let picker = CheckInPicker()
+  private var selfTestRun = 0
+  private var selfTestCompletions: [@MainActor ([SelfTestFailure]) -> Void] = []
 
   /// Tamper trigger 6. M4 sends these to the daemon's tamper log.
   var onEscape: (String) -> Void = { _ in }
@@ -34,9 +36,13 @@ final class LockController {
     observeEscapes()
   }
 
+  /// Called every tick during a break. Activation is async, so the front check starts on the tick after the lock.
   func lock(lines: [String]) {
     self.lines = lines
-    guard !isLocked else { return update(lines: lines) }
+    guard !isLocked else {
+      update(lines: lines)
+      return checkFront()
+    }
     isLocked = true
     NSApp.setActivationPolicy(.regular)
     applyKiosk()
@@ -69,22 +75,27 @@ final class LockController {
     NSApp.setActivationPolicy(.accessory)
   }
 
-  /// Called every tick while locked: catches a lost front that no notification reported.
-  func checkFront() {
-    if isLocked && !NSApp.isActive { reclaimFront("app inactive at tick") }
+  /// Catches a lost front that no notification reported.
+  private func checkFront() {
+    if !NSApp.isActive { reclaimFront("app inactive at tick") }
   }
 
   /// Shows a 1-second invisible lock and checks every screen is covered and the tap is on.
+  /// A newer run replaces the shields of one in flight, so only the newest run checks and reports to every caller.
   func runSelfTest(completion: @escaping @MainActor ([SelfTestFailure]) -> Void = { _ in }) {
+    selfTestCompletions.append(completion)
     guard !isLocked else {
-      return finishSelfTest(completion)
+      return finishSelfTest()
     }
     buildShields(visible: false)
     tap.start()
+    selfTestRun += 1
+    let run = selfTestRun
     Task { @MainActor in
       try? await Task.sleep(for: .seconds(1))
+      guard run == self.selfTestRun else { return }
       // A break that starts mid-test replaces these windows, so the check then covers the real lock.
-      self.finishSelfTest(completion)
+      self.finishSelfTest()
       if !self.isLocked {
         self.tap.stop()
         self.removeShields()
@@ -92,13 +103,15 @@ final class LockController {
     }
   }
 
-  private func finishSelfTest(_ completion: @MainActor ([SelfTestFailure]) -> Void) {
+  private func finishSelfTest() {
     let failures = SelfTest.check(
       screens: NSScreen.screens.map(\.frame),
       shields: windows.filter(\.isVisible).map(\.frame),
       tapEnabled: tap.isEnabled)
     if !failures.isEmpty { onSelfTestFailed(failures) }
-    completion(failures)
+    let completions = selfTestCompletions
+    selfTestCompletions = []
+    completions.forEach { $0(failures) }
   }
 
   private func applyKiosk() {

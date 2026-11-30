@@ -61,6 +61,33 @@ struct DaemonStoreTests {
     #expect(try store.loadTimeline() == saved)
   }
 
+  /// An upgrade restarts the daemon in the same boot, so a running section or break must survive it.
+  @Test func anM2TimelineKeepsItsState() throws {
+    let start = MonotonicInstant(nanoseconds: 0)
+    var timeline = Timeline()
+    _ = try timeline.start(.single(minutes: 20, label: "Draft"), at: start)
+    var working = try m2JSON(timeline)
+    var active = ((working["state"] as! [String: Any])["working"] as! [String: Any])["_0"] as! [String: Any]
+    active["autoStarted"] = nil
+    working["state"] = ["working": ["_0": active]]
+    #expect(try decodeTimeline(working).state == timeline.state)
+
+    _ = timeline.advance(to: start + .seconds(20 * 60))
+    let onBreak = try decodeTimeline(try m2JSON(timeline))
+    #expect(onBreak.state == timeline.state)
+    #expect(onBreak.penalty == .zero)
+  }
+
+  private func m2JSON(_ timeline: Timeline) throws -> [String: Any] {
+    var json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(timeline)) as! [String: Any]
+    json["penalty"] = nil
+    return json
+  }
+
+  private func decodeTimeline(_ json: [String: Any]) throws -> Timeline {
+    try JSONDecoder().decode(Timeline.self, from: JSONSerialization.data(withJSONObject: json))
+  }
+
   @Test func corruptFileThrows() throws {
     let store = FileDaemonStore(directory: try temporaryDirectory())
     try Data("{".utf8).write(to: store.directory.appending(path: "config.json"))

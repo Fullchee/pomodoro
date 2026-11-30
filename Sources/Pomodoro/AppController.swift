@@ -28,7 +28,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     lock.onEscape = { [weak self] reason in
       self?.log.warning("tamper 6, lock escaped: \(reason, privacy: .public)")
-      self?.send(.report(.lockEscaped(reason: reason)))
+      self?.report(.lockEscaped(reason: reason))
     }
     // A failed answer (already answered, or the break ended) needs no alert over the lock.
     lock.onCheckIn = { [weak self] score in
@@ -38,7 +38,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     lock.onSelfTestFailed = { [weak self] failures in
       self?.selfTestFailures = failures
       self?.log.error("tamper 7, self-test failed: \(failures.description, privacy: .public)")
-      self?.send(.report(.selfTestFailed(failures.map(\.description))))
+      self?.report(.selfTestFailed(failures.map(\.description)))
     }
     runLaunchSelfTest()
 
@@ -74,6 +74,15 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
   }
 
+  /// Reports fire during a lock, where a refusal alert would sit unseen behind the shield, so failures only log.
+  private func report(_ report: AppReport) {
+    Task {
+      if case .failure(let error) = await daemon.send(.report(report)) {
+        log.error("report not delivered: \(error.description, privacy: .public)")
+      }
+    }
+  }
+
   /// Keeps the last status when the daemon is unreachable, so the lock stays up until the break's own end.
   private func apply(_ response: DaemonResponse) {
     switch response {
@@ -98,7 +107,6 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
       warningPanel.hide()
       lock.lock(lines: Display.lockLines(label: section.label, outcome: section.outcome, remaining: remaining))
       lock.showCheckIn(status?.checkInDue ?? false)
-      lock.checkFront()
       return
     }
     lock.unlock()

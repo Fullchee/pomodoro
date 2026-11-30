@@ -287,7 +287,8 @@ public final class DaemonService: Sendable {
     let activity = freshActivity(state)
     let inCall = activity?.report.call.isCall ?? false
     var events: [TimelineEvent]
-    if slept >= Self.minimumSleep {
+    let didSleep = slept >= Self.minimumSleep
+    if didSleep {
       events = state.timeline.systemSlept(from: now - slept, to: now)
       state.pings.wokeUp()
     } else {
@@ -301,6 +302,8 @@ public final class DaemonService: Sendable {
       log(.callHeld(activity.report.call))
     }
     record(events, in: &state)
+    // A restart replays sleep since the saved total, so an unsaved short sleep would join the next one.
+    if didSleep, events.isEmpty { saveTimeline(state) }
   }
 
   /// Idle and active with no event now: start the default section, capped on a Storm or Rain Day and clipped to
@@ -370,13 +373,10 @@ public final class DaemonService: Sendable {
       state.lastCounted[found.trigger] = now
       state.timeline.addTamperPenalty()
       saveTimeline(state)
-    }
-    let penaltyMinutes = state.timeline.penaltyMinutes
-    if counted {
       state.outbox.append(
         .push(
           title: "Pomodoro tamper \(found.trigger)",
-          message: "\(found.summary) Next break: +\(penaltyMinutes) min."))
+          message: "\(found.summary) Next break: +\(state.timeline.penaltyMinutes) min."))
       state.journal.log("tamper-\(found.slug)", detail: found.summary, at: host.wallClock)
       saveJournal(state)
     }
@@ -384,7 +384,7 @@ public final class DaemonService: Sendable {
       try tamperLog?.append(
         TamperRecord(
           at: host.wallClock, trigger: found.trigger, detail: found.summary, counted: counted,
-          penaltyMinutes: penaltyMinutes))
+          penaltyMinutes: state.timeline.penaltyMinutes))
     } catch {
       log(.storeFailed("tamper not logged: \(error)"))
     }
