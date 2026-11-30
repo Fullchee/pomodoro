@@ -11,8 +11,16 @@ internal struct DisplayTests {
   }
 
   @Test(arguments: [
-    (Phase.idle, nil, "Pomodoro"), (.working, Duration.seconds(600), "10:00"), (.warning, .seconds(60), "1:00"),
-    (.onBreak, .seconds(299), "Break 4:59"),
+    (Duration.seconds(1_500), "25m"), (.seconds(1_441), "25m"), (.seconds(1_440), "24m"), (.milliseconds(1), "1m"),
+    (.zero, "0m"), (.seconds(-3), "0m"),
+  ])
+  internal func minutesRoundsUpToWholeMinutes(duration: Duration, text: String) {
+    #expect(Display.minutes(duration) == text)
+  }
+
+  @Test(arguments: [
+    (Phase.idle, nil, "Pomodoro"), (.working, Duration.seconds(600), "10m"), (.warning, .seconds(60), "1m"),
+    (.onBreak, .seconds(299), "Break 5m"), (.callHold, .seconds(90), "Call 2m"),
   ])
   internal func menuTitleShowsTimeLeft(phase: Phase, remaining: Duration?, title: String) {
     #expect(Display.menuTitle(phase: phase, remaining: remaining) == title)
