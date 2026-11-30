@@ -37,7 +37,8 @@ internal enum PomodoroDaemon {
 
     let timer = DispatchSource.makeTimerSource(queue: DispatchQueue(label: "local.pomodoro.tick"))
     timer.schedule(deadline: .now(), repeating: .seconds(1))
-    timer.setEventHandler { service.tick() }
+    // main() is main-actor code; without @Sendable this handler inherits that isolation and traps on the tick queue.
+    timer.setEventHandler { @Sendable in service.tick() }
     timer.resume()
 
     // One delivery pass at a time, so a slow network never sends the same push twice.
