@@ -77,6 +77,7 @@ public final class DaemonService: Sendable {
     }
     var initial = State(timeline: Timeline(rules: config.rules), config: config, lastTotalSleep: clock.totalSleep)
     initial.configLost = !configReadable || (store.passwordWasSet && config.password == nil)
+    // Installs from before the marker existed, or whose marker write failed, get it now.
     do {
       initial.journal = try store.loadJournal() ?? initial.journal
     } catch {
@@ -99,6 +100,8 @@ public final class DaemonService: Sendable {
       log(.storeFailed("timeline unreadable, starting idle: \(error)"))
     }
     state = Mutex(initial)
+    // Installs from before the marker existed, or whose marker write failed, get it now.
+    if config.password != nil, !store.passwordWasSet { markPasswordSet() }
     state.withLock { state in
       if state.configLost { tamper(.configLost, in: &state) }
     }
@@ -529,11 +532,7 @@ public final class DaemonService: Sendable {
     guard !new.isEmpty else { return .failure(.emptyPassword) }
     state.config.password = PasswordHash(password: new, iterations: passwordIterations)
     saveConfig(state.config)
-    do {
-      try store.markPasswordSet()
-    } catch {
-      log(.storeFailed("password marker not saved: \(error)"))
-    }
+    markPasswordSet()
     log(.passwordSet)
     return .ok
   }
@@ -576,6 +575,14 @@ public final class DaemonService: Sendable {
     state.wrongPasswords += 1
     if state.wrongPasswords.isMultiple(of: 3) { tamper(.wrongPassword(times: state.wrongPasswords), in: &state) }
     return .wrongPassword
+  }
+
+  private func markPasswordSet() {
+    do {
+      try store.markPasswordSet()
+    } catch {
+      log(.storeFailed("password marker not saved: \(error)"))
+    }
   }
 
   private func saveConfig(_ config: DaemonConfig) {

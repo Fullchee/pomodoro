@@ -427,6 +427,16 @@ struct DaemonConfigLostTests {
     #expect(await daemon.status()?.phase != .idle)
   }
 
+  @Test func installFromBeforeTheMarkerGetsIt() async throws {
+    let store = try await storeWithPassword()
+    try FileManager.default.removeItem(at: store.directory.appending(path: "password-set"))
+    _ = try Harness(store: store)
+    #expect(store.passwordWasSet)
+    try FileManager.default.removeItem(at: store.directory.appending(path: "config.json"))
+    let restarted = try Harness(store: store)
+    #expect(await restarted.cli(.setPassword(current: nil, new: "mine")) == .failure(.configLost))
+  }
+
   @Test func freshInstallCanSetAPassword() async throws {
     let daemon = try Harness()
     #expect(!daemon.store.passwordWasSet)
@@ -444,7 +454,7 @@ struct DaemonConfigLostTests {
   @Test func configLostHasItsOwnTrigger() {
     #expect(Tamper.configLost.trigger == 10)
     #expect(Tamper.configLost.slug == "config-lost")
-    #expect(DaemonError.configLost.description.contains("reinstall"))
+    #expect(DaemonError.configLost.description.contains("by hand"))
   }
 }
 

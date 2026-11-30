@@ -75,7 +75,7 @@ public enum DaemonError: Error, Codable, Equatable, Sendable, CustomStringConver
     case .checkInNotDue: "No Check-in is due: it shows on the break lock at most once every few hours."
     case .invalidScore(let score): "A Check-in score is 1-8, Storm to Sun: \(score)"
     case .configLost:
-      "Settings are locked: the settings file is missing or unreadable after a password was set. Only a full reinstall clears it, and the holder is alerted."
+      "Settings are locked: the settings file is missing or unreadable after a password was set. Only removing /Library/Application Support/Pomodoro by hand clears it, and the holder is alerted."
     }
   }
 }
