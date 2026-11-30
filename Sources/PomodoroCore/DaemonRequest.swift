@@ -1,6 +1,6 @@
 /// Messages the app and `pomo` send to `pomodorod`.
 ///
-/// No request adds time to a section or ends a break.
+/// Only `extend` adds time to a section or ends a break, and only a few times a work day.
 public enum DaemonRequest: Codable, Equatable, Sendable {
   /// The app's poll: marks the connection as the lock app, so its drop during a break is tamper trigger 1.
   /// Carries idle time, the call reading and the Mac's Calendar, which only the login session can read.
@@ -13,6 +13,8 @@ public enum DaemonRequest: Codable, Equatable, Sendable {
   /// `pomo context`.
   case context
   case done
+  /// Adds `Rules.extensionMinutes` to the section, or ends the break with a run that long.
+  case extend
   case plan(Plan)
   case report(AppReport)
   /// The break lock's "Did you do it?" about the section the break follows.

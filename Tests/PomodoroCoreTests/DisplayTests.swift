@@ -2,6 +2,11 @@ import PomodoroCore
 import Testing
 
 internal struct DisplayTests {
+  @Test
+  internal func extendTitleNamesWhatIsLeft() {
+    #expect(Display.extendTitle(left: 2) == "Add 30 min (2 left today)")
+  }
+
   @Test(arguments: [
     (Duration.seconds(1_500), "25:00"), (.milliseconds(59_001), "1:00"), (.seconds(9), "0:09"), (.zero, "0:00"),
     (.seconds(-3), "0:00"),

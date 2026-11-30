@@ -11,6 +11,7 @@ internal struct ParseTests {
     (["status"], Parsed.run(.request(.status), json: false)),
     (["status", "--json"], .run(.request(.status), json: true)),
     (["--json", "done"], .run(.request(.done), json: true)),
+    (["extend"], .run(.request(.extend), json: false)),
     (["start"], .run(.request(.start(minutes: 25, label: nil)), json: false)),
     (
       ["start", "--minutes", "15", "--label", "Email"], .run(.request(.start(minutes: 15, label: "Email")), json: false)
@@ -35,7 +36,6 @@ internal struct ParseTests {
 
   @Test(arguments: [
     ([], UsageError.missingCommand),
-    (["extend"], .refusedCommand("extend")),
     (["skip"], .refusedCommand("skip")),
     (["stop"], .refusedCommand("stop")),
     (["pause"], .refusedCommand("pause")),
@@ -54,7 +54,7 @@ internal struct ParseTests {
 
   @Test
   internal func refusedCommandsExplainWhy() {
-    #expect(UsageError.refusedCommand("extend").description.contains("no command adds time"))
+    #expect(UsageError.refusedCommand("skip").description.contains("re-plan after the break"))
   }
 
   @Test(arguments: [

@@ -14,6 +14,10 @@ public struct Status: Codable, Equatable, Sendable {
   public var canStartPlan: Bool
   /// The break lock shows the Storm to Sun picker.
   public var checkInDue = false
+  /// Extensions left today.
+  public var extensionsLeft = 0
+  /// `extend` would be accepted now: a section or break is on, in the work day, with an extension left.
+  public var canExtend = false
   /// The break lock asks for the next section's intention; once the break's time is up, the lock holds until it's set.
   public var intentionDue = false
   /// The plan's label for the section after this break, offered as its intention; nil after a plan's last section.
@@ -33,10 +37,11 @@ public struct Status: Codable, Equatable, Sendable {
       section = nil
 
     case .working(let active), .callHold(let active):
-      let length = timeline.breakLength(afterSectionMinutes: active.section.minutes)
+      let length = timeline.breakLength(afterSectionMinutes: active.minutes)
       section = SectionStatus(
         active.plan,
         index: active.index,
+        minutes: active.minutes,
         outcome: nil,
         breakLength: length,
         autoStarted: active.autoStarted
@@ -46,6 +51,7 @@ public struct Status: Codable, Equatable, Sendable {
       section = SectionStatus(
         rest.plan,
         index: rest.index,
+        minutes: rest.section.minutes,
         outcome: rest.outcome,
         breakLength: rest.endsAt - rest.startedAt,
         autoStarted: false

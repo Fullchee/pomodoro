@@ -2,7 +2,7 @@ import Foundation
 
 /// The state model.
 ///
-/// No transition adds time to a section or shortens a break.
+/// Only `extend` adds time to a section or ends a break early; the daemon limits when it may run.
 public struct Timeline: Codable, Equatable, Sendable {
   /// The settings the timeline runs by.
   public let rules: Rules
@@ -159,6 +159,41 @@ public struct Timeline: Codable, Equatable, Sendable {
     }
   }
 
+  /// Adds `Rules.extensionMinutes` to the section, or ends the break with a run of that length.
+  ///
+  /// In a call hold the section already ran out, so the extension counts from now.
+  /// An ended break's tamper penalty moves to the next break, so an extension never skips a penalty.
+  public mutating func extend(at now: MonotonicInstant) throws(TimelineError) -> [TimelineEvent] {
+    let added = Rules.extensionMinutes
+    switch state {
+    case .idle:
+      throw .notWorking
+
+    case .working(var active):
+      // Extending commits to the section, so a plan can no longer take it over.
+      active.autoStarted = false
+      active.minutes += added
+      active.endsAt += .minutes(added)
+      state = .working(active)
+      return [.sectionExtended(label: active.section.label, minutes: active.minutes, at: now)]
+
+    case .callHold(var active):
+      active.minutes += added
+      active.endsAt = now + .minutes(added)
+      state = .working(active)
+      return [
+        .callHoldEnded(capReached: false, at: now),
+        .sectionExtended(label: active.section.label, minutes: active.minutes, at: now),
+      ]
+
+    case .onBreak(let rest):
+      penalty = min(penalty + rest.penalty, .minutes(rules.tamperPenaltyCapMinutes))
+      let run = ActiveSection(plan: rest.plan, index: rest.index, minutes: added, startedAt: now, autoStarted: false)
+      state = .working(run)
+      return [.breakEnded(at: now), .sectionStarted(label: run.section.label, minutes: added, at: now)]
+    }
+  }
+
   /// Applies every deadline up to `now`, so one call catches up after a long sleep.
   /// `inCall` is the call state now; a section that ran out waits in CallHold while it's true, up to the cap.
   public mutating func advance(to now: MonotonicInstant, inCall: Bool = false) -> [TimelineEvent] {
@@ -201,7 +236,7 @@ public struct Timeline: Codable, Equatable, Sendable {
   public mutating func systemSlept(from asleep: MonotonicInstant, to awake: MonotonicInstant) -> [TimelineEvent] {
     var events = advance(to: asleep)
     switch state {
-    case .working(let active) where awake - asleep >= breakLength(afterSectionMinutes: active.section.minutes):
+    case .working(let active) where awake - asleep >= breakLength(afterSectionMinutes: active.minutes):
       events += rest(active, at: asleep)
 
     case .onBreak(let rest) where rest.canEnd(at: awake):
@@ -221,7 +256,7 @@ public struct Timeline: Codable, Equatable, Sendable {
       return []
     }
     let from = max(idleStart, active.startedAt)
-    guard now - from >= breakLength(afterSectionMinutes: active.section.minutes) else {
+    guard now - from >= breakLength(afterSectionMinutes: active.minutes) else {
       return []
     }
     return rest(active, at: from)
@@ -280,13 +315,7 @@ public struct Timeline: Codable, Equatable, Sendable {
   ) -> TimelineEvent {
     let section = plan.sections[index]
     state = .working(
-      ActiveSection(
-        plan: plan,
-        index: index,
-        startedAt: now,
-        endsAt: now + .minutes(section.minutes),
-        autoStarted: autoStarted
-      )
+      ActiveSection(plan: plan, index: index, minutes: section.minutes, startedAt: now, autoStarted: autoStarted)
     )
     return .sectionStarted(label: section.label, minutes: section.minutes, at: now)
   }
@@ -301,11 +330,18 @@ public struct Timeline: Codable, Equatable, Sendable {
   private mutating func startBreak(
     after active: ActiveSection, outcome: SectionOutcome, at now: MonotonicInstant
   ) -> [TimelineEvent] {
-    let length = breakLength(afterSectionMinutes: active.section.minutes)
-    penalty = .zero
+    let length = breakLength(afterSectionMinutes: active.minutes)
     state = .onBreak(
-      ActiveBreak(plan: active.plan, index: active.index, outcome: outcome, startedAt: now, endsAt: now + length)
+      ActiveBreak(
+        plan: active.plan,
+        index: active.index,
+        outcome: outcome,
+        startedAt: now,
+        endsAt: now + length,
+        penalty: penalty
+      )
     )
+    penalty = .zero
     return [
       .sectionEnded(label: active.section.label, outcome: outcome, at: now),
       .breakStarted(length: length, at: now),

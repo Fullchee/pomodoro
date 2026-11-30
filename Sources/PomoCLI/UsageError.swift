@@ -4,7 +4,7 @@ internal enum UsageError: Error, Equatable, CustomStringConvertible {
   case missingCommand
   case missingValue(String)
   case notANumber(String)
-  /// `extend`, `skip`, `stop` and `pause` don't exist on purpose.
+  /// `skip`, `stop` and `pause` don't exist on purpose.
   case refusedCommand(String)
   case unexpected(String)
   case unknownCommand(String)
@@ -18,7 +18,8 @@ internal enum UsageError: Error, Equatable, CustomStringConvertible {
       "Unknown command: \(name)."
 
     case .refusedCommand(let name):
-      "pomo has no `\(name)`: no command adds time to a section or ends a break. Re-plan after the break."
+      "pomo has no `\(name)`. `pomo extend` adds \(Rules.extensionMinutes) min a few times a work day; "
+        + "otherwise re-plan after the break."
 
     case .unexpected(let argument):
       "Unexpected argument: \(argument)."

@@ -14,11 +14,40 @@ public struct ActiveBreak: Codable, Equatable, Sendable {
   ///
   /// The break holds past `endsAt` until it's set.
   public var intention: String?
+  /// The tamper penalty this break serves; an extension that ends the break carries it to the next one.
+  public var penalty: Duration
   /// The answer to "Did you do it?"; nil until answered.
   public var review: SectionReview?
 
   /// The section this break follows.
   public var section: PlannedSection { plan.sections[index] }
+
+  internal init(
+    plan: Plan,
+    index: Int,
+    outcome: SectionOutcome,
+    startedAt: MonotonicInstant,
+    endsAt: MonotonicInstant,
+    penalty: Duration
+  ) {
+    self.plan = plan
+    self.index = index
+    self.outcome = outcome
+    self.startedAt = startedAt
+    self.endsAt = endsAt
+    self.penalty = penalty
+  }
+
+  /// Decodes a break, including one saved before extensions existed.
+  public init(from decoder: any Decoder) throws {
+    let container = try decoder.container(keyedBy: CodingKeys.self)
+    plan = try container.decode(Plan.self, forKey: .plan)
+    index = try container.decode(Int.self, forKey: .index)
+    outcome = try container.decode(SectionOutcome.self, forKey: .outcome)
+    startedAt = try container.decode(MonotonicInstant.self, forKey: .startedAt)
+    endsAt = try container.decode(MonotonicInstant.self, forKey: .endsAt)
+    penalty = try container.decodeIfPresent(Duration.self, forKey: .penalty) ?? .zero
+  }
   /// The section after this break; nil after a plan's last section.
   internal var nextSection: PlannedSection? {
     plan.sections.indices.contains(index + 1) ? plan.sections[index + 1] : nil

@@ -19,6 +19,8 @@ extension Rules {
       "tamperPenaltyMinutes": \.tamperPenaltyMinutes,
       "tamperPenaltyCapMinutes": \.tamperPenaltyCapMinutes,
       "calendarGapMinutes": \.calendarGapMinutes,
+      "workDayStartHour": \.workDayStartHour,
+      "workDayEndHour": \.workDayEndHour,
     ]
   }
 
@@ -36,7 +38,7 @@ extension Rules {
     return changed
   }
 
-  /// Throws when a setting is below 1, out of the section range or out of order.
+  /// Throws when a setting is below 1, out of the section range, past midnight or out of order.
   public func validate() throws(SettingsError) {
     for name in Self.settingNames where knownValue(of: name) < 1 {
       throw .notPositive(name)
@@ -50,6 +52,12 @@ extension Rules {
     }
     if countdownSeconds >= strongWarningMinutes * TimeUnits.secondsPerMinute {
       throw .outOfOrder(earlier: "countdownSeconds", later: "strongWarningMinutes")
+    }
+    if workDayEndHour > TimeUnits.hoursPerDay {
+      throw .pastMidnight("workDayEndHour")
+    }
+    if workDayStartHour >= workDayEndHour {
+      throw .outOfOrder(earlier: "workDayStartHour", later: "workDayEndHour")
     }
     if tamperPenaltyMinutes > tamperPenaltyCapMinutes {
       throw .outOfOrder(earlier: "tamperPenaltyMinutes", later: "tamperPenaltyCapMinutes")

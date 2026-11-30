@@ -20,6 +20,8 @@ internal final class LockController {
   private var checkInRows: [NSStackView] = []
   private var lines: [String] = []
   private var checkInShown = false
+  private var extendButtons: [NSButton] = []
+  private var extendTitle: String?
   private let tap = KeyTap()
   private let picker = CheckInPicker()
   private let prompt = IntentionPrompt()
@@ -41,6 +43,11 @@ internal final class LockController {
   internal var onCheckIn: (Int?) -> Void {
     get { picker.onPick }
     set { picker.onPick = newValue }
+  }
+
+  /// Ends the break with an extension.
+  internal var onExtend: () -> Void = {
+    // Clicks before the app sets a handler go nowhere.
   }
 
   /// The next section's intention, typed on the lock.
@@ -90,6 +97,15 @@ internal final class LockController {
     checkInShown = due
     for row in checkInRows {
       row.isHidden = !due
+    }
+  }
+
+  /// Shows the extend button on every screen with this title, or hides it for nil.
+  internal func showExtend(_ title: String?) {
+    extendTitle = title
+    for button in extendButtons {
+      button.title = title ?? ""
+      button.isHidden = title == nil
     }
   }
 
@@ -222,6 +238,7 @@ internal final class LockController {
     windows = []
     lineFields = []
     checkInRows = []
+    extendButtons = []
   }
 
   private func addLines(to window: NSWindow, withPrompt: Bool) -> [NSTextField] {
@@ -239,7 +256,10 @@ internal final class LockController {
     checkIn.isHidden = !checkInShown
     checkInRows.append(checkIn)
     let prompts: [NSView] = withPrompt ? [prompt.reviewRow, prompt.intentionRow] : []
-    let stack = NSStackView(views: fields + [checkIn] + prompts)
+    let extend = NSButton(title: extendTitle ?? "", target: self, action: #selector(extend(_:)))
+    extend.isHidden = extendTitle == nil
+    extendButtons.append(extend)
+    let stack = NSStackView(views: fields + [checkIn] + prompts + [extend])
     stack.orientation = .vertical
     stack.alignment = .centerX
     stack.spacing = Self.lineSpacing
@@ -253,6 +273,11 @@ internal final class LockController {
       stack.centerYAnchor.constraint(equalTo: content.centerYAnchor),
     ])
     return fields
+  }
+
+  @objc
+  private func extend(_: NSButton) {
+    onExtend()
   }
 
   private func observeEscapes() {

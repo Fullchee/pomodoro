@@ -44,6 +44,13 @@ extension DaemonService {
         at: wall(at)
       )
 
+    case .sectionExtended(_, let minutes, _):
+      let breakLength = state.timeline.breakLength(afterSectionMinutes: minutes)
+      state.journal.openSectionExtended(
+        minutes: minutes,
+        breakMinutes: Display.wholeSeconds(breakLength) / TimeUnits.secondsPerMinute
+      )
+
     case .sectionEnded(_, let outcome, let at):
       state.journal.sectionEnded(outcome: outcome, at: wall(at))
 

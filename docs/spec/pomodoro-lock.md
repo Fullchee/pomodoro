@@ -22,7 +22,9 @@ All of these are constants in one Swift file, `Rules.swift`. Constants marked **
 
 | Rule | Value | Kind |
 |---|---|---|
-| Section length | 10–45 min | **fixed** |
+| Section length | 10–45 min, except through extensions | **fixed** |
+| Extension | +30 min, 3 per Journal Day | **fixed** |
+| Work day | Monday to Friday, 9:00–17:00 Toronto; extensions only then | setting (hours) |
 | Break length | 5 min after a section ≤ 30 min, 10 min after a longer one | setting |
 | Warning | 5 min, stronger at 1 min, 10 s countdown | setting |
 | Call delay cap | 30 min, then lock anyway | setting |
@@ -68,9 +70,10 @@ The agent-facing contract. Every command prints JSON with `--json`.
 | `pomo plan <file\|->` | Starts a plan from JSON: `{"task": "...", "sections": [{"label": "...", "minutes": 20}]}`. Rejects the whole plan if any section breaks a rule, and says which rule. |
 | `pomo start [--minutes N] [--label "..."]` | One-section plan. Same checks. |
 | `pomo done` | Ends the current section as `done` and starts its break now |
+| `pomo extend` | Adds 30 min to the section or call hold, or ends the break with a 30-min run of the same section. Refused outside the work day and after 3 a day |
 | `pomo settings` | Opens the settings UI; changes need the password |
 
-No `extend`, `skip`, `stop` or `pause` command exists.
+No `skip`, `stop` or `pause` command exists.
 
 **Agent skill**: a Claude skill, `plan-pomodoro`, in this repo. It runs `pomo context`, splits the task into logical sections that fit the rules and the calendar, shows me the plan, then runs `pomo plan`. After a missed section, it asks how much is left and re-plans.
 

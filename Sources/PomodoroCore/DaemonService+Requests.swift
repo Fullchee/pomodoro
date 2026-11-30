@@ -49,6 +49,41 @@ extension DaemonService {
     return .status(status(state))
   }
 
+  internal func extend(in state: inout State) -> DaemonResponse {
+    if let refusal = extensionRefusal(state) {
+      return .failure(refusal)
+    }
+    do {
+      let events = try state.timeline.extend(at: clock.now)
+      if case .working(let active) = state.timeline.state {
+        state.journal.extended(label: active.section.label, at: host.wallClock)
+      }
+      record(events, autoStarted: false, in: &state)
+    } catch {
+      return .failure(.notWorking)
+    }
+    return .status(status(state))
+  }
+
+  /// Refused outside the work day and past the daily limit, so extending stays the exception.
+  internal func extensionRefusal(_ state: State) -> DaemonError? {
+    let rules = state.config.rules
+    if state.timeline.state == .idle {
+      return .notWorking
+    }
+    if !rules.isWorkDay(at: host.wallClock) {
+      return .outsideWorkDay(startHour: rules.workDayStartHour, endHour: rules.workDayEndHour)
+    }
+    if extensionsLeft(state) == 0 {
+      return .noExtensionsLeft
+    }
+    return nil
+  }
+
+  internal func extensionsLeft(_ state: State) -> Int {
+    max(Rules.extensionsPerDay - state.journal.extensions(on: JournalDay.of(host.wallClock)), 0)
+  }
+
   /// Answers the lock screen's picker. `doing` is the label of the section the break follows.
   internal func checkIn(score: Int, in state: inout State) -> DaemonResponse {
     guard CheckInZone(score: score) != nil else {

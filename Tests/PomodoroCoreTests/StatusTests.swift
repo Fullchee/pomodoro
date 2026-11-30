@@ -96,7 +96,8 @@ internal struct StatusTests {
 
   @Test(arguments: [
     DaemonError.notIdle, .notWorking, .invalidPlan(.noSections), .invalidSetting(.unknown("x")), .passwordNotSet,
-    .wrongPassword, .emptyPassword, .onBreak, .invalidAlertURL("x"), .badRequest("x"), .unreachable("x"),
+    .wrongPassword, .emptyPassword, .onBreak, .noExtensionsLeft, .outsideWorkDay(startHour: 9, endHour: 17),
+    .invalidAlertURL("x"), .badRequest("x"), .unreachable("x"),
     .invalidJournal("x"), .checkInNotDue, .invalidScore(9), .emptyIntention, .reviewNotDue,
   ])
   internal func everyErrorExplainsItself(error: DaemonError) {

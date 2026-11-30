@@ -8,7 +8,7 @@ public struct SectionStatus: Codable, Equatable, Sendable {
   public var number: Int
   /// The number of sections in the plan.
   public var count: Int
-  /// The section's planned length in minutes.
+  /// The section's length in minutes, with any extensions.
   public var minutes: Int
   /// Only during a break: how the section ended.
   public var outcome: SectionOutcome?
@@ -17,12 +17,14 @@ public struct SectionStatus: Codable, Equatable, Sendable {
   /// Whether the daemon started the section.
   public var autoStarted: Bool
 
-  internal init(_ plan: Plan, index: Int, outcome: SectionOutcome?, breakLength: Duration, autoStarted: Bool) {
+  internal init(
+    _ plan: Plan, index: Int, minutes: Int, outcome: SectionOutcome?, breakLength: Duration, autoStarted: Bool
+  ) {
     task = plan.task
     label = plan.sections[index].label
     number = index + 1
     count = plan.sections.count
-    minutes = plan.sections[index].minutes
+    self.minutes = minutes
     self.outcome = outcome
     breakMinutes = Display.wholeSeconds(breakLength) / TimeUnits.secondsPerMinute
     self.autoStarted = autoStarted

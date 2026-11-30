@@ -16,9 +16,18 @@ internal struct PomoTests {
   @Test
   internal func badUsageExitsTwo() async throws {
     let terminal = try Terminal()
-    #expect(await terminal.run("extend") == 2)
-    #expect(terminal.err.contains("no command adds time"))
+    #expect(await terminal.run("skip") == 2)
+    #expect(terminal.err.contains("re-plan after the break"))
     #expect(terminal.err.contains("Usage: pomo"))
+  }
+
+  @Test
+  internal func extendOutsideTheWorkDayIsRefused() async throws {
+    let terminal = try Terminal()
+    #expect(await terminal.run("start") == 0)
+    // The still wall clock reads 19:00 in Toronto, after the work day.
+    #expect(await terminal.run("extend") == 1)
+    #expect(terminal.err.contains("Monday to Friday, 9:00-17:00"))
   }
 
   @Test
@@ -160,7 +169,7 @@ internal struct PomoTests {
     _ = await terminal.run("done")
     terminal.type("anything")
     #expect(await terminal.run("uninstall") == 1)
-    #expect(terminal.err == "Not during a break. Nothing ends a break early.")
+    #expect(terminal.err == "Not during a break.")
   }
 
   @Test

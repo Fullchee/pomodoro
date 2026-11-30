@@ -36,6 +36,14 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
     return true
   }
 
+  /// nil when the daemon would refuse an extension now.
+  private var extendTitle: String? {
+    guard let status, status.canExtend else {
+      return nil
+    }
+    return Display.extendTitle(left: status.extensionsLeft)
+  }
+
   internal func applicationDidFinishLaunching(_: Notification) {
     let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     let menu = NSMenu()
@@ -67,6 +75,9 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
       }
       Task { self.apply(await self.daemon.send(.review(review))) }
     }
+    lock.onExtend = { [weak self] in
+      self?.extend()
+    }
     lock.onSelfTestFailed = { [weak self] failures in
       self?.selfTestFailures = failures
       self?.log.error("tamper 7, self-test failed: \(failures.description, privacy: .public)")
@@ -82,7 +93,7 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
     tick()
   }
 
-  /// A break never ends early.
+  /// Only an extension ends a break early, never quitting.
   ///
   /// Outside a break, logout and restart must still work.
   internal func applicationShouldTerminate(_: NSApplication) -> NSApplication.TerminateReply {
@@ -166,6 +177,7 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
         intentionDue: status?.intentionDue ?? false,
         prefill: status?.nextLabel
       )
+      lock.showExtend(extendTitle)
       return
     }
     lock.unlock()
@@ -223,14 +235,21 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
     case .onBreak:
       menu.addItem(disabled("On break"))
     }
-    if let penalty = status?.penaltyMinutes, penalty > 0 {
-      menu.addItem(disabled("Tamper penalty: next break +\(penalty) min"))
-    }
+    addExtras(to: menu)
     menu.addItem(.separator())
     for failure in selfTestFailures {
       menu.addItem(disabled("Self-test: \(failure)"))
     }
     menu.addItem(item("Run self-test", #selector(selfTest)))
+  }
+
+  private func addExtras(to menu: NSMenu) {
+    if let extendTitle {
+      menu.addItem(item(extendTitle, #selector(extend)))
+    }
+    if let penalty = status?.penaltyMinutes, penalty > 0 {
+      menu.addItem(disabled("Tamper penalty: next break +\(penalty) min"))
+    }
   }
 
   /// Idle, or an auto-started section a plan may still replace.
@@ -296,6 +315,11 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
   @objc
   private func done() {
     send(.done)
+  }
+
+  @objc
+  private func extend() {
+    send(.extend)
   }
 
   @objc
