@@ -37,6 +37,7 @@ public enum DaemonError: Error, Codable, Equatable, Sendable, CustomStringConver
   case wrongPassword
   case emptyPassword
   case onBreak
+  case notLockApp
   case badRequest(String)
   case unreachable(String)
 
@@ -50,6 +51,7 @@ public enum DaemonError: Error, Codable, Equatable, Sendable, CustomStringConver
     case .wrongPassword: "Wrong settings password."
     case .emptyPassword: "The settings password can't be empty."
     case .onBreak: "Not during a break. Nothing ends a break early."
+    case .notLockApp: "Only the installed app at \(LockApp.executablePath) can attach as the lock."
     case .badRequest(let detail): "The daemon could not read the request: \(detail)"
     case .unreachable(let detail): "Can't reach pomodorod (is it installed?): \(detail)"
     }

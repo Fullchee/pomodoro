@@ -66,5 +66,5 @@ Then pass it on every build: `make app SIGN_IDENTITY="Pomodoro Local Signing"`.
 - **Done, start break now**: ends the section early and starts its break.
 - **Sleep**: all timing uses `mach_continuous_time`, so sleep counts as break time. The daemon spots sleep as the gap between `mach_continuous_time` and `mach_absolute_time`. Sleeping at least a break's length mid-section ends the section as `rested`.
 - **Daemon restart**: the timeline is saved after every change and restored within the same boot. A reboot during a break is logged as trigger 5.
-- **Quit**: the menu has no Quit; the relauncher restarts the app. During a break the app refuses to quit, and the daemon logs a dropped app as trigger 1.
+- **Quit**: the menu has no Quit; the relauncher restarts the app. During a break the app refuses to quit, and the daemon logs a dropped app as trigger 1. Only the installed `/Applications/Pomodoro.app` can attach as the lock, so a copy run from `build/` shows an error in its menu.
 - **Settings**: changes need the password and apply from the next section. Every third wrong password in a row is trigger 8. Until M4, tamper triggers go to the unified log (subsystem `local.pomodoro`).

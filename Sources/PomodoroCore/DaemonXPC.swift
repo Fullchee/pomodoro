@@ -21,13 +21,32 @@ public enum DaemonXPC {
   }
 }
 
+/// Only the installed lock app may attach. Its binary is root-owned, so another process can't pose as it
+/// to keep the daemon from noticing that the real app is gone.
+public enum LockApp {
+  public static let executablePath = "/Applications/Pomodoro.app/Contents/MacOS/Pomodoro"
+
+  /// The executable behind a process id, or nil when the process is gone.
+  public static func executable(of pid: pid_t) -> String? {
+    var buffer = [CChar](repeating: 0, count: 4 * Int(MAXPATHLEN))
+    guard proc_pidpath(pid, &buffer, UInt32(buffer.count)) > 0 else { return nil }
+    return String(decoding: buffer.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self)
+  }
+
+  public static func isInstalledApp(_ pid: pid_t) -> Bool {
+    executable(of: pid) == executablePath
+  }
+}
+
 /// Accepts XPC connections for `pomodorod` and gives each one an id, so the service can tell the app's apart.
 public final class DaemonListenerDelegate: NSObject, NSXPCListenerDelegate, Sendable {
   private let service: DaemonService
   private let lastID = Mutex(0)
+  private let isLockApp: @Sendable (pid_t) -> Bool
 
-  public init(service: DaemonService) {
+  public init(service: DaemonService, isLockApp: @escaping @Sendable (pid_t) -> Bool = LockApp.isInstalledApp) {
     self.service = service
+    self.isLockApp = isLockApp
   }
 
   public func listener(_ listener: NSXPCListener, shouldAcceptNewConnection connection: NSXPCConnection) -> Bool {
@@ -36,7 +55,8 @@ public final class DaemonListenerDelegate: NSObject, NSXPCListenerDelegate, Send
       return $0
     }
     connection.exportedInterface = DaemonXPC.interface()
-    connection.exportedObject = ConnectionHandler(service: service, connection: id)
+    connection.exportedObject = ConnectionHandler(
+      service: service, connection: id, isLockApp: isLockApp(connection.processIdentifier))
     connection.invalidationHandler = { [service] in service.disconnected(id) }
     connection.resume()
     return true
@@ -46,24 +66,30 @@ public final class DaemonListenerDelegate: NSObject, NSXPCListenerDelegate, Send
 final class ConnectionHandler: NSObject, DaemonXPCProtocol, Sendable {
   private let service: DaemonService
   private let connection: DaemonService.ConnectionID
+  private let isLockApp: Bool
 
-  init(service: DaemonService, connection: DaemonService.ConnectionID) {
+  init(service: DaemonService, connection: DaemonService.ConnectionID, isLockApp: Bool) {
     self.service = service
     self.connection = connection
+    self.isLockApp = isLockApp
   }
 
   func handle(_ request: Data, reply: @escaping @Sendable (Data) -> Void) {
-    reply(DaemonXPC.encode(Self.response(to: request, service: service, connection: connection)))
+    reply(
+      DaemonXPC.encode(Self.response(to: request, service: service, connection: connection, isLockApp: isLockApp)))
   }
 
-  static func response(to data: Data, service: DaemonService, connection: DaemonService.ConnectionID)
-    -> DaemonResponse
-  {
+  static func response(
+    to data: Data, service: DaemonService, connection: DaemonService.ConnectionID, isLockApp: Bool
+  ) -> DaemonResponse {
+    let request: DaemonRequest
     do {
-      return service.handle(try JSONDecoder().decode(DaemonRequest.self, from: data), from: connection)
+      request = try JSONDecoder().decode(DaemonRequest.self, from: data)
     } catch {
       return .failure(.badRequest(String(describing: error)))
     }
+    if case .attachApp = request, !isLockApp { return .failure(.notLockApp) }
+    return service.handle(request, from: connection)
   }
 }
 
@@ -107,14 +133,17 @@ public final class XPCTransport: DaemonTransport, @unchecked Sendable {
 public struct InProcessTransport: DaemonTransport {
   private let service: DaemonService
   private let connection: DaemonService.ConnectionID
+  private let isLockApp: Bool
 
-  public init(service: DaemonService, connection: DaemonService.ConnectionID = 1) {
+  public init(service: DaemonService, connection: DaemonService.ConnectionID = 1, isLockApp: Bool = true) {
     self.service = service
     self.connection = connection
+    self.isLockApp = isLockApp
   }
 
   public func send(_ request: Data) async throws -> Data {
-    DaemonXPC.encode(ConnectionHandler.response(to: request, service: service, connection: connection))
+    DaemonXPC.encode(
+      ConnectionHandler.response(to: request, service: service, connection: connection, isLockApp: isLockApp))
   }
 }
 

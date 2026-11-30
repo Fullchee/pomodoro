@@ -386,7 +386,7 @@ struct DaemonTransportTests {
   /// A real NSXPC round trip through an anonymous listener: the same delegate and interface the daemon registers.
   @Test func xpcRoundTripAndDisconnect() async throws {
     let daemon = try Harness()
-    let delegate = DaemonListenerDelegate(service: daemon.service)
+    let delegate = DaemonListenerDelegate(service: daemon.service, isLockApp: { $0 == getpid() })
     let listener = NSXPCListener.anonymous()
     listener.delegate = delegate
     listener.resume()
@@ -413,5 +413,35 @@ struct DaemonTransportTests {
       try await Task.sleep(for: .milliseconds(20))
     }
     #expect(daemon.log.tampers == [.appGoneDuringBreak])
+  }
+
+  /// Another process posing as the app could keep a break with no lock from being trigger 1.
+  @Test func onlyTheLockAppMayAttach() async throws {
+    let daemon = try Harness()
+    let impostor = DaemonClient(
+      transport: InProcessTransport(service: daemon.service, connection: Harness.appConnection, isLockApp: false))
+    #expect(await impostor.send(.attachApp) == .failure(.notLockApp))
+    #expect(DaemonError.notLockApp.description.contains(LockApp.executablePath))
+    #expect(await impostor.send(.status) != .failure(.notLockApp))
+    _ = await daemon.cli(.start(minutes: 10, label: nil))
+    _ = await daemon.cli(.done)
+    #expect(daemon.log.tampers == [.appGoneDuringBreak])
+  }
+
+  @Test func theXPCListenerAsksWhoIsConnecting() async throws {
+    let daemon = try Harness()
+    let delegate = DaemonListenerDelegate(service: daemon.service, isLockApp: { _ in false })
+    let listener = NSXPCListener.anonymous()
+    listener.delegate = delegate
+    listener.resume()
+    defer { listener.invalidate() }
+    let client = DaemonClient(transport: XPCTransport(NSXPCConnection(listenerEndpoint: listener.endpoint)))
+    #expect(await client.send(.attachApp) == .failure(.notLockApp))
+  }
+
+  @Test func onlyTheInstalledBinaryIsTheLockApp() {
+    #expect(LockApp.executable(of: getpid()) != nil)
+    #expect(!LockApp.isInstalledApp(getpid()))
+    #expect(LockApp.executable(of: -1) == nil)
   }
 }
