@@ -12,6 +12,7 @@ public enum Pomo {
       settings                               Show the settings
       settings set <name> <value>            Change a setting (asks for the settings password)
       settings set-password                  Set or change the settings password (holder only)
+      settings set-alerts                    Set the ntfy topic URL and healthchecks.io ping URL (holder only)
       uninstall                              Ask the daemon to allow `make uninstall` (asks for the password)
     """
 
@@ -82,6 +83,12 @@ public enum Pomo {
       let new = try password("New password: ", io: io)
       guard try password("New password again: ", io: io) == new else { throw .passwordsDiffer }
       return .setPassword(current: current.isEmpty ? nil : current, new: new)
+    case .setAlerts:
+      let current = try password("Settings password: ", io: io)
+      // Typed without echo: the ntfy topic is the secret.
+      let ntfy = try url("ntfy topic URL, such as https://ntfy.sh/<topic> (blank for none): ", io: io)
+      let healthcheck = try url("healthchecks.io ping URL (blank for none): ", io: io)
+      return .setAlerts(AlertConfig(ntfyURL: ntfy, healthcheckURL: healthcheck), password: current)
     case .uninstall:
       return .authorizeUninstall(password: try password("Settings password: ", io: io))
     }
@@ -101,6 +108,13 @@ public enum Pomo {
     }
   }
 
+  private static func url(_ prompt: String, io: IO) throws(CommandError) -> URL? {
+    let entered = try password(prompt, io: io).trimmingCharacters(in: .whitespaces)
+    guard !entered.isEmpty else { return nil }
+    guard let url = URL(string: entered, encodingInvalidCharacters: false) else { throw .notAURL(entered) }
+    return url
+  }
+
   private static func password(_ prompt: String, io: IO) throws(CommandError) -> String {
     guard let entered = io.readPassword(prompt) else { throw .noTerminal }
     return entered
@@ -111,12 +125,14 @@ enum CommandError: Error, CustomStringConvertible {
   case unreadablePlan(String)
   case noTerminal
   case passwordsDiffer
+  case notAURL(String)
 
   var description: String {
     switch self {
     case .unreadablePlan(let detail): "Can't read the plan: \(detail)"
     case .noTerminal: "The settings password must be typed at a terminal."
     case .passwordsDiffer: "The new passwords don't match."
+    case .notAURL(let text): "Not a URL: \(text)"
     }
   }
 }
