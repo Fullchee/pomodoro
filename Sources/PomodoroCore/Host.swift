@@ -51,7 +51,7 @@ struct HostWatch {
     "/Library/LaunchDaemons/local.pomodoro.daemon.plist",
     "/Library/LaunchAgents/local.pomodoro.app.plist",
   ]
-  static let appFiles = ["/Applications/Pomodoro.app/Contents/MacOS/Pomodoro"]
+  static let appFiles = [LockApp.executablePath]
 
   private var last: (at: MonotonicInstant, wall: Date, zone: String)?
   /// Reported once each until the file comes back.

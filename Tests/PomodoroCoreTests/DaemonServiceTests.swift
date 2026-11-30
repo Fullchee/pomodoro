@@ -442,7 +442,7 @@ struct DaemonTransportTests {
     let daemon = try Harness()
     let impostor = DaemonClient(
       transport: InProcessTransport(service: daemon.service, connection: Harness.appConnection, isLockApp: false))
-    #expect(await impostor.send(.attachApp) == .failure(.notLockApp))
+    #expect(await impostor.send(.attachApp(.quiet)) == .failure(.notLockApp))
     #expect(DaemonError.notLockApp.description.contains(LockApp.executablePath))
     #expect(await impostor.send(.status) != .failure(.notLockApp))
     _ = await daemon.cli(.start(minutes: 10, label: nil))
@@ -458,7 +458,7 @@ struct DaemonTransportTests {
     listener.resume()
     defer { listener.invalidate() }
     let client = DaemonClient(transport: XPCTransport(NSXPCConnection(listenerEndpoint: listener.endpoint)))
-    #expect(await client.send(.attachApp) == .failure(.notLockApp))
+    #expect(await client.send(.attachApp(.quiet)) == .failure(.notLockApp))
   }
 
   @Test func onlyTheInstalledBinaryIsTheLockApp() {
