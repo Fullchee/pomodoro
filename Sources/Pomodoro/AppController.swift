@@ -44,7 +44,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
   }
 
   private func tick() {
-    record(timeline.advance(to: clock.now))
+    // A tick that beats didWake would replay the sleep as working time and lose the rested outcome.
+    if sleptAt == nil { record(timeline.advance(to: clock.now)) }
     render()
   }
 
@@ -64,7 +65,6 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     if case .onBreak(let rest) = timeline.state, let remaining {
       warningPanel.hide()
       lock.lock(lines: Display.lockLines(for: rest, remaining: remaining))
-      lock.checkFront()
       return
     }
     lock.unlock()
