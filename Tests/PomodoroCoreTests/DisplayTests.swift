@@ -19,7 +19,7 @@ internal struct DisplayTests {
   }
 
   @Test(arguments: [
-    (Phase.idle, nil, "Pomodoro"), (.working, Duration.seconds(600), "10m"), (.warning, .seconds(60), "1m"),
+    (Phase.idle, nil, ""), (.working, Duration.seconds(600), "10m"), (.warning, .seconds(60), "1m"),
     (.onBreak, .seconds(299), "Break 5m"), (.callHold, .seconds(90), "Call 2m"),
   ])
   internal func menuTitleShowsTimeLeft(phase: Phase, remaining: Duration?, title: String) {

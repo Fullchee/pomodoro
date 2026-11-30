@@ -19,9 +19,10 @@ app: build
     set -euo pipefail
     bin=$(swift build -c release --show-bin-path)
     rm -rf {{ app }}
-    mkdir -p {{ app }}/Contents/MacOS
+    mkdir -p {{ app }}/Contents/MacOS {{ app }}/Contents/Resources
     cp "$bin/Pomodoro" {{ app }}/Contents/MacOS/Pomodoro
     cp App/Info.plist {{ app }}/Contents/Info.plist
+    cp App/AppIcon.icns {{ app }}/Contents/Resources/AppIcon.icns
     {{ sign }} {{ app }}
     codesign --verify --strict {{ app }}
 
@@ -34,6 +35,10 @@ helpers: build
     cp "$bin/pomo" build/pomo
     {{ sign }} --identifier local.pomodoro.daemon build/pomodorod
     {{ sign }} --identifier local.pomodoro.cli build/pomo
+
+# Re-render App/AppIcon.icns after editing App/AppIcon.svg (needs rsvg-convert)
+icon:
+    scripts/make-icon.sh
 
 # Release build into .build, plus the build/ output folder
 build:
