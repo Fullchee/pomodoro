@@ -91,7 +91,6 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     if phase == .onBreak, let section = status?.section, let remaining {
       warningPanel.hide()
       lock.lock(lines: Display.lockLines(label: section.label, outcome: section.outcome, remaining: remaining))
-      lock.checkFront()
       return
     }
     lock.unlock()
