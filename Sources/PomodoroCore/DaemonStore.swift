@@ -45,6 +45,14 @@ public struct FileDaemonStore: Sendable {
   private var configURL: URL { directory.appending(path: "config.json") }
   private var timelineURL: URL { directory.appending(path: "timeline.json") }
   private var journalURL: URL { directory.appending(path: "journal.json") }
+  private var passwordMarkerURL: URL { directory.appending(path: "password-set") }
+
+  /// Written once the holder sets a password, so losing config.json can't pass for a fresh install.
+  public var passwordWasSet: Bool { FileManager.default.fileExists(atPath: passwordMarkerURL.path) }
+
+  public func markPasswordSet() throws {
+    try save(true, to: passwordMarkerURL)
+  }
 
   /// nil when the daemon has never saved one.
   public func loadConfig() throws -> DaemonConfig? {

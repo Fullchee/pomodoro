@@ -35,7 +35,7 @@ The app and `pomo` reach the daemon through the Mach service `local.pomodoro.dae
 5. The holder sets up alerts (see [Tamper alerts](#tamper-alerts)), then runs `pomo settings set-alerts`. A test push arrives right away.
 6. Turn on Journal sync (see [Journal sync](#journal-sync)): the holder types the password into `pomo settings set-journal`.
 
-`just uninstall` asks the daemon first. It needs the settings password and refuses during a break. It keeps `/Library/Application Support/Pomodoro`, so a reinstall can't reset the password.
+`just uninstall` asks the daemon first. It needs the settings password and refuses during a break. It keeps `/Library/Application Support/Pomodoro`, so a reinstall can't reset the password. If `config.json` is deleted or corrupted after a password was set, the daemon locks every settings change and logs tamper trigger 10. Only removing that whole folder by hand clears it, and the stopped health pings tell the holder.
 
 ## `pomo`
 

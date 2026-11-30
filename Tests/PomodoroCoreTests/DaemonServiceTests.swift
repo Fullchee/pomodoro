@@ -278,8 +278,9 @@ struct DaemonRestartTests {
     try Data("{".utf8).write(to: store.directory.appending(path: "timeline.json"))
     try Data("{".utf8).write(to: store.directory.appending(path: "journal.json"))
     let daemon = try Harness(store: store)
-    #expect(daemon.log.all.count == 3)
-    #expect(daemon.log.all.allSatisfy { if case .storeFailed = $0 { true } else { false } })
+    let failures = daemon.log.all.filter { if case .storeFailed = $0 { true } else { false } }
+    #expect(failures.count == 3)
+    #expect(daemon.log.tampers == [.configLost])
     #expect(await daemon.status()?.phase == .idle)
   }
 
@@ -289,8 +290,9 @@ struct DaemonRestartTests {
     _ = await daemon.cli(.start(minutes: 20, label: nil))
     _ = await daemon.cli(.setPassword(current: nil, new: "pw"))
     let failures = daemon.log.all.compactMap { if case .storeFailed(let detail) = $0 { detail } else { nil } }
-    #expect(failures.count == 4)
+    #expect(failures.count == 5)
     #expect(failures.first?.hasPrefix("tamper log unavailable") == true)
+    #expect(failures.contains { $0.hasPrefix("password marker not saved") })
     #expect(failures.contains { $0.hasPrefix("journal queue not saved") })
   }
 }
@@ -378,6 +380,81 @@ struct DaemonSettingsTests {
     _ = await daemon.cli(.start(minutes: 10, label: nil))
     _ = await daemon.cli(.done)
     #expect(await daemon.status()?.section?.breakMinutes == 7)
+  }
+}
+
+/// Losing config.json must not reset the password: that would let me set my own.
+struct DaemonConfigLostTests {
+  private static let settingsRequests: [DaemonRequest] = [
+    .setPassword(current: nil, new: "mine"),
+    .changeSetting(name: "breakMinutes", value: 1, password: "mine"),
+    .setAlerts(AlertConfig(), password: "mine"),
+    .authorizeUninstall(password: "mine"),
+    .setJournal(nil, password: "mine"),
+  ]
+
+  private func storeWithPassword() async throws -> FileDaemonStore {
+    let daemon = try Harness()
+    #expect(await daemon.cli(.setPassword(current: nil, new: "holder")) == .ok)
+    #expect(daemon.store.passwordWasSet)
+    return daemon.store
+  }
+
+  @Test func deletedConfigLocksSettings() async throws {
+    let store = try await storeWithPassword()
+    try FileManager.default.removeItem(at: store.directory.appending(path: "config.json"))
+    let daemon = try Harness(store: store)
+    for request in Self.settingsRequests {
+      #expect(await daemon.cli(request) == .failure(.configLost))
+    }
+    #expect(daemon.log.tampers == [.configLost])
+    #expect(try daemon.tamperRecords.map(\.trigger) == [10])
+  }
+
+  @Test func unreadableConfigLocksSettings() async throws {
+    let daemon = try Harness()
+    try Data("{".utf8).write(to: daemon.store.directory.appending(path: "config.json"))
+    let restarted = try Harness(store: daemon.store)
+    #expect(await restarted.cli(.setPassword(current: nil, new: "mine")) == .failure(.configLost))
+    #expect(restarted.log.tampers == [.configLost])
+  }
+
+  @Test func lockedSettingsStillRunTheTimer() async throws {
+    let store = try await storeWithPassword()
+    try FileManager.default.removeItem(at: store.directory.appending(path: "config.json"))
+    let daemon = try Harness(store: store)
+    #expect(await daemon.cli(.start(minutes: 20, label: nil)) != .failure(.configLost))
+    #expect(await daemon.status()?.phase != .idle)
+  }
+
+  @Test func installFromBeforeTheMarkerGetsIt() async throws {
+    let store = try await storeWithPassword()
+    try FileManager.default.removeItem(at: store.directory.appending(path: "password-set"))
+    _ = try Harness(store: store)
+    #expect(store.passwordWasSet)
+    try FileManager.default.removeItem(at: store.directory.appending(path: "config.json"))
+    let restarted = try Harness(store: store)
+    #expect(await restarted.cli(.setPassword(current: nil, new: "mine")) == .failure(.configLost))
+  }
+
+  @Test func freshInstallCanSetAPassword() async throws {
+    let daemon = try Harness()
+    #expect(!daemon.store.passwordWasSet)
+    #expect(await daemon.cli(.setPassword(current: nil, new: "holder")) == .ok)
+    #expect(daemon.log.tampers.isEmpty)
+  }
+
+  @Test func intactConfigIsNotLost() async throws {
+    let store = try await storeWithPassword()
+    let daemon = try Harness(store: store)
+    #expect(await daemon.cli(.setPassword(current: "holder", new: "next")) == .ok)
+    #expect(daemon.log.tampers.isEmpty)
+  }
+
+  @Test func configLostHasItsOwnTrigger() {
+    #expect(Tamper.configLost.trigger == 10)
+    #expect(Tamper.configLost.slug == "config-lost")
+    #expect(DaemonError.configLost.description.contains("by hand"))
   }
 }
 
