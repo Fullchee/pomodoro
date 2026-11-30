@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "docs/design/tomato-lock-icon.html"
+        ],
+        "createdAt": "2026-11-30T22:01:29.611Z",
+        "reason": "Claude review: the .menubar rows replicate the 30px macOS menu bar, whose text sits centred with no vertical inset by design"
+      }
+    ]
+  }
+}
