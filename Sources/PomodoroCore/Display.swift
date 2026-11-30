@@ -24,20 +24,26 @@ public enum Display {
     return "\(minutes):\(rest < smallestTwoDigitSeconds ? "0" : "")\(rest)"
   }
 
-  /// The menu bar title for a phase and the time left.
+  /// Whole minutes as `25m`, rounding up so it reads 0m only when time is up.
+  public static func minutes(_ duration: Duration) -> String {
+    let perMinute = TimeUnits.secondsPerMinute
+    return "\((wholeSeconds(duration) + perMinute - 1) / perMinute)m"
+  }
+
+  /// The menu bar title for a phase and the time left; minutes only, so it changes once a minute.
   public static func menuTitle(phase: Phase, remaining: Duration?) -> String {
     guard let remaining else {
       return "Pomodoro"
     }
     switch phase {
     case .onBreak:
-      return "Break \(clock(remaining))"
+      return "Break \(minutes(remaining))"
 
     case .callHold:
-      return "Call \(clock(remaining))"
+      return "Call \(minutes(remaining))"
 
     case .idle, .working, .warning:
-      return clock(remaining)
+      return minutes(remaining)
     }
   }
 

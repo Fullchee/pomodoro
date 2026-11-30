@@ -67,6 +67,6 @@ internal struct CallHoldTests {
 
   @Test
   internal func menuShowsTheHold() {
-    #expect(Display.menuTitle(phase: .callHold, remaining: .seconds(90)) == "Call 1:30")
+    #expect(Display.menuTitle(phase: .callHold, remaining: .seconds(90)) == "Call 2m")
   }
 }
