@@ -7,8 +7,8 @@ Builds the [confirmed intent](../intent/pomodoro-lock.md). Background: [research
 | Component | Repo | Runs as | Owns |
 |---|---|---|---|
 | **Lock app** (`Pomodoro.app`) | pomodoro | Me, in the login session | Menu-bar timer, warnings, lock windows, Check-in picker, settings UI |
-| **Relauncher** | pomodoro | Me, LaunchAgent with KeepAlive | Restarting the lock app when it dies |
-| **Daemon** (`pomodorod`) | pomodoro | root, LaunchDaemon via `SMAppService` | Timeline, rules, tamper log, settings password hash, uploads, alerts |
+| **Relauncher** | pomodoro | Me, root-owned LaunchAgent plist in `/Library/LaunchAgents`, KeepAlive | Restarting the lock app when it dies |
+| **Daemon** (`pomodorod`) | pomodoro | root, LaunchDaemon plist in `/Library/LaunchDaemons` | Timeline, rules, tamper log, settings password hash, uploads, alerts |
 | **CLI** (`pomo`) | pomodoro | Me | Agent and terminal entry point; talks to the daemon |
 | **Worker routes** | journal | Cloudflare Worker | Storage in D1, calendar busy times, shared timeline for the phone |
 | **Dashboard and Target measure** | journal | Expo web and Android | Stats |
@@ -53,7 +53,8 @@ stateDiagram-v2
 - **Plan**: an ordered list of sections for one task. A manual or auto-started session is a plan of one section, labelled from its Check-in or "Untitled".
 - **No extension path**: no state transition adds time to a section. Re-planning creates a new plan after the break.
 - **Clock**: every duration is measured with `mach_continuous_time`, which keeps running in sleep. The wall clock only stamps events. A gap between the two is trigger 4.
-- **Auto-start**: when I'm in Idle, active (input in the last minute), and the calendar shows no event now, the daemon starts a 25-minute section (or the Storm/Rain cap if lower), clipped to the next event.
+- **Auto-start**: at any hour, day or night, when I'm in Idle, active (input in the last minute), and the calendar shows no event now, the daemon starts a 25-minute section (or the Storm/Rain cap if lower), clipped to the next event.
+- **Offline default**: when the calendar can't be reached, auto-start assumes no event and runs 25-minute sections with 5-minute breaks.
 
 ## CLI (`pomo`)
 
@@ -108,6 +109,14 @@ Proven by the [lock prototype](../research/macos-break-blocker.md#prototype-resu
 - **Missed pings**: the daemon pings healthchecks.io every 5 minutes while awake and logged in. The check pauses through sleep using healthchecks' grace period plus a `/start` ping on wake.
 - **Password**: set once by the holder. Stored as a salted PBKDF2 hash in the daemon's config, not the Keychain, so my login can't read or replace it.
 
+## Install and signing
+
+No paid Apple Developer account: the app is for one Mac only.
+
+- **No `SMAppService`, no notarization**: `sudo make install` copies the app to `/Applications`, the daemon plist to `/Library/LaunchDaemons` and the relauncher plist to `/Library/LaunchAgents`, then runs `launchctl bootstrap`. Both plists are root-owned, so changing them needs `sudo`, which is a logged tamper path.
+- **Stable signing identity**: sign every binary with one local identity, either the free Apple ID "Personal Team" in Xcode or a self-signed code-signing certificate. Accessibility grants are tied to the signature, so ad-hoc signing would drop the grant on every rebuild.
+- **Uninstall**: `sudo make uninstall` asks the daemon first, which requires the settings password. Removing files by hand is triggers 2 and 3.
+
 ## Journal changes
 
 Uploads use the Macs' existing Access service token. Access admits that token per path, so each new `/mac` path needs adding to the Access policy (`scripts/owner-gate.sh`).
@@ -154,8 +163,6 @@ Each milestone ends with something I can use daily.
 
 ## Open questions
 
-- **Signing:** do the `SMAppService` daemon and agent load with an Apple Development certificate on my Mac, or do they need Developer ID and notarization? Answer it at the start of M2.
-- **Auto-start hours:** should auto-start run outside work hours, such as evenings and weekends? The intent says always.
 - **Offline phone and Mac:** both could start a section while offline, giving two claims. Proposal: the earlier `started_at` wins, and the other device's section becomes a plain log entry.
 - **Orca's Android package name:** check it on the phone.
 - **"Plan" in the Journal:** the name may clash with "Plan the day". If so, pick another name in the Glossary.
