@@ -205,6 +205,16 @@ struct DaemonTamperTests {
     #expect(daemon.log.tampers == [.appGoneDuringBreak])
   }
 
+  /// Logging out mid-section quits the app; the section then runs out at the login window.
+  @Test func breakWhileLoggedOutIsNotTampering() async throws {
+    let daemon = try Harness()
+    daemon.host.setLoggedIn(false)
+    _ = await daemon.cli(.start(minutes: 10, label: nil))
+    _ = await daemon.cli(.done)
+    #expect(daemon.log.tampers.isEmpty)
+    #expect(await daemon.status()?.phase == .onBreak)
+  }
+
   @Test func appReportsBecomeTriggers6And7() async throws {
     let daemon = try Harness()
     #expect(await daemon.app(.report(.lockEscaped(reason: "app activated"))) == .ok)

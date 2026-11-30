@@ -9,6 +9,7 @@ struct StillHost: HostState {
   var wallClock: Date { Date(timeIntervalSince1970: 0) }
   var timeZone: String { "UTC" }
   var online: Bool { true }
+  var userLoggedIn: Bool { true }
   func fileExists(_ path: String) -> Bool { true }
 }
 

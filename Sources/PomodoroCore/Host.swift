@@ -1,6 +1,7 @@
 import Foundation
 import Network
 import Synchronization
+import SystemConfiguration
 
 /// What the daemon watches on the Mac for tampering. A fake in tests.
 public protocol HostState: Sendable {
@@ -9,6 +10,8 @@ public protocol HostState: Sendable {
   var timeZone: String { get }
   /// A network path exists, so a failed ping means something blocked it.
   var online: Bool { get }
+  /// Someone is logged in at the console. At the login window no lock app can run, so its absence isn't tampering.
+  var userLoggedIn: Bool { get }
   func fileExists(_ path: String) -> Bool
 }
 
@@ -36,6 +39,12 @@ public final class SystemHost: HostState {
   }
 
   public var online: Bool { isOnline.withLock { $0 } }
+
+  /// The console user is `loginwindow`, or none, while nobody is logged in.
+  public var userLoggedIn: Bool {
+    guard let user = SCDynamicStoreCopyConsoleUser(nil, nil, nil) as String? else { return false }
+    return user != "loginwindow"
+  }
 
   public func fileExists(_ path: String) -> Bool {
     FileManager.default.fileExists(atPath: path)

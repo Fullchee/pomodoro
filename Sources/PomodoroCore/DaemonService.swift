@@ -225,8 +225,8 @@ public final class DaemonService: Sendable {
     guard !events.isEmpty else { return }
     for event in events {
       log(.timeline(event))
-      // The daemon can't draw, so a break with no app attached has no lock.
-      if case .breakStarted = event, state.apps.isEmpty { tamper(.appGoneDuringBreak, in: &state) }
+      // The daemon can't draw, so a break with no app attached has no lock. Logged out, no app can run.
+      if case .breakStarted = event, state.apps.isEmpty, host.userLoggedIn { tamper(.appGoneDuringBreak, in: &state) }
     }
     saveTimeline(state)
   }

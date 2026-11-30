@@ -17,6 +17,7 @@ final class FakeHost: HostState {
     var wallOffset: TimeInterval = 0
     var zone = "America/Toronto"
     var online = true
+    var loggedIn = true
     var missing: Set<String> = []
   }
 
@@ -36,6 +37,7 @@ final class FakeHost: HostState {
 
   var timeZone: String { state.withLock { $0.zone } }
   var online: Bool { state.withLock { $0.online } }
+  var userLoggedIn: Bool { state.withLock { $0.loggedIn } }
 
   func fileExists(_ path: String) -> Bool {
     state.withLock { !$0.missing.contains(path) }
@@ -47,6 +49,10 @@ final class FakeHost: HostState {
 
   func setZone(_ zone: String) {
     state.withLock { $0.zone = zone }
+  }
+
+  func setLoggedIn(_ loggedIn: Bool) {
+    state.withLock { $0.loggedIn = loggedIn }
   }
 
   func setOnline(_ online: Bool) {
