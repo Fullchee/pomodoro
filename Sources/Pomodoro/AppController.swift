@@ -30,6 +30,7 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
     let menu = NSMenu()
     menu.delegate = self
     item.menu = menu
+    item.button?.imagePosition = .imageLeading
     statusItem = item
 
     lock.onEscape = { [weak self] reason in
@@ -117,6 +118,7 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
     let remaining = status?.remaining(after: clock.now - polledAt)
     let phase = remaining == .zero ? .idle : status?.phase ?? .idle
     statusItem?.button?.title = Display.menuTitle(phase: phase, remaining: phase == .idle ? nil : remaining)
+    statusItem?.button?.image = MenuGlyphImage.image(for: MenuGlyph(phase: phase))
 
     if phase == .onBreak, let section = status?.section, let remaining {
       warningPanel.hide()

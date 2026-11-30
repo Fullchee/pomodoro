@@ -25,9 +25,11 @@ public enum Display {
   }
 
   /// The menu bar title for a phase and the time left.
+  ///
+  /// Idle shows only the glyph.
   public static func menuTitle(phase: Phase, remaining: Duration?) -> String {
     guard let remaining else {
-      return "Pomodoro"
+      return ""
     }
     switch phase {
     case .onBreak:

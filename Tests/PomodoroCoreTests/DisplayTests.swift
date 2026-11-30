@@ -11,7 +11,7 @@ internal struct DisplayTests {
   }
 
   @Test(arguments: [
-    (Phase.idle, nil, "Pomodoro"), (.working, Duration.seconds(600), "10:00"), (.warning, .seconds(60), "1:00"),
+    (Phase.idle, nil, ""), (.working, Duration.seconds(600), "10:00"), (.warning, .seconds(60), "1:00"),
     (.onBreak, .seconds(299), "Break 4:59"),
   ])
   internal func menuTitleShowsTimeLeft(phase: Phase, remaining: Duration?, title: String) {
