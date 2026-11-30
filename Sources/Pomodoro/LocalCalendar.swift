@@ -28,7 +28,8 @@ internal final class LocalCalendar {
   /// Today's busy times, re-read when the day changes, an event changes or 5 minutes pass.
   internal func busyTimes(at now: Date) -> BusyTimes {
     let day = JournalDay.of(now)
-    if today.day != day || readAt.map({ now.timeIntervalSince($0) >= TimeInterval(DaemonService.busyRefresh.components.seconds) }) ?? true {
+    let refresh = TimeInterval(DaemonService.busyRefresh.components.seconds)
+    if today.day != day || readAt.map({ now.timeIntervalSince($0) >= refresh }) ?? true {
       today = read(day: day, now: now)
       readAt = now
     }

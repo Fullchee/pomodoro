@@ -13,6 +13,9 @@ public struct BusyTimes: Codable, Equatable, Sendable {
     case unknown
   }
 
+  /// No calendar read yet.
+  public static let unread = Self(day: "", source: .unknown)
+
   /// The Toronto Day the busy times cover, as `yyyy-MM-dd`.
   public var day: String
   /// Where the busy times came from.
@@ -26,9 +29,6 @@ public struct BusyTimes: Codable, Equatable, Sendable {
     self.source = source
     self.busy = busy
   }
-
-  /// No calendar read yet.
-  public static let unread = Self(day: "", source: .unknown)
 
   /// The busy events from the Mac's own Calendar on a day.
   public init(day: String, events: [CalendarEvent]) {
