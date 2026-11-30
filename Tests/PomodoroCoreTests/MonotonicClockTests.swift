@@ -21,3 +21,21 @@ struct MonotonicClockTests {
     #expect((start + .milliseconds(1500)) - start == .milliseconds(1500))
   }
 }
+
+struct SleepTotalTests {
+  @Test func machClockSleepTotalIsNotNegative() {
+    #expect(MachContinuousClock().totalSleep >= .zero)
+  }
+
+  @Test func fakeClockSleepCountsAsTimeAndSleep() {
+    let clock = FakeClock()
+    clock.advance(by: .seconds(10))
+    clock.sleep(for: .seconds(30))
+    #expect(clock.now == MonotonicInstant(nanoseconds: 40_000_000_000))
+    #expect(clock.totalSleep == .seconds(30))
+  }
+
+  @Test func instantMinusDuration() {
+    #expect(MonotonicInstant(nanoseconds: 5_000) - .nanoseconds(2_000) == MonotonicInstant(nanoseconds: 3_000))
+  }
+}

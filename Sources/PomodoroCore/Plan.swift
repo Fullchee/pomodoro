@@ -47,7 +47,7 @@ public struct Plan: Codable, Equatable, Sendable {
   }
 }
 
-public enum PlanError: Error, Equatable, Sendable, CustomStringConvertible {
+public enum PlanError: Error, Codable, Equatable, Sendable, CustomStringConvertible {
   case noSections
   case sectionTooShort(index: Int, minutes: Int)
   case sectionTooLong(index: Int, minutes: Int)

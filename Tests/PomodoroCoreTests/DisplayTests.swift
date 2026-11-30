@@ -18,20 +18,19 @@ struct DisplayTests {
     #expect(Display.menuTitle(phase: phase, remaining: remaining) == title)
   }
 
-  @Test func lockShowsMissedSections() throws {
-    var timeline = Timeline()
-    _ = try timeline.start(.single(minutes: 10, label: "Email"), at: MonotonicInstant(nanoseconds: 0))
-    _ = timeline.advance(to: MonotonicInstant(nanoseconds: 600_000_000_000))
-    guard case .onBreak(let rest) = timeline.state else { Issue.record("expected a break"); return }
-    #expect(Display.lockLines(for: rest, remaining: .seconds(300)) == ["Break", "5:00", "Email", "Section ran out of time"])
+  @Test func lockShowsMissedSections() {
+    #expect(
+      Display.lockLines(label: "Email", outcome: .missed, remaining: .seconds(300))
+        == ["Break", "5:00", "Email", "Section ran out of time"])
   }
 
-  @Test func lockOmitsTheMissedLineForADoneSection() throws {
-    var timeline = Timeline()
-    _ = try timeline.start(.single(minutes: 10, label: "Email"), at: MonotonicInstant(nanoseconds: 0))
-    _ = try timeline.finishSection(at: MonotonicInstant(nanoseconds: 0))
-    guard case .onBreak(let rest) = timeline.state else { Issue.record("expected a break"); return }
-    #expect(Display.lockLines(for: rest, remaining: .seconds(300)) == ["Break", "5:00", "Email"])
+  @Test func lockOmitsTheMissedLineForADoneSection() {
+    #expect(Display.lockLines(label: "Email", outcome: .done, remaining: .seconds(300)) == ["Break", "5:00", "Email"])
+  }
+
+  @Test(arguments: [(Duration.milliseconds(1), 1), (.seconds(60), 60), (.zero, 0), (.seconds(-5), 0)])
+  func wholeSecondsRoundsUp(duration: Duration, seconds: Int) {
+    #expect(Display.wholeSeconds(duration) == seconds)
   }
 
   @Test(arguments: [

@@ -1,6 +1,6 @@
 /// Every rule from the spec's rules table. `static` constants are fixed: no setting or password changes them.
-/// Instance properties are settings; M2 puts them behind the settings password.
-public struct Rules: Equatable, Sendable {
+/// Instance properties are settings behind the settings password; see `Settings.swift`.
+public struct Rules: Codable, Equatable, Sendable {
   /// Fixed. The 45-minute cap is the point of the app, so nothing may raise it.
   public static let sectionMinutes: ClosedRange<Int> = 10...45
   /// Fixed. Manual, auto-started and offline sections run this long.
