@@ -77,4 +77,38 @@ internal struct DaemonCalendarTests {
     daemon.fakeClock.advance(by: DaemonService.busyRefresh)
     #expect(await autoStart(daemon)?.phase == .idle)
   }
+
+  private func localCalendar(_ busy: BusyInterval) -> Activity {
+    let today = BusyTimes(day: JournalDay.of(kMorning), source: .ok, busy: [busy])
+    return Activity(idleSeconds: 0, call: .noCall, calendar: today)
+  }
+
+  @Test
+  internal func aMacCalendarEventBlocksAutoStartWithoutTheJournal() async throws {
+    let daemon = try Harness()
+    _ = await daemon.poll(localCalendar(BusyInterval(start: minutes(-30), end: minutes(30))))
+    daemon.service.tick()
+    #expect(await daemon.status()?.phase == .idle)
+  }
+
+  @Test
+  internal func clipsBeforeTheNextMacCalendarEvent() async throws {
+    let daemon = try Harness()
+    _ = await daemon.poll(localCalendar(BusyInterval(start: minutes(25), end: minutes(60))))
+    daemon.service.tick()
+    #expect(await daemon.status()?.section?.minutes == 20)
+  }
+
+  @Test
+  internal func contextJoinsBothCalendars() async throws {
+    let daemon = try await syncing(busy: meetingAt9)
+    await daemon.service.deliver()
+    _ = await daemon.poll(localCalendar(BusyInterval(start: minutes(25), end: minutes(60))))
+    guard case .context(let context) = await daemon.cli(.context) else {
+      Issue.record("expected a context")
+      return
+    }
+    #expect(context.calendar == .ok)
+    #expect(context.busy.count == 2)
+  }
 }

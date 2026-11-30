@@ -23,7 +23,7 @@ app: build
     cp "$bin/Pomodoro" {{ app }}/Contents/MacOS/Pomodoro
     cp App/Info.plist {{ app }}/Contents/Info.plist
     cp App/AppIcon.icns {{ app }}/Contents/Resources/AppIcon.icns
-    {{ sign }} {{ app }}
+    {{ sign }} --entitlements App/Pomodoro.entitlements {{ app }}
     codesign --verify --strict {{ app }}
 
 # Build and sign build/pomodorod and build/pomo
@@ -52,7 +52,7 @@ test:
 # Lint the install scripts and launchd plists without running them
 check:
     shellcheck scripts/*.sh
-    plutil -lint launchd/*.plist App/Info.plist
+    plutil -lint launchd/*.plist App/Info.plist App/Pomodoro.entitlements
 
 # Copy build/ into place and load the launchd jobs. Only the script runs as root, so .build stays yours.
 install:

@@ -255,10 +255,19 @@ public final class DaemonService: Sendable {
     }
     let wall = host.wallClock
     let base = min(Rules.defaultSectionMinutes, state.config.rules.maxSectionMinutes(zone: zone(state)))
-    guard
-      let minutes = state.busy.autoStartMinutes(at: wall, base: base, gapMinutes: state.config.rules.calendarGapMinutes)
-    else { return }
+    let gap = state.config.rules.calendarGapMinutes
+    guard let minutes = calendar(state).autoStartMinutes(at: wall, base: base, gapMinutes: gap) else {
+      return
+    }
     begin(.single(minutes: minutes), autoStarted: true, in: &state)
+  }
+
+  /// Today's busy times from the Journal and the Mac's own Calendar together.
+  ///
+  /// The app's last read stays after it quits, as the Journal's does after a failed refresh.
+  internal func calendar(_ state: State) -> BusyTimes {
+    let local = state.activity?.report.calendar ?? BusyTimes(day: "", source: .unknown)
+    return state.busy.merged(with: local, on: JournalDay.of(host.wallClock))
   }
 
   internal func zone(_ state: State) -> CheckInZone? {

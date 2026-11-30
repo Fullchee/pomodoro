@@ -20,6 +20,8 @@
 	<string>15.0</string>
 	<key>LSUIElement</key>
 	<true/>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>Pomodoro reads today's events so it never starts a section or lock during a meeting.</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
 </dict>
