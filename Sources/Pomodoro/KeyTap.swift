@@ -9,7 +9,7 @@ internal final class KeyTap {
   /// The C callback can't capture context; it reads the live port from here to re-enable it.
   nonisolated(unsafe) internal static var active: CFMachPort?
   /// The lock sets it while the intention field shows; the callback reads it from here for the same reason.
-  nonisolated(unsafe) internal static var typing = false
+  nonisolated(unsafe) internal static var allowsTyping = false
 
   private var port: CFMachPort?
   private var source: CFRunLoopSource?
@@ -79,11 +79,13 @@ private func keyTapCallback(
 
   case .keyDown, .keyUp:
     let key = LockKeyEvent.key(code: event.getIntegerValueField(.keyboardEventKeycode), modifiers: modifiers(event))
-    return LockKeyFilter.allows(key, typing: unsafe KeyTap.typing) ? unsafe Unmanaged.passUnretained(event) : nil
+    let allowed = LockKeyFilter.allows(key, allowsTyping: unsafe KeyTap.allowsTyping)
+    return allowed ? unsafe Unmanaged.passUnretained(event) : nil
 
   case .flagsChanged:
     let change = LockKeyEvent.modifiersChanged(modifiers(event))
-    return LockKeyFilter.allows(change, typing: unsafe KeyTap.typing) ? unsafe Unmanaged.passUnretained(event) : nil
+    let allowed = LockKeyFilter.allows(change, allowsTyping: unsafe KeyTap.allowsTyping)
+    return allowed ? unsafe Unmanaged.passUnretained(event) : nil
 
   default:
     guard type.rawValue == UInt32(NX_SYSDEFINED) else {

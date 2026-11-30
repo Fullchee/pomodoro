@@ -98,7 +98,7 @@ public struct Timeline: Codable, Equatable, Sendable {
       rest.intention = intention
       state = .onBreak(rest)
       let set = TimelineEvent.intentionSet(intention, at: now)
-      return rest.endsAt <= now ? [set] + endBreak(rest, endedAt: now, nextSectionAt: now) : [set]
+      return rest.canEnd(at: now) ? [set] + endBreak(rest, endedAt: now, nextSectionAt: now) : [set]
     }
   }
 
@@ -185,7 +185,7 @@ public struct Timeline: Codable, Equatable, Sendable {
           return events
         }
 
-      case .onBreak(let rest) where rest.endsAt <= now && rest.intention != nil:
+      case .onBreak(let rest) where rest.canEnd(at: now):
         events += endBreak(rest, endedAt: rest.endsAt, nextSectionAt: rest.endsAt)
 
       default:
@@ -204,7 +204,7 @@ public struct Timeline: Codable, Equatable, Sendable {
     case .working(let active) where awake - asleep >= breakLength(afterSectionMinutes: active.section.minutes):
       events += rest(active, at: asleep)
 
-    case .onBreak(let rest) where rest.endsAt <= awake && rest.intention != nil:
+    case .onBreak(let rest) where rest.canEnd(at: awake):
       events += endBreak(rest, endedAt: rest.endsAt, nextSectionAt: awake)
 
     default:
@@ -316,12 +316,12 @@ public struct Timeline: Codable, Equatable, Sendable {
   private mutating func endBreak(
     _ rest: ActiveBreak, endedAt end: MonotonicInstant, nextSectionAt start: MonotonicInstant
   ) -> [TimelineEvent] {
-    let next = rest.index + 1
-    guard next < rest.plan.sections.count else {
+    guard rest.nextSection != nil else {
       state = .idle
       pendingIntention = rest.intention
       return [.breakEnded(at: end)]
     }
+    let next = rest.index + 1
     var plan = rest.plan
     if let intention = rest.intention { plan.sections[next].label = intention }
     return [.breakEnded(at: end), startSection(plan, index: next, autoStarted: false, at: start)]

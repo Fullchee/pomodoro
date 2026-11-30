@@ -144,8 +144,9 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
   /// Once the break's time is up, the lock holds for an intention, but only while the daemon can take one.
   private func render() {
     let remaining = status?.remaining(after: clock.now - polledAt)
-    let waitsForIntention = status?.intentionDue == true && !daemonUnreachable
-    let phase = remaining == .zero && !waitsForIntention ? .idle : status?.phase ?? .idle
+    let holdsForIntention = remaining.map { status?.holdsForIntention(remaining: $0) == true } == true
+      && !daemonUnreachable
+    let phase = remaining == .zero && !holdsForIntention ? .idle : status?.phase ?? .idle
     statusItem?.button?.title = Display.menuTitle(phase: phase, remaining: phase == .idle ? nil : remaining)
     statusItem?.button?.image = MenuGlyphImage.image(for: MenuGlyph(phase: phase))
 
@@ -153,16 +154,15 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
       warningPanel.hide()
       // An app-modal dialog blocks clicks on the shields, so the intention field and buttons couldn't be reached.
       if NSApp.modalWindow != nil { NSApp.abortModal() }
-      let intentionDue = status?.intentionDue ?? false
       lock.lock(
         lines: Display.lockLines(
-          label: section.label, outcome: section.outcome, remaining: remaining, intentionDue: intentionDue
+          label: section.label, outcome: section.outcome, remaining: remaining, holdsForIntention: holdsForIntention
         )
       )
       lock.showCheckIn(status?.checkInDue ?? false)
       lock.showPrompts(
         review: status?.reviewDue == true ? section.label : nil,
-        intentionDue: intentionDue,
+        intentionDue: status?.intentionDue ?? false,
         prefill: status?.nextLabel
       )
       return

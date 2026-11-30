@@ -53,21 +53,21 @@ public enum LockKeyFilter {
   private static let auxKeyMask = 0xFFFF_0000
   private static let auxKeyShift = 16
 
-  /// Whether a key event may pass the lock; `typing` is true while the intention field is shown.
-  public static func allows(_ event: LockKeyEvent, typing: Bool = false) -> Bool {
+  /// Whether a key event may pass the lock; `allowsTyping` is true while the intention field is shown.
+  public static func allows(_ event: LockKeyEvent, allowsTyping: Bool = false) -> Bool {
     switch event {
     case .key(let code, let modifiers):
-      allowedKeyCodes.contains(code) || (typing && isTyping(code: code, modifiers: modifiers))
+      allowedKeyCodes.contains(code) || (allowsTyping && isTypingKey(code: code, modifiers: modifiers))
 
     case .modifiersChanged(let modifiers):
-      typing && KeyModifiers.shift.isSuperset(of: modifiers)
+      allowsTyping && KeyModifiers.shift.isSuperset(of: modifiers)
 
     case .systemDefined(let subtype, let data1):
       subtype == auxControlSubtype && allowedAuxKeys.contains((data1 & auxKeyMask) >> auxKeyShift)
     }
   }
 
-  private static func isTyping(code: Int64, modifiers: KeyModifiers) -> Bool {
+  private static func isTypingKey(code: Int64, modifiers: KeyModifiers) -> Bool {
     if typingKeyCodes.contains(code) {
       return KeyModifiers.shift.isSuperset(of: modifiers)
     }

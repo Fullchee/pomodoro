@@ -6,11 +6,8 @@ import PomodoroCore
 /// Only the menu-bar screen shows them, so typing has one target.
 @MainActor
 internal final class IntentionPrompt: NSObject {
-  private static let promptFontSize: CGFloat = 20
   private static let fieldFontSize: CGFloat = 18
   private static let fieldWidth: CGFloat = 420
-  private static let spacing: CGFloat = 8
-  private static let rowSpacing: CGFloat = 12
 
   internal var onReview: (SectionReview) -> Void = { _ in
     // Answers before the lock sets a handler go nowhere.
@@ -20,28 +17,11 @@ internal final class IntentionPrompt: NSObject {
   }
 
   internal let field = NSTextField()
-  private let reviewPrompt = IntentionPrompt.label("")
+  private let reviewPrompt = LockRows.prompt("")
   internal private(set) lazy var reviewRow = makeReviewRow()
   internal private(set) lazy var intentionRow = makeIntentionRow()
 
   internal var isAskingForIntention: Bool { !intentionRow.isHidden }
-
-  private static func label(_ text: String) -> NSTextField {
-    let label = NSTextField(labelWithString: text)
-    label.font = .systemFont(ofSize: promptFontSize, weight: .medium)
-    label.textColor = .white
-    // Selectable text opens Look Up, which activates another app.
-    label.isSelectable = false
-    return label
-  }
-
-  private static func column(_ views: [NSView]) -> NSStackView {
-    let column = NSStackView(views: views)
-    column.orientation = .vertical
-    column.alignment = .centerX
-    column.spacing = rowSpacing
-    return column
-  }
 
   /// `review` is the label to ask about, or nil once answered; `prefill` seeds the field each time it appears.
   internal func show(review: String?, intentionDue: Bool, prefill: String?) {
@@ -52,15 +32,12 @@ internal final class IntentionPrompt: NSObject {
   }
 
   private func makeReviewRow() -> NSStackView {
-    let buttons = SectionReview.buttonOrder.map { review in
+    let buttons = SectionReview.buttonOrder.enumerated().map { index, review in
       let button = NSButton(title: review.title, target: self, action: #selector(review(_:)))
-      button.identifier = NSUserInterfaceItemIdentifier(review.rawValue)
+      button.tag = index
       return button
     }
-    let choices = NSStackView(views: buttons)
-    choices.orientation = .horizontal
-    choices.spacing = Self.spacing
-    return Self.column([reviewPrompt, choices])
+    return LockRows.column([reviewPrompt, LockRows.row(buttons)])
   }
 
   private func makeIntentionRow() -> NSStackView {
@@ -70,20 +47,14 @@ internal final class IntentionPrompt: NSObject {
     field.action = #selector(submit(_:))
     field.widthAnchor.constraint(equalToConstant: Self.fieldWidth).isActive = true
     let start = NSButton(title: "Set intention", target: self, action: #selector(submit(_:)))
-    let entry = NSStackView(views: [field, start])
-    entry.orientation = .horizontal
-    entry.spacing = Self.spacing
-    let row = Self.column([Self.label(Display.intentionPrompt), entry])
+    let row = LockRows.column([LockRows.prompt(Display.intentionPrompt), LockRows.row([field, start])])
     row.isHidden = true
     return row
   }
 
   @objc
   private func review(_ sender: NSButton) {
-    guard let raw = sender.identifier?.rawValue, let review = SectionReview(rawValue: raw) else {
-      return
-    }
-    onReview(review)
+    onReview(SectionReview.buttonOrder[sender.tag])
   }
 
   @objc

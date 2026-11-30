@@ -30,6 +30,8 @@ internal struct IntentionTests {
     #expect(timeline.phase(at: at(40)) == .onBreak)
     #expect(timeline.remaining(at: at(40)) == .zero)
     #expect(Status(timeline, at: at(40)).intentionDue)
+    #expect(Status(timeline, at: at(40)).holdsForIntention(remaining: .zero))
+    #expect(!Status(timeline, at: at(21)).holdsForIntention(remaining: .minutes(4)))
   }
 
   @Test
@@ -52,6 +54,7 @@ internal struct IntentionTests {
     #expect(try timeline.setIntention("Tighten", at: at(21)) == [.intentionSet("Tighten", at: at(21))])
     #expect(timeline.phase(at: at(22)) == .onBreak)
     #expect(!Status(timeline, at: at(22)).intentionDue)
+    #expect(!Status(timeline, at: at(22)).holdsForIntention(remaining: .zero))
     let events = timeline.advance(to: at(25))
     #expect(events.last == .sectionStarted(label: "Tighten", minutes: 40, at: at(25)))
   }
@@ -131,13 +134,13 @@ internal struct IntentionTests {
     #expect(Status(timeline, at: at(21)).reviewDue)
     #expect(try timeline.review(.partly, at: at(21)) == [.reviewed(label: "Draft", review: .partly, at: at(21))])
     #expect(!Status(timeline, at: at(21)).reviewDue)
-    #expect(throws: TimelineError.reviewNotDue) { try timeline.review(.done, at: at(22)) }
+    #expect(throws: TimelineError.reviewNotDue) { try timeline.review(.yes, at: at(22)) }
   }
 
   @Test
   internal func theReviewIsRefusedOffTheBreak() throws {
     var timeline = Timeline()
-    #expect(throws: TimelineError.reviewNotDue) { try timeline.review(.done, at: at(0)) }
+    #expect(throws: TimelineError.reviewNotDue) { try timeline.review(.yes, at: at(0)) }
     #expect(!Status(timeline, at: at(0)).reviewDue)
   }
 
@@ -148,7 +151,7 @@ internal struct IntentionTests {
     #expect(decoded.pendingIntention == "Inbox zero")
   }
 
-  @Test(arguments: [(SectionReview.done, "Yes"), (.partly, "Partly"), (.notDone, "No")])
+  @Test(arguments: [(SectionReview.yes, "Yes"), (.partly, "Partly"), (.no, "No")])
   internal func reviewButtonsAreTitled(review: SectionReview, title: String) {
     #expect(review.title == title)
   }

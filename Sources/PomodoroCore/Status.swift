@@ -52,8 +52,7 @@ public struct Status: Codable, Equatable, Sendable {
       )
       intentionDue = rest.intention == nil
       reviewDue = rest.review == nil
-      let next = rest.index + 1
-      nextLabel = next < rest.plan.sections.count ? rest.plan.sections[next].label : nil
+      nextLabel = rest.nextSection?.label
     }
   }
 
@@ -63,5 +62,10 @@ public struct Status: Codable, Equatable, Sendable {
   /// so a daemon restart mid-break doesn't lift the lock early.
   public func remaining(after elapsed: Duration) -> Duration? {
     remainingSeconds.map { max(.seconds($0) - elapsed, .zero) }
+  }
+
+  /// Past the break's time, the lock holds until the intention is set.
+  public func holdsForIntention(remaining: Duration) -> Bool {
+    phase == .onBreak && intentionDue && remaining <= .zero
   }
 }

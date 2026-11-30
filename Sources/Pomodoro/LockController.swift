@@ -97,7 +97,7 @@ internal final class LockController {
   internal func showPrompts(review: String?, intentionDue: Bool, prefill: String?) {
     let wasAsking = prompt.isAskingForIntention
     prompt.show(review: review, intentionDue: intentionDue, prefill: prefill)
-    unsafe KeyTap.typing = prompt.isAskingForIntention
+    unsafe KeyTap.allowsTyping = prompt.isAskingForIntention
     if prompt.isAskingForIntention, !wasAsking { focusPrompt() }
   }
 
@@ -106,7 +106,7 @@ internal final class LockController {
       return
     }
     isLocked = false
-    unsafe KeyTap.typing = false
+    unsafe KeyTap.allowsTyping = false
     prompt.show(review: nil, intentionDue: false, prefill: nil)
     tap.stop()
     removeShields()

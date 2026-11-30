@@ -23,5 +23,6 @@ identifier_name:
     - id
     - at # timestamps: the Journal's wire field and the `at:` label every timeline call takes
     - io # the CLI's input and output, a Pomo.Console
+    - no # SectionReview.no: a Codable case, so the name is on the wire
     - ok # BusyTimes.Source.ok and DaemonResponse.ok: Codable cases, so the name is on the wire
     - to # Tamper.timeZoneChanged(from:to:), encoded in the daemon's saved state

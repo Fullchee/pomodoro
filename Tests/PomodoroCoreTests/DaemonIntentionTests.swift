@@ -33,12 +33,12 @@ internal struct DaemonIntentionTests {
   internal func theReviewIsAnsweredOnce() async throws {
     let daemon = try Harness()
     await onBreak(daemon)
-    guard case .status(let status) = await daemon.app(.review(.done)) else {
+    guard case .status(let status) = await daemon.app(.review(.yes)) else {
       Issue.record("expected a status")
       return
     }
     #expect(!status.reviewDue)
-    #expect(await daemon.app(.review(.notDone)) == .failure(.reviewNotDue))
+    #expect(await daemon.app(.review(.no)) == .failure(.reviewNotDue))
   }
 
   @Test

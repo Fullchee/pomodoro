@@ -64,13 +64,11 @@ public enum Display {
   }
 
   /// The lines the break lock shows: "Break", the time left, the label and how the section ended.
-  ///
-  /// Once time is up, the last line says the lock waits for an intention.
   public static func lockLines(
-    label: String, outcome: SectionOutcome?, remaining: Duration, intentionDue: Bool = false
+    label: String, outcome: SectionOutcome?, remaining: Duration, holdsForIntention: Bool
   ) -> [String] {
     var lines = ["Break", clock(remaining), label]
-    if remaining <= .zero, intentionDue {
+    if holdsForIntention {
       lines.append("Set your intention to end the break")
     } else if outcome == .missed {
       lines.append("Section ran out of time")
