@@ -7,10 +7,16 @@ let package = Package(
   products: [
     .library(name: "PomodoroCore", targets: ["PomodoroCore"]),
     .executable(name: "Pomodoro", targets: ["Pomodoro"]),
+    .executable(name: "pomodorod", targets: ["pomodorod"]),
+    .executable(name: "pomo", targets: ["pomo"]),
   ],
   targets: [
     .target(name: "PomodoroCore"),
+    .target(name: "PomoCLI", dependencies: ["PomodoroCore"]),
     .executableTarget(name: "Pomodoro", dependencies: ["PomodoroCore"]),
+    .executableTarget(name: "pomodorod", dependencies: ["PomodoroCore"]),
+    .executableTarget(name: "pomo", dependencies: ["PomoCLI", "PomodoroCore"]),
     .testTarget(name: "PomodoroCoreTests", dependencies: ["PomodoroCore"]),
+    .testTarget(name: "PomoCLITests", dependencies: ["PomoCLI", "PomodoroCore"]),
   ]
 )
