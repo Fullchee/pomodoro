@@ -22,6 +22,8 @@ public final class DaemonService: Sendable {
   private struct State {
     var timeline: Timeline
     var config: DaemonConfig
+    /// The password hash can't be trusted, so every password-guarded request is refused.
+    var configLost = false
     var lastTotalSleep: Duration
     var apps: Set<ConnectionID> = []
     var wrongPasswords = 0
@@ -66,12 +68,15 @@ public final class DaemonService: Sendable {
       log(.storeFailed("tamper log unavailable: \(error)"))
     }
     var config = DaemonConfig()
+    var configReadable = true
     do {
       config = try store.loadConfig() ?? config
     } catch {
+      configReadable = false
       log(.storeFailed("config unreadable, using defaults: \(error)"))
     }
     var initial = State(timeline: Timeline(rules: config.rules), config: config, lastTotalSleep: clock.totalSleep)
+    initial.configLost = !configReadable || (store.passwordWasSet && config.password == nil)
     do {
       initial.journal = try store.loadJournal() ?? initial.journal
     } catch {
@@ -94,6 +99,9 @@ public final class DaemonService: Sendable {
       log(.storeFailed("timeline unreadable, starting idle: \(error)"))
     }
     state = Mutex(initial)
+    state.withLock { state in
+      if state.configLost { tamper(.configLost, in: &state) }
+    }
     guard let earlierBoot else { return }
     state.withLock { state in
       state.journal.forgetOpenSection()
@@ -223,6 +231,7 @@ public final class DaemonService: Sendable {
         state.activity = (activity, clock.now)
       }
       catchUp(&state)
+      if state.configLost, request.changesSettings { return .failure(.configLost) }
       switch request {
       case .status, .attachApp:
         return .status(status(state))
@@ -520,6 +529,11 @@ public final class DaemonService: Sendable {
     guard !new.isEmpty else { return .failure(.emptyPassword) }
     state.config.password = PasswordHash(password: new, iterations: passwordIterations)
     saveConfig(state.config)
+    do {
+      try store.markPasswordSet()
+    } catch {
+      log(.storeFailed("password marker not saved: \(error)"))
+    }
     log(.passwordSet)
     return .ok
   }
@@ -569,6 +583,16 @@ public final class DaemonService: Sendable {
       try store.save(config)
     } catch {
       log(.storeFailed("config not saved: \(error)"))
+    }
+  }
+}
+
+extension DaemonRequest {
+  /// Requests the settings password guards, or would set it.
+  fileprivate var changesSettings: Bool {
+    switch self {
+    case .changeSetting, .setPassword, .setAlerts, .authorizeUninstall, .setJournal: true
+    default: false
     }
   }
 }

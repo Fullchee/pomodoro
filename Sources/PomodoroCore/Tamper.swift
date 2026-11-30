@@ -15,6 +15,7 @@ public enum Tamper: Codable, Equatable, Sendable {
   case selfTestFailed([String])
   case wrongPassword(times: Int)
   case networkBlocked(failedPings: Int)
+  case configLost
 
   /// The trigger number in the spec's tamper table.
   public var trigger: Int {
@@ -28,6 +29,7 @@ public enum Tamper: Codable, Equatable, Sendable {
     case .selfTestFailed: 7
     case .wrongPassword: 8
     case .networkBlocked: 9
+    case .configLost: 10
     }
   }
 
@@ -44,6 +46,7 @@ public enum Tamper: Codable, Equatable, Sendable {
     case .selfTestFailed: "self-test-failed"
     case .wrongPassword: "wrong-password"
     case .networkBlocked: "network-blocked"
+    case .configLost: "config-lost"
     }
   }
 
@@ -60,6 +63,7 @@ public enum Tamper: Codable, Equatable, Sendable {
     case .selfTestFailed(let failures): "The lock self-test failed: \(failures.joined(separator: "; "))."
     case .wrongPassword(let times): "Wrong settings password \(times) times in a row."
     case .networkBlocked(let failed): "\(failed) healthchecks pings failed while the Mac was online."
+    case .configLost: "The settings file is missing or unreadable after a password was set; settings are locked."
     }
   }
 }

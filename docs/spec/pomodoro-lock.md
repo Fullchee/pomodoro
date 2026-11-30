@@ -103,6 +103,7 @@ Proven by the [lock prototype](../research/macos-break-blocker.md#prototype-resu
 | 7 | Self-test failed | App reports to the daemon |
 | 8 | Wrong password 3 times | Daemon counter |
 | 9 | Network blocked | Missed ping while awake and online |
+| 10 | Settings file deleted or corrupted after a password was set | At start: `config.json` unreadable, or missing while the `password-set` marker exists. Settings stay locked until a full reinstall. |
 
 - **Log**: append-only SQLite file in `/Library/Application Support/Pomodoro/`, root-owned, readable by me.
 - **Push alerts**: the daemon posts to an ntfy topic the password holder subscribes to. The topic name is the secret, stored in the daemon's root-owned config.
