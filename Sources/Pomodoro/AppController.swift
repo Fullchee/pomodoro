@@ -28,12 +28,12 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     lock.onEscape = { [weak self] reason in
       self?.log.warning("tamper 6, lock escaped: \(reason, privacy: .public)")
-      self?.send(.report(.lockEscaped(reason: reason)))
+      self?.report(.lockEscaped(reason: reason))
     }
     lock.onSelfTestFailed = { [weak self] failures in
       self?.selfTestFailures = failures
       self?.log.error("tamper 7, self-test failed: \(failures.description, privacy: .public)")
-      self?.send(.report(.selfTestFailed(failures.map(\.description))))
+      self?.report(.selfTestFailed(failures.map(\.description)))
     }
     runLaunchSelfTest()
 
@@ -65,6 +65,15 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
       let response = await daemon.send(request)
       if case .failure(let error) = response { showRefusal(error) }
       apply(response)
+    }
+  }
+
+  /// Reports fire during a lock, where a refusal alert would sit unseen behind the shield, so failures only log.
+  private func report(_ report: AppReport) {
+    Task {
+      if case .failure(let error) = await daemon.send(.report(report)) {
+        log.error("report not delivered: \(error.description, privacy: .public)")
+      }
     }
   }
 

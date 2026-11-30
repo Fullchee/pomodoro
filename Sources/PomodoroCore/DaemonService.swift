@@ -123,10 +123,11 @@ public final class DaemonService: Sendable {
     let totalSleep = clock.totalSleep
     let slept = totalSleep - state.lastTotalSleep
     state.lastTotalSleep = totalSleep
-    let events =
-      slept >= Self.minimumSleep
-      ? state.timeline.systemSlept(from: now - slept, to: now) : state.timeline.advance(to: now)
+    guard slept >= Self.minimumSleep else { return record(state.timeline.advance(to: now), in: &state) }
+    let events = state.timeline.systemSlept(from: now - slept, to: now)
     record(events, in: &state)
+    // A restart replays sleep since the saved total, so an unsaved short sleep would join the next one.
+    if events.isEmpty { saveTimeline(state) }
   }
 
   private func record(_ events: [TimelineEvent], in state: inout State) {
