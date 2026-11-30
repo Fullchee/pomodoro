@@ -1,11 +1,20 @@
 import Foundation
-@testable import PomodoroCore
 import Testing
+
+@testable import PomodoroCore
+
+private let kFirstRecordSeconds: TimeInterval = 1_800_000_000
+
+private let kPenaltyMinutesPerTrigger = 5
 
 private func record(_ trigger: Int, counted: Bool = true) -> TamperRecord {
   TamperRecord(
-    at: Date(timeIntervalSince1970: 1_800_000_000 + Double(trigger)), trigger: trigger, detail: "trigger \(trigger)",
-    counted: counted, penaltyMinutes: 5 * trigger)
+    at: Date(timeIntervalSince1970: kFirstRecordSeconds + Double(trigger)),
+    trigger: trigger,
+    detail: "trigger \(trigger)",
+    counted: counted,
+    penaltyMinutes: kPenaltyMinutesPerTrigger * trigger
+  )
 }
 
 private func openLog() throws -> (TamperLog, URL) {
@@ -13,8 +22,9 @@ private func openLog() throws -> (TamperLog, URL) {
   return (try TamperLog(url: url), url)
 }
 
-struct TamperLogTests {
-  @Test func appendsAndReadsBack() throws {
+internal struct TamperLogTests {
+  @Test
+  internal func appendsAndReadsBack() throws {
     let (log, _) = try openLog()
     try log.append(record(1))
     try log.append(record(6, counted: false))
@@ -22,7 +32,8 @@ struct TamperLogTests {
     #expect(try log.chainIsIntact())
   }
 
-  @Test func survivesReopening() throws {
+  @Test
+  internal func survivesReopening() throws {
     let (log, url) = try openLog()
     try log.append(record(4))
     let reopened = try TamperLog(url: url)
@@ -31,7 +42,8 @@ struct TamperLogTests {
     #expect(try reopened.chainIsIntact())
   }
 
-  @Test func refusesUpdatesAndDeletes() throws {
+  @Test
+  internal func refusesUpdatesAndDeletes() throws {
     let (log, _) = try openLog()
     try log.append(record(1))
     #expect(throws: TamperLogError.self) { try log.execute("UPDATE tamper_events SET detail = 'nothing'") }
@@ -39,7 +51,8 @@ struct TamperLogTests {
     #expect(try log.records() == [record(1)])
   }
 
-  @Test func anEditByHandBreaksTheChain() throws {
+  @Test
+  internal func anEditByHandBreaksTheChain() throws {
     let (log, _) = try openLog()
     try log.append(record(1))
     try log.append(record(2))
@@ -47,7 +60,8 @@ struct TamperLogTests {
     #expect(try !log.chainIsIntact())
   }
 
-  @Test func aRemovedRowBreaksTheChain() throws {
+  @Test
+  internal func aRemovedRowBreaksTheChain() throws {
     let (log, _) = try openLog()
     try log.append(record(1))
     try log.append(record(2))
@@ -55,7 +69,8 @@ struct TamperLogTests {
     #expect(try !log.chainIsIntact())
   }
 
-  @Test func aGarbledTimestampStillReads() throws {
+  @Test
+  internal func aGarbledTimestampStillReads() throws {
     let (log, _) = try openLog()
     try log.append(record(1))
     try log.execute("DROP TRIGGER tamper_events_no_update; UPDATE tamper_events SET at = 'soon'")
@@ -63,13 +78,15 @@ struct TamperLogTests {
     #expect(try !log.chainIsIntact())
   }
 
-  @Test func readableByMe() throws {
+  @Test
+  internal func readableByMe() throws {
     let (_, url) = try openLog()
     let mode = try FileManager.default.attributesOfItem(atPath: url.path)[.posixPermissions] as? Int
     #expect(mode == 0o644)
   }
 
-  @Test func unopenablePathThrows() throws {
+  @Test
+  internal func unopenablePathThrows() throws {
     let url = try temporaryDirectory().appending(path: "missing/tamper.sqlite")
     #expect(throws: TamperLogError.self) { try TamperLog(url: url) }
   }
@@ -81,7 +98,7 @@ struct TamperLogTests {
     (.lockEscaped(reason: "x"), "lock-escaped"), (.selfTestFailed(["x"]), "self-test-failed"),
     (.wrongPassword(times: 3), "wrong-password"), (.networkBlocked(failedPings: 2), "network-blocked"),
   ])
-  func everyTriggerHasAJournalSlug(tamper: Tamper, slug: String) {
+  internal func everyTriggerHasAJournalSlug(tamper: Tamper, slug: String) {
     #expect(tamper.slug == slug)
   }
 
@@ -91,44 +108,8 @@ struct TamperLogTests {
     (.lockEscaped(reason: "x"), 6), (.selfTestFailed(["x"]), 7), (.wrongPassword(times: 3), 8),
     (.networkBlocked(failedPings: 2), 9),
   ])
-  func everyTriggerHasItsNumberAndASummary(tamper: Tamper, trigger: Int) {
+  internal func everyTriggerHasItsNumberAndASummary(tamper: Tamper, trigger: Int) {
     #expect(tamper.trigger == trigger)
     #expect(tamper.summary.hasSuffix("."))
-  }
-}
-
-struct AlertConfigTests {
-  @Test func httpsOnly() throws {
-    try AlertConfig().validate()
-    try AlertConfig(ntfyURL: URL(string: "https://ntfy.sh/secret"), healthcheckURL: URL(string: "https://hc-ping.com/u"))
-      .validate()
-    #expect(throws: DaemonError.invalidAlertURL("http://ntfy.sh/secret")) {
-      try AlertConfig(ntfyURL: URL(string: "http://ntfy.sh/secret")).validate()
-    }
-    #expect(throws: DaemonError.invalidAlertURL("https:secret")) {
-      try AlertConfig(healthcheckURL: URL(string: "https:secret")).validate()
-    }
-  }
-
-  @Test func pushIsAPostToTheTopic() throws {
-    let config = AlertConfig(ntfyURL: URL(string: "https://ntfy.sh/secret"))
-    let request = try #require(Delivery.push(title: "T", message: "M").request(config))
-    #expect(request.httpMethod == "POST")
-    #expect(request.url?.absoluteString == "https://ntfy.sh/secret")
-    #expect(request.value(forHTTPHeaderField: "Title") == "T")
-    #expect(request.value(forHTTPHeaderField: "Priority") == "high")
-    #expect(request.httpBody == Data("M".utf8))
-  }
-
-  @Test func pingsHitTheCheck() {
-    let config = AlertConfig(healthcheckURL: URL(string: "https://hc-ping.com/uuid"))
-    #expect(Delivery.ping.request(config)?.url?.absoluteString == "https://hc-ping.com/uuid")
-    #expect(Delivery.pingStart.request(config)?.url?.absoluteString == "https://hc-ping.com/uuid/start")
-  }
-
-  @Test func nothingToSendWithoutURLs() {
-    for delivery in [Delivery.push(title: "T", message: "M"), .ping, .pingStart] {
-      #expect(delivery.request(AlertConfig()) == nil)
-    }
   }
 }

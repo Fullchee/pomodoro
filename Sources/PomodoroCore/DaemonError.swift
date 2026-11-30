@@ -1,0 +1,74 @@
+/// Why the daemon refused a request, or why it couldn't be reached.
+public enum DaemonError: Error, Codable, Equatable, Sendable, CustomStringConvertible {
+  case badRequest(String)
+  case checkInNotDue
+  case configLost
+  case emptyPassword
+  case invalidAlertURL(String)
+  case invalidJournal(String)
+  case invalidPlan(PlanError)
+  case invalidScore(Int)
+  case invalidSetting(SettingsError)
+  case notIdle
+  case notLockApp
+  case notWorking
+  case onBreak
+  case passwordNotSet
+  case unreachable(String)
+  case wrongPassword
+
+  /// A message saying what went wrong and what to do.
+  public var description: String {
+    switch self {
+    case .notIdle:
+      "A section or break is already running. "
+        + "A plan can replace an auto-started section only in its first \(Rules.autoStartTakeoverMinutes) min."
+
+    case .notWorking:
+      "No section is running."
+
+    case .invalidPlan(let error):
+      "Plan rejected: \(error)"
+
+    case .invalidSetting(let error):
+      "Setting rejected: \(error)"
+
+    case .passwordNotSet:
+      "No settings password yet. The holder sets it with `pomo settings set-password`."
+
+    case .wrongPassword:
+      "Wrong settings password."
+
+    case .emptyPassword:
+      "The settings password can't be empty."
+
+    case .onBreak:
+      "Not during a break. Nothing ends a break early."
+
+    case .notLockApp:
+      "Only the installed app at \(LockApp.executablePath) can attach as the lock."
+
+    case .invalidAlertURL(let url):
+      "Alert URLs must be https: \(url)"
+
+    case .badRequest(let detail):
+      "The daemon could not read the request: \(detail)"
+
+    case .unreachable(let detail):
+      "Can't reach pomodorod (is it installed?): \(detail)"
+
+    case .invalidJournal(let detail):
+      detail
+
+    case .checkInNotDue:
+      "No Check-in is due: it shows on the break lock at most once every few hours."
+
+    case .invalidScore(let score):
+      "A Check-in score is 1-8, Storm to Sun: \(score)"
+
+    case .configLost:
+      "Settings are locked: the settings file is missing or unreadable after a password was set. "
+        + "Only removing /Library/Application Support/Pomodoro by hand clears it, and the holder is alerted."
+    }
+  }
+}

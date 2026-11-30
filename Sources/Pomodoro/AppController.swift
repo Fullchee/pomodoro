@@ -4,8 +4,13 @@ import PomodoroCore
 
 /// Menu-bar timer. `pomodorod` owns the timeline; the app polls it and draws the warning and the lock.
 @MainActor
-final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
-  private static let startChoices = [10, 15, 20, 25, 30, 45]
+internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
+  // swiftlint:disable:next no_magic_numbers
+  private static let startChoices = [10, 15, 20, 25, 30, 45]  // the menu's section lengths; the list is the constant
+  /// Four polls a second; the daemon reads a report older than 5 s as the app gone.
+  private static let pollInterval = 0.25
+  private static let labelFieldWidth: CGFloat = 260
+  private static let labelFieldHeight: CGFloat = 24
 
   private let clock = MachContinuousClock()
   private let log = Logger(subsystem: "local.pomodoro", category: "app")
@@ -17,14 +22,15 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
   private var warnings = WarningTracker()
   private let lock = LockController()
   private let warningPanel = WarningPanel()
-  private var statusItem: NSStatusItem!
+  private var statusItem: NSStatusItem?
   private var selfTestFailures: [SelfTestFailure] = []
 
-  func applicationDidFinishLaunching(_ notification: Notification) {
-    statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+  internal func applicationDidFinishLaunching(_: Notification) {
+    let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     let menu = NSMenu()
     menu.delegate = self
-    statusItem.menu = menu
+    item.menu = menu
+    statusItem = item
 
     lock.onEscape = { [weak self] reason in
       self?.log.warning("tamper 6, lock escaped: \(reason, privacy: .public)")
@@ -32,7 +38,9 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
     // A failed answer (already answered, or the break ended) needs no alert over the lock.
     lock.onCheckIn = { [weak self] score in
-      guard let self else { return }
+      guard let self else {
+        return
+      }
       Task { self.apply(await self.daemon.send(score.map { .checkIn(score: $0) } ?? .skipCheckIn)) }
     }
     lock.onSelfTestFailed = { [weak self] failures in
@@ -42,23 +50,28 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
     runLaunchSelfTest()
 
-    let timer = Timer(timeInterval: 0.25, repeats: true) { _ in
+    let timer = Timer(timeInterval: Self.pollInterval, repeats: true) { _ in
       MainActor.assumeIsolated { self.tick() }
     }
     RunLoop.main.add(timer, forMode: .common)
     tick()
   }
 
-  /// A break never ends early. Outside a break, logout and restart must still work.
-  func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+  /// A break never ends early.
+  ///
+  /// Outside a break, logout and restart must still work.
+  internal func applicationShouldTerminate(_: NSApplication) -> NSApplication.TerminateReply {
     status?.phase == .onBreak ? .terminateCancel : .terminateNow
   }
 
   /// The poll is `attachApp`, so a daemon restart re-learns which connection is the lock app.
+  ///
   /// It carries idle time and the call reading, which the root daemon can't read outside the login session.
   private func tick() {
     render()
-    guard !polling else { return }
+    guard !polling else {
+      return
+    }
     polling = true
     Task {
       apply(await daemon.send(.attachApp(SystemActivity.read())))
@@ -90,8 +103,10 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
       status = fresh
       polledAt = clock.now
       daemonError = nil
+
     case .failure(let error):
       daemonError = error
+
     case .ok, .settings, .context:
       return
     }
@@ -101,7 +116,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
   private func render() {
     let remaining = status?.remaining(after: clock.now - polledAt)
     let phase = remaining == .zero ? .idle : status?.phase ?? .idle
-    statusItem.button?.title = Display.menuTitle(phase: phase, remaining: phase == .idle ? nil : remaining)
+    statusItem?.button?.title = Display.menuTitle(phase: phase, remaining: phase == .idle ? nil : remaining)
 
     if phase == .onBreak, let section = status?.section, let remaining {
       warningPanel.hide()
@@ -113,7 +128,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     guard phase == .warning, let remaining, let rules = status?.rules else {
       // Every section follows idle or a break, so this resets the warnings once per section.
       warnings.reset()
-      return warningPanel.hide()
+      warningPanel.hide()
+      return
     }
     if warnings.update(remaining: remaining, rules: rules) == .urgent { NSSound.beep() }
     warningPanel.show(warnings.fired, remaining: remaining)
@@ -136,7 +152,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
   // MARK: Menu
 
-  func menuNeedsUpdate(_ menu: NSMenu) {
+  internal func menuNeedsUpdate(_ menu: NSMenu) {
     menu.removeAllItems()
     if let daemonError {
       menu.addItem(disabled(daemonError.description))
@@ -145,16 +161,19 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     switch status?.phase {
     case nil, .idle:
       break
+
     case .working, .warning:
       if let section = status?.section, let left = status?.remaining(after: clock.now - polledAt) {
         menu.addItem(disabled("\(section.label): \(Display.clock(left)) left"))
       }
       menu.addItem(item("Done, start break now", #selector(done)))
+
     case .callHold:
       if let left = status?.remaining(after: clock.now - polledAt) {
         menu.addItem(disabled("In a call: the break starts when it ends, or in \(Display.clock(left))"))
       }
       menu.addItem(item("Done, start break now", #selector(done)))
+
     case .onBreak:
       menu.addItem(disabled("On break"))
     }
@@ -195,24 +214,29 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     return item
   }
 
-  @objc private func startDefault() {
+  @objc
+  private func startDefault() {
     start(.single())
   }
 
-  @objc private func startMinutes(_ sender: NSMenuItem) {
+  @objc
+  private func startMinutes(_ sender: NSMenuItem) {
     start(.single(minutes: sender.tag))
   }
 
-  @objc private func startWithLabel() {
+  @objc
+  private func startWithLabel() {
     let alert = NSAlert()
     alert.messageText = "What are you working on?"
-    let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 260, height: 24))
+    let field = NSTextField(frame: NSRect(x: 0, y: 0, width: Self.labelFieldWidth, height: Self.labelFieldHeight))
     alert.accessoryView = field
     alert.addButton(withTitle: "Start \(Rules.defaultSectionMinutes) min")
     alert.addButton(withTitle: "Cancel")
     NSApp.activate(ignoringOtherApps: true)
     alert.window.initialFirstResponder = field
-    guard alert.runModal() == .alertFirstButtonReturn else { return }
+    guard alert.runModal() == .alertFirstButtonReturn else {
+      return
+    }
     start(.single(label: field.stringValue))
   }
 
@@ -220,11 +244,13 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     send(.plan(plan))
   }
 
-  @objc private func done() {
+  @objc
+  private func done() {
     send(.done)
   }
 
-  @objc private func selfTest() {
+  @objc
+  private func selfTest() {
     lock.runSelfTest { failures in
       let alert = NSAlert()
       alert.messageText = failures.isEmpty ? "Self-test passed" : "Self-test failed"
@@ -232,5 +258,9 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
       NSApp.activate(ignoringOtherApps: true)
       alert.runModal()
     }
+  }
+
+  deinit {
+    // Lives as long as the app; nothing to release.
   }
 }

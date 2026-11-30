@@ -1,17 +1,19 @@
 import PomodoroCore
 import Testing
 
-struct RulesTests {
-  @Test func sectionCapIsFixedAtTenToFortyFive() {
+internal struct RulesTests {
+  @Test
+  internal func sectionCapIsFixedAtTenToFortyFive() {
     #expect(Rules.sectionMinutes == 10...45)
   }
 
   @Test(arguments: [(10, 5), (30, 5), (31, 10), (45, 10)])
-  func breakLengthDependsOnSectionLength(sectionMinutes: Int, breakMinutes: Int) {
+  internal func breakLengthDependsOnSectionLength(sectionMinutes: Int, breakMinutes: Int) {
     #expect(Rules().breakLength(afterSectionMinutes: sectionMinutes) == .seconds(60 * breakMinutes))
   }
 
-  @Test func settingsDefaultToTheSpecTable() {
+  @Test
+  internal func settingsDefaultToTheSpecTable() {
     let rules = Rules()
     #expect(
       [
