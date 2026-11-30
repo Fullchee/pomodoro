@@ -1,0 +1,53 @@
+import Foundation
+import PomodoroCore
+import Testing
+
+struct PlanTests {
+  @Test func decodesThePomoPlanJSON() throws {
+    let json = #"{"task": "Write spec", "sections": [{"label": "Outline", "minutes": 20}]}"#
+    let plan = try JSONDecoder().decode(Plan.self, from: Data(json.utf8))
+    #expect(plan == Plan(task: "Write spec", sections: [PlannedSection(label: "Outline", minutes: 20)]))
+  }
+
+  @Test(arguments: [10, 25, 45])
+  func acceptsSectionsInsideTheCap(minutes: Int) throws {
+    try Plan.single(minutes: minutes).validate()
+  }
+
+  @Test func rejectsAnEmptyPlan() {
+    #expect(throws: PlanError.noSections) { try Plan(task: "x", sections: []).validate() }
+  }
+
+  @Test func rejectsASectionUnderTenMinutes() {
+    let plan = Plan(task: "x", sections: [.init(label: "a", minutes: 20), .init(label: "b", minutes: 9)])
+    #expect(throws: PlanError.sectionTooShort(index: 1, minutes: 9)) { try plan.validate() }
+  }
+
+  @Test func rejectsASectionOverTheFixedCap() {
+    #expect(throws: PlanError.sectionTooLong(index: 0, minutes: 46)) { try Plan.single(minutes: 46).validate() }
+  }
+
+  @Test func rejectsABlankLabel() {
+    let plan = Plan(task: "x", sections: [.init(label: "  ", minutes: 20)])
+    #expect(throws: PlanError.emptyLabel(index: 0)) { try plan.validate() }
+  }
+
+  @Test(arguments: [nil, "", "   "])
+  func singleWithoutALabelIsUntitled(label: String?) {
+    #expect(Plan.single(label: label).sections == [PlannedSection(label: "Untitled", minutes: 25)])
+  }
+
+  @Test func singleTrimsTheLabel() {
+    #expect(Plan.single(minutes: 15, label: " Email ").sections == [PlannedSection(label: "Email", minutes: 15)])
+  }
+
+  @Test(arguments: [
+    (PlanError.noSections, "A plan needs at least one section."),
+    (.sectionTooShort(index: 0, minutes: 5), "Section 1 is 5 min; sections must be 10-45 min."),
+    (.sectionTooLong(index: 2, minutes: 60), "Section 3 is 60 min; sections must be 10-45 min."),
+    (.emptyLabel(index: 1), "Section 2 needs a label."),
+  ])
+  func errorsNameTheRule(error: PlanError, message: String) {
+    #expect(error.description == message)
+  }
+}
