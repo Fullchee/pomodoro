@@ -28,6 +28,7 @@ struct SettingsTests {
   @Test(arguments: [
     ("longBreakMinutes", 0, SettingsError.notPositive("longBreakMinutes")),
     ("shortBreakMaxSectionMinutes", 50, .outOfSectionRange("shortBreakMaxSectionMinutes")),
+    ("stormOrRainCapMinutes", 5, .outOfSectionRange("stormOrRainCapMinutes")),
     ("strongWarningMinutes", 5, .outOfOrder(earlier: "strongWarningMinutes", later: "warningMinutes")),
     ("countdownSeconds", 60, .outOfOrder(earlier: "countdownSeconds", later: "strongWarningMinutes")),
     ("tamperPenaltyMinutes", 31, .outOfOrder(earlier: "tamperPenaltyMinutes", later: "tamperPenaltyCapMinutes")),

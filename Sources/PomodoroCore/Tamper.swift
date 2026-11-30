@@ -31,6 +31,22 @@ public enum Tamper: Codable, Equatable, Sendable {
     }
   }
 
+  /// The Journal event type is `tamper-<slug>`.
+  public var slug: String {
+    switch self {
+    case .appGoneDuringBreak: "app-killed"
+    case .helperRemoved: "helper-removed"
+    case .appRemoved: "app-removed"
+    case .clockChanged: "clock-changed"
+    case .timeZoneChanged: "time-zone-changed"
+    case .restartDuringBreak: "restart-during-break"
+    case .lockEscaped: "lock-escaped"
+    case .selfTestFailed: "self-test-failed"
+    case .wrongPassword: "wrong-password"
+    case .networkBlocked: "network-blocked"
+    }
+  }
+
   /// One line for the log and the holder's push.
   public var summary: String {
     switch self {

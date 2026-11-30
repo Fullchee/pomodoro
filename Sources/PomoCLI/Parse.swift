@@ -9,6 +9,8 @@ enum Command: Equatable {
   case setSetting(name: String, value: Int)
   case setPassword
   case setAlerts
+  case setJournal
+  case context
   case uninstall
 }
 
@@ -50,6 +52,7 @@ func parse(_ arguments: [String]) throws(UsageError) -> Parsed {
   switch name {
   case "help", "--help", "-h": return .help
   case "status": command = .status
+  case "context": command = .context
   case "done": command = .done
   case "uninstall": command = .uninstall
   case "start": command = try parseStart(&rest)
@@ -88,6 +91,8 @@ private func parseSettings(_ rest: inout [String]) throws(UsageError) -> Command
     return .setPassword
   case "set-alerts":
     return .setAlerts
+  case "set-journal":
+    return .setJournal
   case "set":
     guard rest.count >= 2 else { throw .missingValue("settings set") }
     let name = rest.removeFirst()

@@ -266,8 +266,9 @@ struct DaemonRestartTests {
     let store = FileDaemonStore(directory: try temporaryDirectory())
     try Data("{".utf8).write(to: store.directory.appending(path: "config.json"))
     try Data("{".utf8).write(to: store.directory.appending(path: "timeline.json"))
+    try Data("{".utf8).write(to: store.directory.appending(path: "journal.json"))
     let daemon = try Harness(store: store)
-    #expect(daemon.log.all.count == 2)
+    #expect(daemon.log.all.count == 3)
     #expect(daemon.log.all.allSatisfy { if case .storeFailed = $0 { true } else { false } })
     #expect(await daemon.status()?.phase == .idle)
   }
@@ -278,8 +279,9 @@ struct DaemonRestartTests {
     _ = await daemon.cli(.start(minutes: 20, label: nil))
     _ = await daemon.cli(.setPassword(current: nil, new: "pw"))
     let failures = daemon.log.all.compactMap { if case .storeFailed(let detail) = $0 { detail } else { nil } }
-    #expect(failures.count == 3)
+    #expect(failures.count == 4)
     #expect(failures.first?.hasPrefix("tamper log unavailable") == true)
+    #expect(failures.contains { $0.hasPrefix("journal queue not saved") })
   }
 }
 

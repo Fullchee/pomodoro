@@ -40,4 +40,11 @@ struct DisplayTests {
   func warningTextPerLevel(level: WarningLevel, text: String?) {
     #expect(Display.warningText(level, remaining: .seconds(300)) == text)
   }
+
+  @Test func checkInChoicesRunStormToSun() {
+    #expect(Display.checkInChoices.map(\.score) == Array(1...8))
+    #expect(Display.checkInChoices.map(\.title).first == "1 Storm")
+    #expect(Display.checkInChoices.map(\.title)[3] == "4 Rain")
+    #expect(Display.checkInChoices.map(\.title).last == "8 Sun")
+  }
 }

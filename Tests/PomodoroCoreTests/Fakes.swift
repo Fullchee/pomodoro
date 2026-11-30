@@ -69,8 +69,16 @@ final class FakeHost: HostState {
 }
 
 /// Records each request and answers with a set status, or fails like a blocked network.
+/// A route answers requests to one URL path with its own status and body.
 final class FakeHTTP: HTTPClient {
-  private let state = Mutex<(requests: [URLRequest], status: Int, offline: Bool)>(([], 200, false))
+  private struct State {
+    var requests: [URLRequest] = []
+    var status = 200
+    var routes: [String: HTTPResponse] = [:]
+    var offline = false
+  }
+
+  private let state = Mutex(State())
 
   var requests: [URLRequest] { state.withLock { $0.requests } }
   var urls: [String] { requests.compactMap { $0.url?.absoluteString } }
@@ -79,15 +87,24 @@ final class FakeHTTP: HTTPClient {
     state.withLock { $0.status = status }
   }
 
+  func route(_ path: String, status: Int, body: String = "") {
+    state.withLock { $0.routes[path] = HTTPResponse(status: status, body: Data(body.utf8)) }
+  }
+
   func goOffline(_ offline: Bool = true) {
     state.withLock { $0.offline = offline }
   }
 
-  func send(_ request: URLRequest) async throws -> Int {
+  /// Requests to one URL path, such as `/api/pomodoro/mac`.
+  func requests(to path: String) -> [URLRequest] {
+    requests.filter { $0.url?.path() == path }
+  }
+
+  func send(_ request: URLRequest) async throws -> HTTPResponse {
     try state.withLock {
       $0.requests.append(request)
       if $0.offline { throw URLError(.notConnectedToInternet) }
-      return $0.status
+      return $0.routes[request.url?.path() ?? ""] ?? HTTPResponse(status: $0.status)
     }
   }
 }

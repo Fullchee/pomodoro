@@ -80,6 +80,7 @@ struct StatusTests {
   @Test(arguments: [
     DaemonError.notIdle, .notWorking, .invalidPlan(.noSections), .invalidSetting(.unknown("x")), .passwordNotSet,
     .wrongPassword, .emptyPassword, .onBreak, .invalidAlertURL("x"), .badRequest("x"), .unreachable("x"),
+    .invalidJournal("x"), .checkInNotDue, .invalidScore(9),
   ])
   func everyErrorExplainsItself(error: DaemonError) {
     #expect(!error.description.isEmpty)

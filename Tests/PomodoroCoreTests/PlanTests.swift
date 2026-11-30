@@ -37,6 +37,14 @@ struct PlanTests {
     #expect(Plan.single(label: label).sections == [PlannedSection(label: "Untitled", minutes: 25)])
   }
 
+  @Test func theStormOrRainCapNamesTheFirstLongSection() throws {
+    let plan = Plan(task: "T", sections: [PlannedSection(label: "A", minutes: 25), PlannedSection(label: "B", minutes: 30)])
+    try plan.validate(stormOrRainCap: 30)
+    #expect(throws: PlanError.overStormOrRainCap(index: 1, minutes: 30, cap: 25)) {
+      try plan.validate(stormOrRainCap: 25)
+    }
+  }
+
   @Test func singleTrimsTheLabel() {
     #expect(Plan.single(minutes: 15, label: " Email ").sections == [PlannedSection(label: "Email", minutes: 15)])
   }
@@ -46,6 +54,10 @@ struct PlanTests {
     (.sectionTooShort(index: 0, minutes: 5), "Section 1 is 5 min; sections must be 10-45 min."),
     (.sectionTooLong(index: 2, minutes: 60), "Section 3 is 60 min; sections must be 10-45 min."),
     (.emptyLabel(index: 1), "Section 2 needs a label."),
+    (
+      .overStormOrRainCap(index: 0, minutes: 30, cap: 25),
+      "Section 1 is 30 min; today's newest Check-in is Storm or Rain, so sections are at most 25 min."
+    ),
   ])
   func errorsNameTheRule(error: PlanError, message: String) {
     #expect(error.description == message)

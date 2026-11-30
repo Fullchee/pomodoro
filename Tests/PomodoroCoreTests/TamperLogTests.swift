@@ -75,6 +75,17 @@ struct TamperLogTests {
   }
 
   @Test(arguments: [
+    (Tamper.appGoneDuringBreak, "app-killed"), (.helperRemoved(path: "/x"), "helper-removed"),
+    (.appRemoved(path: "/x"), "app-removed"), (.clockChanged(seconds: 600), "clock-changed"),
+    (.timeZoneChanged(from: "A", to: "B"), "time-zone-changed"), (.restartDuringBreak, "restart-during-break"),
+    (.lockEscaped(reason: "x"), "lock-escaped"), (.selfTestFailed(["x"]), "self-test-failed"),
+    (.wrongPassword(times: 3), "wrong-password"), (.networkBlocked(failedPings: 2), "network-blocked"),
+  ])
+  func everyTriggerHasAJournalSlug(tamper: Tamper, slug: String) {
+    #expect(tamper.slug == slug)
+  }
+
+  @Test(arguments: [
     (Tamper.appGoneDuringBreak, 1), (.helperRemoved(path: "/x"), 2), (.appRemoved(path: "/x"), 3),
     (.clockChanged(seconds: 600), 4), (.timeZoneChanged(from: "A", to: "B"), 4), (.restartDuringBreak, 5),
     (.lockEscaped(reason: "x"), 6), (.selfTestFailed(["x"]), 7), (.wrongPassword(times: 3), 8),

@@ -28,6 +28,13 @@ public enum Display {
     return lines
   }
 
+  public static let checkInPrompt = "How are you? Storm to Sun"
+
+  /// One button per score, each named for its zone: "1 Storm" to "8 Sun".
+  public static let checkInChoices: [(score: Int, title: String)] = CheckInZone.scores.map { score in
+    (score, "\(score) \(CheckInZone(score: score)!.title)")
+  }
+
   public static func warningText(_ level: WarningLevel, remaining: Duration) -> String? {
     switch level {
     case .none: nil

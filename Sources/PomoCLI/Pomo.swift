@@ -6,6 +6,7 @@ public enum Pomo {
   public static let usage = """
     Usage: pomo <command> [--json]
       status                                 Current state, section, time left, next break
+      context                                What an agent plans with: busy times, Check-in zone, 30 days of sections
       start [--minutes N] [--label "..."]    One-section plan (10-45 min, default 25)
       plan <file|->                          Start a plan: {"task": "...", "sections": [{"label": "...", "minutes": 20}]}
       done                                   End the section now and start its break
@@ -13,6 +14,7 @@ public enum Pomo {
       settings set <name> <value>            Change a setting (asks for the settings password)
       settings set-password                  Set or change the settings password (holder only)
       settings set-alerts                    Set the ntfy topic URL and healthchecks.io ping URL (holder only)
+      settings set-journal                   Set the Journal URL and Access service token (asks for the password)
       uninstall                              Ask the daemon to allow `make uninstall` (asks for the password)
     """
 
@@ -72,6 +74,7 @@ public enum Pomo {
   private static func makeRequest(_ command: Command, io: IO) throws(CommandError) -> DaemonRequest {
     switch command {
     case .status: return .status
+    case .context: return .context
     case .start(let minutes, let label): return .start(minutes: minutes, label: label)
     case .done: return .done
     case .settings: return .settings
@@ -91,7 +94,23 @@ public enum Pomo {
       return .setAlerts(AlertConfig(ntfyURL: ntfy, healthcheckURL: healthcheck), password: current)
     case .uninstall:
       return .authorizeUninstall(password: try password("Settings password: ", io: io))
+    case .setJournal:
+      let current = try password("Settings password: ", io: io)
+      return .setJournal(try journal(io: io), password: current)
     }
+  }
+
+  /// Typed without echo: the service token is a secret. A blank URL turns sync off.
+  private static func journal(io: IO) throws(CommandError) -> JournalConfig? {
+    guard let baseURL = try url("Journal URL, such as https://journal.example.workers.dev (blank turns sync off): ", io: io)
+    else { return nil }
+    let device = try password("Device name (blank for \(JournalConfig.defaultDevice)): ", io: io)
+      .trimmingCharacters(in: .whitespaces)
+    let clientID = try password("Access service token client id: ", io: io).trimmingCharacters(in: .whitespaces)
+    let secret = try password("Access service token client secret: ", io: io).trimmingCharacters(in: .whitespaces)
+    return JournalConfig(
+      baseURL: baseURL, device: device.isEmpty ? JournalConfig.defaultDevice : device, clientID: clientID,
+      clientSecret: secret)
   }
 
   private static func readPlan(_ source: String, io: IO) throws(CommandError) -> Plan {

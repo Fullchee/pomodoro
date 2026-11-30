@@ -15,6 +15,13 @@ public enum DaemonRequest: Codable, Equatable, Sendable {
   case setAlerts(AlertConfig, password: String)
   /// `make uninstall` asks this first.
   case authorizeUninstall(password: String)
+  /// The Journal URL and the Access service token; nil turns sync off.
+  case setJournal(JournalConfig?, password: String)
+  /// The lock screen's Storm to Sun picker, 1-8. Only while `checkInDue`.
+  case checkIn(score: Int)
+  case skipCheckIn
+  /// `pomo context`.
+  case context
 }
 
 /// Tampering only the app can see.
@@ -26,6 +33,7 @@ public enum AppReport: Codable, Equatable, Sendable {
 public enum DaemonResponse: Codable, Equatable, Sendable {
   case status(Status)
   case settings(Rules)
+  case context(PlanContext)
   case ok
   case failure(DaemonError)
 }
@@ -43,6 +51,9 @@ public enum DaemonError: Error, Codable, Equatable, Sendable, CustomStringConver
   case invalidAlertURL(String)
   case badRequest(String)
   case unreachable(String)
+  case invalidJournal(String)
+  case checkInNotDue
+  case invalidScore(Int)
 
   public var description: String {
     switch self {
@@ -59,6 +70,9 @@ public enum DaemonError: Error, Codable, Equatable, Sendable, CustomStringConver
     case .invalidAlertURL(let url): "Alert URLs must be https: \(url)"
     case .badRequest(let detail): "The daemon could not read the request: \(detail)"
     case .unreachable(let detail): "Can't reach pomodorod (is it installed?): \(detail)"
+    case .invalidJournal(let detail): detail
+    case .checkInNotDue: "No Check-in is due: it shows on the break lock at most once every few hours."
+    case .invalidScore(let score): "A Check-in score is 1-8, Storm to Sun: \(score)"
     }
   }
 }
@@ -75,6 +89,8 @@ public struct Status: Codable, Equatable, Sendable {
   public var penaltyMinutes: Int
   /// `start` and `plan` would be accepted now: idle, or an auto-started section in its takeover window.
   public var canStartPlan: Bool
+  /// The break lock shows the Storm to Sun picker.
+  public var checkInDue = false
 
   public init(_ timeline: Timeline, at now: MonotonicInstant) {
     phase = timeline.phase(at: now)
@@ -137,6 +153,9 @@ public enum DaemonLogEntry: Equatable, Sendable {
   case settingChanged(name: String, value: Int)
   case passwordSet
   case alertsSet
+  case journalSet
+  /// A Journal call that was refused for good (400) or answered 409; the data stays on the Mac.
+  case journalRefused(String)
   case deliveryFailed(String)
   case uninstallAuthorized
   case storeFailed(String)
