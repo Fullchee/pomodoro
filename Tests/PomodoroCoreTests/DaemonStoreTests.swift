@@ -20,11 +20,22 @@ struct DaemonStoreTests {
     var config = DaemonConfig()
     config.rules.shortBreakMinutes = 6
     config.password = PasswordHash(password: "pw", iterations: 1_000)
+    config.alerts = AlertConfig(ntfyURL: URL(string: "https://ntfy.sh/t"))
     try store.save(config)
     #expect(try store.loadConfig() == config)
     let attributes = try FileManager.default.attributesOfItem(
       atPath: store.directory.appending(path: "config.json").path)
     #expect(attributes[.posixPermissions] as? Int == 0o600)
+  }
+
+  @Test func anM2ConfigKeepsItsPasswordAndGetsNoAlerts() throws {
+    var config = DaemonConfig()
+    config.password = PasswordHash(password: "pw", iterations: 1_000)
+    var json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(config)) as! [String: Any]
+    json["alerts"] = nil
+    let loaded = try JSONDecoder().decode(DaemonConfig.self, from: JSONSerialization.data(withJSONObject: json))
+    #expect(loaded.password?.matches("pw") == true)
+    #expect(loaded.alerts == AlertConfig())
   }
 
   @Test func timelineRoundTrips() throws {

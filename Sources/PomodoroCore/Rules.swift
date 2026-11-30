@@ -5,6 +5,9 @@ public struct Rules: Codable, Equatable, Sendable {
   public static let sectionMinutes: ClosedRange<Int> = 10...45
   /// Fixed. Manual, auto-started and offline sections run this long.
   public static let defaultSectionMinutes = 25
+  /// Fixed. Auto-start fires within a second of input, so `pomo plan` may replace an auto-started section this early.
+  /// It stays below the shortest section, so a takeover never ends a section in the past.
+  public static let autoStartTakeoverMinutes = 5
 
   public var shortBreakMinutes = 5
   public var longBreakMinutes = 10

@@ -4,7 +4,7 @@ public enum SectionOutcome: String, Codable, Equatable, Sendable {
   case done
   /// The lock came down first.
   case missed
-  /// Sleep (or, from M3, idle) at least as long as the break ended it; that time counts as the break.
+  /// Sleep or idle at least as long as the break ended it; that time counts as the break.
   case rested
 }
 
@@ -13,6 +13,8 @@ public struct ActiveSection: Codable, Equatable, Sendable {
   public var index: Int
   public var startedAt: MonotonicInstant
   public var endsAt: MonotonicInstant
+  /// Started by the daemon because I was active with nothing running.
+  public var autoStarted: Bool
 
   public var section: PlannedSection { plan.sections[index] }
 }
@@ -31,6 +33,8 @@ public struct ActiveBreak: Codable, Equatable, Sendable {
 public enum TimelineState: Codable, Equatable, Sendable {
   case idle
   case working(ActiveSection)
+  /// The section ran out during a call; the break waits for the call to end or the cap.
+  case callHold(ActiveSection)
   case onBreak(ActiveBreak)
 }
 
@@ -39,12 +43,17 @@ public enum Phase: String, Codable, Equatable, Sendable {
   case idle
   case working
   case warning
+  case callHold
   case onBreak = "break"
 }
 
 public enum TimelineEvent: Equatable, Sendable {
   case sectionStarted(label: String, minutes: Int, at: MonotonicInstant)
   case sectionEnded(label: String, outcome: SectionOutcome, at: MonotonicInstant)
+  /// A plan took over an auto-started section in its first minutes.
+  case autoStartReplaced(label: String, at: MonotonicInstant)
+  case callHoldStarted(label: String, at: MonotonicInstant)
+  case callHoldEnded(capReached: Bool, at: MonotonicInstant)
   case breakStarted(length: Duration, at: MonotonicInstant)
   case breakEnded(at: MonotonicInstant)
 }
@@ -59,34 +68,84 @@ public enum TimelineError: Error, Equatable, Sendable {
 public struct Timeline: Codable, Equatable, Sendable {
   public let rules: Rules
   public private(set) var state: TimelineState = .idle
+  /// Tamper penalty waiting for the next break, capped by the rules.
+  public private(set) var penalty: Duration
 
-  public init(rules: Rules = Rules()) {
+  public init(rules: Rules = Rules(), penalty: Duration = .zero) {
     self.rules = rules
+    self.penalty = penalty
   }
 
-  public mutating func start(_ plan: Plan, at now: MonotonicInstant) throws(TimelineError) -> [TimelineEvent] {
-    guard state == .idle else { throw .notIdle }
+  /// Starts a plan when idle, or in place of an auto-started section still in its takeover window.
+  /// A takeover counts from the auto-start, so it never gives a section more time than starting then would.
+  public mutating func start(
+    _ plan: Plan, autoStarted: Bool = false, at now: MonotonicInstant
+  ) throws(TimelineError) -> [TimelineEvent] {
+    var events: [TimelineEvent] = []
+    var startAt = now
+    switch state {
+    case .idle:
+      break
+    case .working(let active) where canTakeOver(active, at: now):
+      startAt = active.startedAt
+      events.append(.autoStartReplaced(label: active.section.label, at: now))
+    default:
+      throw .notIdle
+    }
     do {
       try plan.validate()
     } catch {
       throw .invalidPlan(error)
     }
-    return [startSection(plan, index: 0, at: now)]
+    return events + [startSection(plan, index: 0, autoStarted: autoStarted, at: startAt)]
   }
 
-  /// `pomo done`: ends the section as done and starts its break now.
+  /// true when a plan may replace the running section now.
+  public func canStartPlan(at now: MonotonicInstant) -> Bool {
+    switch state {
+    case .idle: true
+    case .working(let active): canTakeOver(active, at: now)
+    case .callHold, .onBreak: false
+    }
+  }
+
+  private func canTakeOver(_ active: ActiveSection, at now: MonotonicInstant) -> Bool {
+    active.autoStarted && now - active.startedAt < .seconds(60 * Rules.autoStartTakeoverMinutes)
+  }
+
+  /// `pomo done`: ends the section and starts its break now. In a call hold the section already ran out.
   public mutating func finishSection(at now: MonotonicInstant) throws(TimelineError) -> [TimelineEvent] {
-    guard case .working(let active) = state else { throw .notWorking }
-    return startBreak(after: active, outcome: .done, at: now)
+    switch state {
+    case .working(let active): return startBreak(after: active, outcome: .done, at: now)
+    case .callHold(let active): return [.callHoldEnded(capReached: false, at: now)] + startBreak(after: active, outcome: .missed, at: now)
+    case .idle, .onBreak: throw .notWorking
+    }
   }
 
   /// Applies every deadline up to `now`, so one call catches up after a long sleep.
-  public mutating func advance(to now: MonotonicInstant) -> [TimelineEvent] {
+  /// `inCall` is the call state now; a section that ran out waits in CallHold while it's true, up to the cap.
+  public mutating func advance(to now: MonotonicInstant, inCall: Bool = false) -> [TimelineEvent] {
     var events: [TimelineEvent] = []
     while true {
       switch state {
       case .working(let active) where active.endsAt <= now:
-        events += startBreak(after: active, outcome: .missed, at: active.endsAt)
+        if inCall {
+          state = .callHold(active)
+          events.append(.callHoldStarted(label: active.section.label, at: active.endsAt))
+        } else {
+          events += startBreak(after: active, outcome: .missed, at: active.endsAt)
+        }
+      case .callHold(let active):
+        let capAt = holdCap(active)
+        if capAt <= now {
+          events.append(.callHoldEnded(capReached: true, at: capAt))
+          events += startBreak(after: active, outcome: .missed, at: capAt)
+        } else if !inCall {
+          events.append(.callHoldEnded(capReached: false, at: now))
+          events += startBreak(after: active, outcome: .missed, at: now)
+        } else {
+          return events
+        }
       case .onBreak(let rest) where rest.endsAt <= now:
         events += endBreak(rest)
       default:
@@ -96,22 +155,42 @@ public struct Timeline: Codable, Equatable, Sendable {
   }
 
   /// A sleep at least as long as the section's break ends the section and counts as its break.
+  /// Sleep ends any call, so a call hold turns into the break when the Mac sleeps.
   public mutating func systemSlept(from asleep: MonotonicInstant, to awake: MonotonicInstant) -> [TimelineEvent] {
     var events = advance(to: asleep)
-    if case .working(let active) = state,
-      awake - asleep >= rules.breakLength(afterSectionMinutes: active.section.minutes)
-    {
-      state = .idle
-      events.append(.sectionEnded(label: active.section.label, outcome: .rested, at: asleep))
+    if case .working(let active) = state, awake - asleep >= breakLength(afterSectionMinutes: active.section.minutes) {
+      events += rest(active, at: asleep)
     }
     return events + advance(to: awake)
   }
 
-  /// Time left in the current section or break.
+  /// Idle at least as long as the section's break ends the section and counts as its break.
+  /// Only idle inside the section counts, so idle through the previous break doesn't end the next section.
+  public mutating func idle(since idleStart: MonotonicInstant, at now: MonotonicInstant) -> [TimelineEvent] {
+    guard case .working(let active) = state else { return [] }
+    let from = max(idleStart, active.startedAt)
+    guard now - from >= breakLength(afterSectionMinutes: active.section.minutes) else { return [] }
+    return rest(active, at: from)
+  }
+
+  /// One tamper event: the next break gets longer, up to the cap.
+  public mutating func addTamperPenalty() {
+    penalty = min(penalty + .seconds(60 * rules.tamperPenaltyMinutes), .seconds(60 * rules.tamperPenaltyCapMinutes))
+  }
+
+  public var penaltyMinutes: Int { Int(penalty.components.seconds / 60) }
+
+  /// The break after a section of this length, with any tamper penalty.
+  public func breakLength(afterSectionMinutes minutes: Int) -> Duration {
+    rules.breakLength(afterSectionMinutes: minutes) + penalty
+  }
+
+  /// Time left in the current section or break; in a call hold, time until the cap.
   public func remaining(at now: MonotonicInstant) -> Duration? {
     switch state {
     case .idle: nil
     case .working(let active): max(active.endsAt - now, .zero)
+    case .callHold(let active): max(holdCap(active) - now, .zero)
     case .onBreak(let rest): max(rest.endsAt - now, .zero)
     }
   }
@@ -120,22 +199,39 @@ public struct Timeline: Codable, Equatable, Sendable {
     switch state {
     case .idle: .idle
     case .onBreak: .onBreak
+    case .callHold: .callHold
     case .working(let active):
       active.endsAt - now <= .seconds(60 * rules.warningMinutes) ? .warning : .working
     }
   }
 
-  private mutating func startSection(_ plan: Plan, index: Int, at now: MonotonicInstant) -> TimelineEvent {
+  private func holdCap(_ active: ActiveSection) -> MonotonicInstant {
+    active.endsAt + .seconds(60 * rules.callDelayCapMinutes)
+  }
+
+  private mutating func startSection(
+    _ plan: Plan, index: Int, autoStarted: Bool = false, at now: MonotonicInstant
+  ) -> TimelineEvent {
     let section = plan.sections[index]
     state = .working(
-      ActiveSection(plan: plan, index: index, startedAt: now, endsAt: now + .seconds(60 * section.minutes)))
+      ActiveSection(
+        plan: plan, index: index, startedAt: now, endsAt: now + .seconds(60 * section.minutes),
+        autoStarted: autoStarted))
     return .sectionStarted(label: section.label, minutes: section.minutes, at: now)
+  }
+
+  /// Resting serves the break, penalty included.
+  private mutating func rest(_ active: ActiveSection, at now: MonotonicInstant) -> [TimelineEvent] {
+    state = .idle
+    penalty = .zero
+    return [.sectionEnded(label: active.section.label, outcome: .rested, at: now)]
   }
 
   private mutating func startBreak(
     after active: ActiveSection, outcome: SectionOutcome, at now: MonotonicInstant
   ) -> [TimelineEvent] {
-    let length = rules.breakLength(afterSectionMinutes: active.section.minutes)
+    let length = breakLength(afterSectionMinutes: active.section.minutes)
+    penalty = .zero
     state = .onBreak(
       ActiveBreak(plan: active.plan, index: active.index, outcome: outcome, startedAt: now, endsAt: now + length))
     return [
