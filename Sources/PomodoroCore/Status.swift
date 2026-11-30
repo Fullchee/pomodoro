@@ -51,7 +51,7 @@ public struct Status: Codable, Equatable, Sendable {
       section = SectionStatus(
         rest.plan,
         index: rest.index,
-        minutes: rest.section.minutes,
+        minutes: rest.minutes,
         outcome: rest.outcome,
         breakLength: rest.endsAt - rest.startedAt,
         autoStarted: false

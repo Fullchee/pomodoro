@@ -335,6 +335,7 @@ public struct Timeline: Codable, Equatable, Sendable {
       ActiveBreak(
         plan: active.plan,
         index: active.index,
+        minutes: active.minutes,
         outcome: outcome,
         startedAt: now,
         endsAt: now + length,
