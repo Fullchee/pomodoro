@@ -7,7 +7,8 @@ let directory = URL(fileURLWithPath: "/Library/Application Support/Pomodoro")
 try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
 
 let service = DaemonService(
-  clock: MachContinuousClock(), store: FileDaemonStore(directory: directory), bootSession: BootSession.current()
+  clock: MachContinuousClock(), host: SystemHost(), http: URLSessionHTTPClient(),
+  store: FileDaemonStore(directory: directory), bootSession: BootSession.current()
 ) { entry in
   switch entry {
   case .tamper(let tamper):
@@ -28,5 +29,13 @@ let timer = DispatchSource.makeTimerSource(queue: DispatchQueue(label: "local.po
 timer.schedule(deadline: .now(), repeating: .seconds(1))
 timer.setEventHandler { service.tick() }
 timer.resume()
+
+// One delivery pass at a time, so a slow network never sends the same push twice.
+Task {
+  while true {
+    await service.deliver()
+    try? await Task.sleep(for: .seconds(1))
+  }
+}
 
 dispatchMain()

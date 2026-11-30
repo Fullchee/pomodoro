@@ -10,7 +10,11 @@ public enum Display {
 
   public static func menuTitle(phase: Phase, remaining: Duration?) -> String {
     guard let remaining else { return "Pomodoro" }
-    return phase == .onBreak ? "Break \(clock(remaining))" : clock(remaining)
+    switch phase {
+    case .onBreak: return "Break \(clock(remaining))"
+    case .callHold: return "Call \(clock(remaining))"
+    case .idle, .working, .warning: return clock(remaining)
+    }
   }
 
   /// Seconds left, rounded up and never negative.

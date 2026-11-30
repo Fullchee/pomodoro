@@ -3,7 +3,7 @@
 A macOS menu-bar Pomodoro timer that locks every screen for the whole break. Nothing ends a break early.
 
 - **Why and what**: [intent](docs/intent/pomodoro-lock.md), [spec and build plan](docs/spec/pomodoro-lock.md), [research](docs/research/macos-break-blocker.md).
-- **Status**: milestone M2. A root daemon owns the timeline, a launchd relauncher keeps the app alive, and `pomo` is the CLI.
+- **Status**: milestones M3 and M4. Calls delay the lock, walking away counts as a break, sections auto-start, and tampering is logged, penalized and pushed to the password holder.
 
 ## Build and test
 
@@ -32,6 +32,7 @@ The app and `pomo` reach the daemon through the Mach service `local.pomodoro.dae
 2. Install as root: `sudo make install`. It copies `build/`, writes root-owned plists and runs `launchctl bootstrap`. It refuses during a break.
 3. Grant Accessibility to Pomodoro (System Settings → Privacy & Security → Accessibility), then pick **Run self-test** from its menu.
 4. The password holder runs `pomo settings set-password` at your terminal. Leave the current password blank the first time.
+5. The holder sets up alerts (see [Tamper alerts](#tamper-alerts)), then runs `pomo settings set-alerts`. A test push arrives right away.
 
 `sudo make uninstall` asks the daemon first. It needs the settings password and refuses during a break. It keeps `/Library/Application Support/Pomodoro`, so a reinstall can't reset the password.
 
@@ -44,6 +45,7 @@ The app and `pomo` reach the daemon through the Mach service `local.pomodoro.dae
 | `pomo plan <file\|->` | Starts `{"task": "...", "sections": [{"label": "...", "minutes": 20}]}`; rejects the whole plan and names the broken rule |
 | `pomo done` | Ends the section and starts its break now |
 | `pomo settings` | Lists settings; `pomo settings set <name> <value>` changes one with the password |
+| `pomo settings set-alerts` | Holder only: the ntfy topic URL and healthchecks.io ping URL, typed without echo |
 
 Add `--json` to any command. Exit codes: 0 success, 1 refused, 2 bad usage. There is no `extend`, `skip`, `stop` or `pause`.
 
@@ -67,4 +69,37 @@ Then pass it on every build: `make app SIGN_IDENTITY="Pomodoro Local Signing"`.
 - **Sleep**: all timing uses `mach_continuous_time`, so sleep counts as break time. The daemon spots sleep as the gap between `mach_continuous_time` and `mach_absolute_time`. Sleeping at least a break's length mid-section ends the section as `rested`.
 - **Daemon restart**: the timeline is saved after every change and restored within the same boot. A reboot during a break is logged as trigger 5.
 - **Quit**: the menu has no Quit; the relauncher restarts the app. During a break the app refuses to quit, and the daemon logs a dropped app as trigger 1. Only the installed `/Applications/Pomodoro.app` can attach as the lock, so a copy run from `build/` shows an error in its menu.
-- **Settings**: changes need the password and apply from the next section. Every third wrong password in a row is trigger 8. Until M4, tamper triggers go to the unified log (subsystem `local.pomodoro`).
+- **Settings**: changes need the password and apply from the next section. Every third wrong password in a row is trigger 8.
+- **Auto-start**: at any hour, when nothing is running and you've used the Mac in the last minute, a 25-minute section starts. For the first 5 minutes, `pomo start` or `pomo plan` can replace it; the new plan counts from the auto-start. The calendar check arrives in M5.
+- **Calls**: when a section runs out while the mic or camera is in use, the break waits (menu bar shows `Call m:ss`). It starts when the call ends, or after 30 minutes. Dictation apps (Wispr Flow, macOS Dictation, Hex) don't count. Each hold logs the apps holding the mic.
+- **Walking away**: idle at least as long as the break ends the section as `rested`. Idle during a call never counts.
+
+## Tamper alerts
+
+Every tamper event goes to the unified log (subsystem `local.pomodoro`) and to an append-only SQLite log you can read:
+
+```sh
+sqlite3 "/Library/Application Support/Pomodoro/tamper.sqlite" 'SELECT at, trigger, detail, counted, penalty_minutes FROM tamper_events'
+```
+
+Each event adds 5 minutes to the next break, up to 30. Repeats of one trigger within a minute are logged but count once.
+
+| # | Trigger | Caught by |
+|---|---|---|
+| 1 | App killed during a break | Daemon: the app's connection drops, or a break starts with no app |
+| 2 | Helper unloaded or deleted | Daemon: a helper file vanishes. Unloaded: missed healthchecks ping |
+| 3 | App uninstalled | Daemon: the app binary vanishes. Also: no app, no pings |
+| 4 | Clock or time zone changed | Daemon: wall clock vs. monotonic gap over 2 min, or `/etc/localtime` changes |
+| 5 | Restart during a break | Daemon at boot |
+| 6 | Lock escaped | App front check |
+| 7 | Self-test failed | App |
+| 8 | Wrong password 3 times | Daemon |
+| 9 | Network blocked | Daemon: 2 pings in a row fail while a network path exists. Also: missed pings |
+
+Holder setup:
+
+1. **ntfy**: pick a long random topic, such as `pomodoro-<random>`, and subscribe to it in the ntfy phone app. The topic URL is `https://ntfy.sh/<topic>`.
+2. **healthchecks.io**: create a check with a 5-minute period. Its grace time is the alert delay; a sleep or logout longer than it also alerts, then recovers on wake. Add the holder's phone (ntfy, email or the app) as its integration. Copy its ping URL.
+3. Run `pomo settings set-alerts` at the Mac and type both. Blank clears one.
+
+The daemon pings every 5 minutes while the app is attached, and sends `/start` after a sleep.

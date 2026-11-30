@@ -4,6 +4,19 @@ import PomodoroCore
 import Synchronization
 import Testing
 
+/// The CLI tests never tick, so the host is never checked.
+struct StillHost: HostState {
+  var wallClock: Date { Date(timeIntervalSince1970: 0) }
+  var timeZone: String { "UTC" }
+  var online: Bool { true }
+  var userLoggedIn: Bool { true }
+  func fileExists(_ path: String) -> Bool { true }
+}
+
+struct SilentHTTP: HTTPClient {
+  func send(_ request: URLRequest) async throws -> Int { 200 }
+}
+
 /// Runs `pomo` against a real `DaemonService` over the in-process transport.
 final class Terminal: Sendable {
   private let state = Mutex<(out: [String], err: [String], passwords: [String?], files: [String: Data])>(
@@ -15,8 +28,8 @@ final class Terminal: Sendable {
     let directory = FileManager.default.temporaryDirectory.appending(path: "pomo-cli-\(UUID().uuidString)")
     try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
     service = DaemonService(
-      clock: clock, store: FileDaemonStore(directory: directory), bootSession: "boot", passwordIterations: 1_000,
-      log: { _ in })
+      clock: clock, host: StillHost(), http: SilentHTTP(), store: FileDaemonStore(directory: directory),
+      bootSession: "boot", passwordIterations: 1_000, log: { _ in })
   }
 
   var out: String { state.withLock { $0.out.joined(separator: "\n") } }
@@ -58,6 +71,7 @@ struct ParseTests {
     (["settings"], .run(.settings, json: false)),
     (["settings", "set", "shortBreakMinutes", "6"], .run(.setSetting(name: "shortBreakMinutes", value: 6), json: false)),
     (["settings", "set-password"], .run(.setPassword, json: false)),
+    (["settings", "set-alerts"], .run(.setAlerts, json: false)),
     (["uninstall"], .run(.uninstall, json: false)),
     (["help"], .help),
     (["--help"], .help),
@@ -226,6 +240,36 @@ struct PomoTests {
     terminal.type("anything")
     #expect(await terminal.run("uninstall") == 1)
     #expect(terminal.err == "Not during a break. Nothing ends a break early.")
+  }
+
+  @Test func setAlertsFlow() async throws {
+    let terminal = try Terminal()
+    terminal.type("", "holder", "holder")
+    _ = await terminal.run("settings", "set-password")
+    terminal.type("holder", "https://ntfy.sh/secret", "")
+    #expect(await terminal.run("settings", "set-alerts") == 0)
+    terminal.type("holder", "http://ntfy.sh/secret", "")
+    #expect(await terminal.run("settings", "set-alerts") == 1)
+    #expect(terminal.err == "Alert URLs must be https: http://ntfy.sh/secret")
+    terminal.type("holder", "not a url", "")
+    #expect(await terminal.run("settings", "set-alerts") == 1)
+    #expect(terminal.err == "Not a URL: not a url")
+  }
+
+  @Test func callHoldAutoStartAndPenaltyText() throws {
+    var timeline = Timeline()
+    #expect(Output.text(Status(timeline, at: MonotonicInstant(nanoseconds: 0))) == "Idle.")
+    timeline.addTamperPenalty()
+    #expect(
+      Output.text(Status(timeline, at: MonotonicInstant(nanoseconds: 0)))
+        == "Idle. Tamper penalty: next break +5 min.")
+    _ = try timeline.start(.single(minutes: 10, label: "Code"), autoStarted: true, at: MonotonicInstant(nanoseconds: 0))
+    let start = MonotonicInstant(nanoseconds: 0)
+    #expect(Output.text(Status(timeline, at: start)).hasSuffix("Then a 10 min break. Auto-started."))
+    _ = timeline.advance(to: start + .seconds(600), inCall: true)
+    #expect(
+      Output.text(Status(timeline, at: start + .seconds(600)))
+        == "Code ran out during a call (1 of 1, task Code). The 10 min break starts when the call ends, or in 30:00.")
   }
 
   @Test func okAndFailureTextAndJSON() {

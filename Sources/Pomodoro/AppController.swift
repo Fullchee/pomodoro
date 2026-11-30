@@ -50,12 +50,13 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
   }
 
   /// The poll is `attachApp`, so a daemon restart re-learns which connection is the lock app.
+  /// It carries idle time and the call reading, which the root daemon can't read outside the login session.
   private func tick() {
     render()
     guard !polling else { return }
     polling = true
     Task {
-      apply(await daemon.send(.attachApp))
+      apply(await daemon.send(.attachApp(SystemActivity.read())))
       polling = false
     }
   }
@@ -134,32 +135,46 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     if let daemonError {
       menu.addItem(disabled(daemonError.description))
     }
+    if status?.canStartPlan ?? true { addStartItems(to: menu) }
     switch status?.phase {
     case nil, .idle:
-      menu.addItem(item("Start \(Rules.defaultSectionMinutes) min", #selector(startDefault)))
-      let more = NSMenuItem(title: "Start for", action: nil, keyEquivalent: "")
-      let choices = NSMenu()
-      for minutes in Self.startChoices {
-        let choice = item("\(minutes) min", #selector(startMinutes(_:)))
-        choice.tag = minutes
-        choices.addItem(choice)
-      }
-      more.submenu = choices
-      menu.addItem(more)
-      menu.addItem(item("Start with label…", #selector(startWithLabel)))
+      break
     case .working, .warning:
       if let section = status?.section, let left = status?.remaining(after: clock.now - polledAt) {
         menu.addItem(disabled("\(section.label): \(Display.clock(left)) left"))
       }
       menu.addItem(item("Done, start break now", #selector(done)))
+    case .callHold:
+      if let left = status?.remaining(after: clock.now - polledAt) {
+        menu.addItem(disabled("In a call: the break starts when it ends, or in \(Display.clock(left))"))
+      }
+      menu.addItem(item("Done, start break now", #selector(done)))
     case .onBreak:
       menu.addItem(disabled("On break"))
+    }
+    if let penalty = status?.penaltyMinutes, penalty > 0 {
+      menu.addItem(disabled("Tamper penalty: next break +\(penalty) min"))
     }
     menu.addItem(.separator())
     for failure in selfTestFailures {
       menu.addItem(disabled("Self-test: \(failure)"))
     }
     menu.addItem(item("Run self-test", #selector(selfTest)))
+  }
+
+  /// Idle, or an auto-started section a plan may still replace.
+  private func addStartItems(to menu: NSMenu) {
+    menu.addItem(item("Start \(Rules.defaultSectionMinutes) min", #selector(startDefault)))
+    let more = NSMenuItem(title: "Start for", action: nil, keyEquivalent: "")
+    let choices = NSMenu()
+    for minutes in Self.startChoices {
+      let choice = item("\(minutes) min", #selector(startMinutes(_:)))
+      choice.tag = minutes
+      choices.addItem(choice)
+    }
+    more.submenu = choices
+    menu.addItem(more)
+    menu.addItem(item("Start with label…", #selector(startWithLabel)))
   }
 
   private func item(_ title: String, _ action: Selector, target: AnyObject? = nil) -> NSMenuItem {

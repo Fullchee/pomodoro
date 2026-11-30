@@ -1,11 +1,20 @@
 import Foundation
 
-/// The daemon's root-owned config: the settings and the password hash.
+/// The daemon's root-owned config: the settings, the password hash and where alerts go.
 public struct DaemonConfig: Codable, Equatable, Sendable {
   public var rules = Rules()
   public var password: PasswordHash?
+  public var alerts = AlertConfig()
 
   public init() {}
+
+  /// A config saved before alerts existed still loads, so an upgrade keeps the password hash.
+  public init(from decoder: any Decoder) throws {
+    let container = try decoder.container(keyedBy: CodingKeys.self)
+    rules = try container.decode(Rules.self, forKey: .rules)
+    password = try container.decodeIfPresent(PasswordHash.self, forKey: .password)
+    alerts = try container.decodeIfPresent(AlertConfig.self, forKey: .alerts) ?? AlertConfig()
+  }
 }
 
 /// The timeline as of the last change, so a daemon restart can't end a section or break.

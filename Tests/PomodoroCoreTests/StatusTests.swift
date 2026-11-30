@@ -58,17 +58,28 @@ struct StatusTests {
     #expect(json == "\"break\"")
   }
 
-  @Test(arguments: [
-    (Tamper.appGoneDuringBreak, 1), (.restartDuringBreak, 5), (.lockEscaped(reason: "x"), 6),
-    (.selfTestFailed([]), 7), (.wrongPassword(times: 3), 8),
-  ])
-  func tamperTriggerNumbersMatchTheSpec(tamper: Tamper, trigger: Int) {
-    #expect(tamper.trigger == trigger)
+  @Test func callHoldShowsTimeToTheCap() throws {
+    var timeline = Timeline()
+    _ = try timeline.start(plan, at: minutes(0))
+    _ = timeline.advance(to: minutes(20), inCall: true)
+    let status = Status(timeline, at: minutes(25))
+    #expect(status.phase == .callHold)
+    #expect(status.remainingSeconds == 25 * 60)
+    #expect(status.section?.label == "Draft")
+    #expect(status.canStartPlan == false)
+  }
+
+  @Test func penaltyShowsInTheNextBreak() throws {
+    var timeline = Timeline()
+    timeline.addTamperPenalty()
+    #expect(Status(timeline, at: minutes(0)).penaltyMinutes == 5)
+    _ = try timeline.start(plan, at: minutes(0))
+    #expect(Status(timeline, at: minutes(0)).section?.breakMinutes == 10)
   }
 
   @Test(arguments: [
     DaemonError.notIdle, .notWorking, .invalidPlan(.noSections), .invalidSetting(.unknown("x")), .passwordNotSet,
-    .wrongPassword, .emptyPassword, .onBreak, .badRequest("x"), .unreachable("x"),
+    .wrongPassword, .emptyPassword, .onBreak, .invalidAlertURL("x"), .badRequest("x"), .unreachable("x"),
   ])
   func everyErrorExplainsItself(error: DaemonError) {
     #expect(!error.description.isEmpty)

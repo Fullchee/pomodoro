@@ -20,11 +20,22 @@ struct DaemonStoreTests {
     var config = DaemonConfig()
     config.rules.shortBreakMinutes = 6
     config.password = PasswordHash(password: "pw", iterations: 1_000)
+    config.alerts = AlertConfig(ntfyURL: URL(string: "https://ntfy.sh/t"))
     try store.save(config)
     #expect(try store.loadConfig() == config)
     let attributes = try FileManager.default.attributesOfItem(
       atPath: store.directory.appending(path: "config.json").path)
     #expect(attributes[.posixPermissions] as? Int == 0o600)
+  }
+
+  @Test func anM2ConfigKeepsItsPasswordAndGetsNoAlerts() throws {
+    var config = DaemonConfig()
+    config.password = PasswordHash(password: "pw", iterations: 1_000)
+    var json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(config)) as! [String: Any]
+    json["alerts"] = nil
+    let loaded = try JSONDecoder().decode(DaemonConfig.self, from: JSONSerialization.data(withJSONObject: json))
+    #expect(loaded.password?.matches("pw") == true)
+    #expect(loaded.alerts == AlertConfig())
   }
 
   @Test func timelineRoundTrips() throws {
@@ -34,6 +45,33 @@ struct DaemonStoreTests {
     let saved = SavedTimeline(bootSession: "boot", totalSleepNanoseconds: 42, timeline: timeline)
     try store.save(saved)
     #expect(try store.loadTimeline() == saved)
+  }
+
+  /// An upgrade restarts the daemon in the same boot, so a running section or break must survive it.
+  @Test func anM2TimelineKeepsItsState() throws {
+    let start = MonotonicInstant(nanoseconds: 0)
+    var timeline = Timeline()
+    _ = try timeline.start(.single(minutes: 20, label: "Draft"), at: start)
+    var working = try m2JSON(timeline)
+    var active = ((working["state"] as! [String: Any])["working"] as! [String: Any])["_0"] as! [String: Any]
+    active["autoStarted"] = nil
+    working["state"] = ["working": ["_0": active]]
+    #expect(try decodeTimeline(working).state == timeline.state)
+
+    _ = timeline.advance(to: start + .seconds(20 * 60))
+    let onBreak = try decodeTimeline(try m2JSON(timeline))
+    #expect(onBreak.state == timeline.state)
+    #expect(onBreak.penalty == .zero)
+  }
+
+  private func m2JSON(_ timeline: Timeline) throws -> [String: Any] {
+    var json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(timeline)) as! [String: Any]
+    json["penalty"] = nil
+    return json
+  }
+
+  private func decodeTimeline(_ json: [String: Any]) throws -> Timeline {
+    try JSONDecoder().decode(Timeline.self, from: JSONSerialization.data(withJSONObject: json))
   }
 
   @Test func corruptFileThrows() throws {

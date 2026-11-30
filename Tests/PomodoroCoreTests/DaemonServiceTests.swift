@@ -18,23 +18,44 @@ final class LogRecorder: Sendable {
   }
 }
 
-/// A daemon wired to a fake clock, a temp directory and the in-process transport.
+/// A daemon wired to a fake clock, host and HTTP client, a temp directory and the in-process transport.
 struct Harness {
   static let appConnection = 7
   static let cliConnection = 8
 
   let fakeClock: FakeClock
+  let host: FakeHost
+  let http: FakeHTTP
   let log = LogRecorder()
   let store: FileDaemonStore
   let service: DaemonService
 
-  init(store: FileDaemonStore? = nil, bootSession: String = "boot-1", clock: FakeClock = FakeClock()) throws {
+  init(
+    store: FileDaemonStore? = nil, bootSession: String = "boot-1", clock: FakeClock = FakeClock(),
+    http: FakeHTTP = FakeHTTP()
+  ) throws {
     let store = try store ?? FileDaemonStore(directory: temporaryDirectory())
     self.store = store
     fakeClock = clock
+    host = FakeHost(clock: clock)
+    self.http = http
     let log = log
     service = DaemonService(
-      clock: clock, store: store, bootSession: bootSession, passwordIterations: 1_000, log: { log.record($0) })
+      clock: clock, host: host, http: http, store: store, bootSession: bootSession, passwordIterations: 1_000,
+      log: { log.record($0) })
+  }
+
+  /// The app's poll with this activity.
+  func poll(idleSeconds: Int = 120, call: CallReading = .none) async -> Status? {
+    if case .status(let status) = await app(.attachApp(Activity(idleSeconds: idleSeconds, call: call))) {
+      status
+    } else {
+      nil
+    }
+  }
+
+  var tamperRecords: [TamperRecord] {
+    get throws { try TamperLog(url: store.directory.appending(path: TamperLog.fileName)).records() }
   }
 
   func cli(_ request: DaemonRequest) async -> DaemonResponse {
@@ -91,7 +112,7 @@ struct DaemonServiceTests {
 
   @Test func threeSectionPlanRunsToTheEnd() async throws {
     let daemon = try Harness()
-    _ = await daemon.app(.attachApp)
+    _ = await daemon.app(.attachApp(.quiet))
     _ = await daemon.cli(.plan(threeSections))
     let clock = daemon.fakeClock
     clock.advance(by: .seconds(20 * 60))
@@ -142,7 +163,7 @@ struct DaemonServiceTests {
 
   @Test func sleepDuringABreakCountsAsBreak() async throws {
     let daemon = try Harness()
-    _ = await daemon.app(.attachApp)
+    _ = await daemon.app(.attachApp(.quiet))
     _ = await daemon.cli(.start(minutes: 10, label: nil))
     _ = await daemon.cli(.done)
     daemon.fakeClock.sleep(for: .seconds(5 * 60))
@@ -153,7 +174,7 @@ struct DaemonServiceTests {
 struct DaemonTamperTests {
   @Test func appDroppingDuringABreakIsTrigger1() async throws {
     let daemon = try Harness()
-    _ = await daemon.app(.attachApp)
+    _ = await daemon.app(.attachApp(.quiet))
     _ = await daemon.cli(.start(minutes: 10, label: nil))
     _ = await daemon.cli(.done)
     daemon.service.disconnected(Harness.appConnection)
@@ -162,7 +183,7 @@ struct DaemonTamperTests {
 
   @Test func appDroppingWhileWorkingIsFine() async throws {
     let daemon = try Harness()
-    _ = await daemon.app(.attachApp)
+    _ = await daemon.app(.attachApp(.quiet))
     _ = await daemon.cli(.start(minutes: 10, label: nil))
     daemon.service.disconnected(Harness.appConnection)
     #expect(daemon.log.tampers.isEmpty)
@@ -170,7 +191,7 @@ struct DaemonTamperTests {
 
   @Test func cliDroppingDuringABreakIsFine() async throws {
     let daemon = try Harness()
-    _ = await daemon.app(.attachApp)
+    _ = await daemon.app(.attachApp(.quiet))
     _ = await daemon.cli(.start(minutes: 10, label: nil))
     _ = await daemon.cli(.done)
     daemon.service.disconnected(Harness.cliConnection)
@@ -182,6 +203,16 @@ struct DaemonTamperTests {
     _ = await daemon.cli(.start(minutes: 10, label: nil))
     _ = await daemon.cli(.done)
     #expect(daemon.log.tampers == [.appGoneDuringBreak])
+  }
+
+  /// Logging out mid-section quits the app; the section then runs out at the login window.
+  @Test func breakWhileLoggedOutIsNotTampering() async throws {
+    let daemon = try Harness()
+    daemon.host.setLoggedIn(false)
+    _ = await daemon.cli(.start(minutes: 10, label: nil))
+    _ = await daemon.cli(.done)
+    #expect(daemon.log.tampers.isEmpty)
+    #expect(await daemon.status()?.phase == .onBreak)
   }
 
   @Test func appReportsBecomeTriggers6And7() async throws {
@@ -223,7 +254,7 @@ struct DaemonRestartTests {
 
   @Test func rebootDuringABreakIsTrigger5() async throws {
     let first = try Harness()
-    _ = await first.app(.attachApp)
+    _ = await first.app(.attachApp(.quiet))
     _ = await first.cli(.start(minutes: 20, label: nil))
     _ = await first.cli(.done)
     let second = try Harness(store: first.store, bootSession: "boot-2")
@@ -256,8 +287,9 @@ struct DaemonRestartTests {
     let daemon = try Harness(store: missing)
     _ = await daemon.cli(.start(minutes: 20, label: nil))
     _ = await daemon.cli(.setPassword(current: nil, new: "pw"))
-    let failures = daemon.log.all.filter { if case .storeFailed = $0 { true } else { false } }
-    #expect(failures.count == 2)
+    let failures = daemon.log.all.compactMap { if case .storeFailed(let detail) = $0 { detail } else { nil } }
+    #expect(failures.count == 3)
+    #expect(failures.first?.hasPrefix("tamper log unavailable") == true)
   }
 }
 
@@ -335,7 +367,7 @@ struct DaemonSettingsTests {
 
   @Test func settingsApplyFromTheNextSection() async throws {
     let daemon = try await withPassword()
-    _ = await daemon.app(.attachApp)
+    _ = await daemon.app(.attachApp(.quiet))
     _ = await daemon.cli(.start(minutes: 10, label: nil))
     _ = await daemon.cli(.changeSetting(name: "shortBreakMinutes", value: 7, password: "holder"))
     _ = await daemon.cli(.done)
@@ -363,7 +395,7 @@ struct DaemonUninstallTests {
 
   @Test func refusedDuringABreak() async throws {
     let daemon = try Harness()
-    _ = await daemon.app(.attachApp)
+    _ = await daemon.app(.attachApp(.quiet))
     _ = await daemon.cli(.start(minutes: 10, label: nil))
     _ = await daemon.cli(.done)
     #expect(await daemon.cli(.authorizeUninstall(password: "")) == .failure(.onBreak))
@@ -404,7 +436,7 @@ struct DaemonTransportTests {
 
     do {
       let client = DaemonClient(transport: XPCTransport(NSXPCConnection(listenerEndpoint: listener.endpoint)))
-      guard case .status(let status) = await client.send(.attachApp) else {
+      guard case .status(let status) = await client.send(.attachApp(.quiet)) else {
         Issue.record("expected a status over XPC")
         return
       }
@@ -430,7 +462,7 @@ struct DaemonTransportTests {
     let daemon = try Harness()
     let impostor = DaemonClient(
       transport: InProcessTransport(service: daemon.service, connection: Harness.appConnection, isLockApp: false))
-    #expect(await impostor.send(.attachApp) == .failure(.notLockApp))
+    #expect(await impostor.send(.attachApp(.quiet)) == .failure(.notLockApp))
     #expect(DaemonError.notLockApp.description.contains(LockApp.executablePath))
     #expect(await impostor.send(.status) != .failure(.notLockApp))
     _ = await daemon.cli(.start(minutes: 10, label: nil))
@@ -446,7 +478,7 @@ struct DaemonTransportTests {
     listener.resume()
     defer { listener.invalidate() }
     let client = DaemonClient(transport: XPCTransport(NSXPCConnection(listenerEndpoint: listener.endpoint)))
-    #expect(await client.send(.attachApp) == .failure(.notLockApp))
+    #expect(await client.send(.attachApp(.quiet)) == .failure(.notLockApp))
   }
 
   @Test func onlyTheInstalledBinaryIsTheLockApp() {

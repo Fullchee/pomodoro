@@ -28,13 +28,20 @@ enum Output {
   }
 
   static func text(_ status: Status) -> String {
-    guard let section = status.section, let seconds = status.remainingSeconds else { return "Idle." }
+    guard let section = status.section, let seconds = status.remainingSeconds else {
+      return status.penaltyMinutes > 0 ? "Idle. Tamper penalty: next break +\(status.penaltyMinutes) min." : "Idle."
+    }
     let left = Display.clock(.seconds(seconds))
     let place = "\(section.number) of \(section.count), task \(section.task)"
-    if status.phase == .onBreak {
+    switch status.phase {
+    case .onBreak:
       let missed = section.outcome == .missed ? " Section ran out of time." : ""
       return "On break after \(section.label) (\(place)): \(left) left.\(missed)"
+    case .callHold:
+      return "\(section.label) ran out during a call (\(place)). The \(section.breakMinutes) min break starts when the call ends, or in \(left)."
+    case .idle, .working, .warning:
+      let auto = section.autoStarted ? " Auto-started." : ""
+      return "Working on \(section.label) (\(place)): \(left) left. Then a \(section.breakMinutes) min break.\(auto)"
     }
-    return "Working on \(section.label) (\(place)): \(left) left. Then a \(section.breakMinutes) min break."
   }
 }
