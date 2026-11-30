@@ -107,5 +107,7 @@ struct PingScheduleTests {
   @Test func failuresWhileOfflineAreQuiet() {
     var pings = PingSchedule()
     for _ in 1...5 { #expect(pings.result(succeeded: false, online: false) == nil) }
+    // Failures while offline don't count towards a block once back online.
+    #expect(pings.result(succeeded: false, online: true) == nil)
   }
 }

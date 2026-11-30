@@ -19,6 +19,18 @@ public struct ActiveSection: Codable, Equatable, Sendable {
   public var section: PlannedSection { plan.sections[index] }
 }
 
+extension ActiveSection {
+  /// A timeline saved before auto-start still loads, so an upgrade keeps the running section.
+  public init(from decoder: any Decoder) throws {
+    let container = try decoder.container(keyedBy: CodingKeys.self)
+    plan = try container.decode(Plan.self, forKey: .plan)
+    index = try container.decode(Int.self, forKey: .index)
+    startedAt = try container.decode(MonotonicInstant.self, forKey: .startedAt)
+    endsAt = try container.decode(MonotonicInstant.self, forKey: .endsAt)
+    autoStarted = try container.decodeIfPresent(Bool.self, forKey: .autoStarted) ?? false
+  }
+}
+
 public struct ActiveBreak: Codable, Equatable, Sendable {
   public var plan: Plan
   /// The section this break follows.
@@ -247,5 +259,15 @@ public struct Timeline: Codable, Equatable, Sendable {
       return [.breakEnded(at: rest.endsAt)]
     }
     return [.breakEnded(at: rest.endsAt), startSection(rest.plan, index: next, at: rest.endsAt)]
+  }
+}
+
+extension Timeline {
+  /// A timeline saved before tamper penalties still loads, so an upgrade mid-break keeps the break.
+  public init(from decoder: any Decoder) throws {
+    let container = try decoder.container(keyedBy: CodingKeys.self)
+    rules = try container.decode(Rules.self, forKey: .rules)
+    state = try container.decode(TimelineState.self, forKey: .state)
+    penalty = try container.decodeIfPresent(Duration.self, forKey: .penalty) ?? .zero
   }
 }

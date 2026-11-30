@@ -126,15 +126,16 @@ struct PingSchedule {
     return deliveries
   }
 
-  /// Trigger 9 once per run of failures while online.
+  /// Trigger 9 once per run of failures while online. Offline failures are expected, so they don't count.
   mutating func result(succeeded: Bool, online: Bool) -> Tamper? {
     if succeeded {
       failures = 0
       blockReported = false
       return nil
     }
+    guard online else { return nil }
     failures += 1
-    guard online, failures >= Self.failuresForBlock, !blockReported else { return nil }
+    guard failures >= Self.failuresForBlock, !blockReported else { return nil }
     blockReported = true
     return .networkBlocked(failedPings: failures)
   }
