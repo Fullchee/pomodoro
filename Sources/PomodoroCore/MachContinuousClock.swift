@@ -13,7 +13,10 @@ public struct MachContinuousClock: MonotonicClock {
 
   /// `mach_absolute_time` stops in sleep and `mach_continuous_time` does not, so their gap is the sleep total.
   public var totalSleep: Duration {
-    .nanoseconds((Int64(mach_continuous_time()) - Int64(mach_absolute_time())) * numer / denom)
+    let awake = Int64(mach_absolute_time())
+    let continuous = Int64(mach_continuous_time())
+    // On a virtual Mac the two clocks can drift a tick apart, so a Mac that never slept reads slightly negative.
+    return .nanoseconds(max(continuous - awake, 0) * numer / denom)
   }
 
   /// Creates a clock using the Mac's timebase.
