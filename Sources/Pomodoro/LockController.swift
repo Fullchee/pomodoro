@@ -14,13 +14,21 @@ final class LockController {
   private(set) var isLocked = false
   private var windows: [ShieldWindow] = []
   private var lineFields: [[NSTextField]] = []
+  private var checkInRows: [NSStackView] = []
   private var lines: [String] = []
+  private var checkInShown = false
   private let tap = KeyTap()
+  private let picker = CheckInPicker()
 
   /// Tamper trigger 6. M4 sends these to the daemon's tamper log.
   var onEscape: (String) -> Void = { _ in }
   /// Tamper trigger 7.
   var onSelfTestFailed: ([SelfTestFailure]) -> Void = { _ in }
+  /// A Storm to Sun score, or nil for Skip.
+  var onCheckIn: (Int?) -> Void {
+    get { picker.onPick }
+    set { picker.onPick = newValue }
+  }
 
   init() {
     observeEscapes()
@@ -44,6 +52,12 @@ final class LockController {
         field.stringValue = text
       }
     }
+  }
+
+  /// Shows the Check-in picker on every screen while one is due.
+  func showCheckIn(_ due: Bool) {
+    checkInShown = due
+    checkInRows.forEach { $0.isHidden = !due }
   }
 
   func unlock() {
@@ -128,6 +142,7 @@ final class LockController {
     windows.forEach { $0.orderOut(nil) }
     windows = []
     lineFields = []
+    checkInRows = []
   }
 
   private func addLines(to window: NSWindow) -> [NSTextField] {
@@ -141,7 +156,10 @@ final class LockController {
       field.alignment = .center
       return field
     }
-    let stack = NSStackView(views: fields)
+    let checkIn = picker.makeRow()
+    checkIn.isHidden = !checkInShown
+    checkInRows.append(checkIn)
+    let stack = NSStackView(views: fields + [checkIn])
     stack.orientation = .vertical
     stack.alignment = .centerX
     stack.spacing = 20

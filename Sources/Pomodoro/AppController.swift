@@ -30,6 +30,11 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
       self?.log.warning("tamper 6, lock escaped: \(reason, privacy: .public)")
       self?.send(.report(.lockEscaped(reason: reason)))
     }
+    // A failed answer (already answered, or the break ended) needs no alert over the lock.
+    lock.onCheckIn = { [weak self] score in
+      guard let self else { return }
+      Task { self.apply(await self.daemon.send(score.map { .checkIn(score: $0) } ?? .skipCheckIn)) }
+    }
     lock.onSelfTestFailed = { [weak self] failures in
       self?.selfTestFailures = failures
       self?.log.error("tamper 7, self-test failed: \(failures.description, privacy: .public)")
@@ -78,7 +83,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
       daemonError = nil
     case .failure(let error):
       daemonError = error
-    case .ok, .settings:
+    case .ok, .settings, .context:
       return
     }
     render()
@@ -92,6 +97,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     if phase == .onBreak, let section = status?.section, let remaining {
       warningPanel.hide()
       lock.lock(lines: Display.lockLines(label: section.label, outcome: section.outcome, remaining: remaining))
+      lock.showCheckIn(status?.checkInDue ?? false)
       lock.checkFront()
       return
     }
