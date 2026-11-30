@@ -1,0 +1,9 @@
+pre-commit:
+  parallel: true
+  commands:
+    swift-format:
+      glob: "*.swift"
+      run: swift format lint --strict {staged_files}
+    swiftlint:
+      glob: "*.swift"
+      run: swiftlint lint --strict --quiet --force-exclude {staged_files}
