@@ -116,7 +116,7 @@ public struct Timeline: Codable, Equatable, Sendable {
         }
 
       case .onBreak(let rest) where rest.endsAt <= now:
-        events += endBreak(rest)
+        events += endBreak(rest, nextSectionAt: rest.endsAt)
 
       default:
         return events
@@ -127,10 +127,18 @@ public struct Timeline: Codable, Equatable, Sendable {
   /// A sleep at least as long as the section's break ends the section and counts as its break.
   ///
   /// Sleep ends any call, so a call hold turns into the break when the Mac sleeps.
+  /// A break that ends in sleep starts the next section on wake, so no work time passes with the lid shut.
   public mutating func systemSlept(from asleep: MonotonicInstant, to awake: MonotonicInstant) -> [TimelineEvent] {
     var events = advance(to: asleep)
-    if case .working(let active) = state, awake - asleep >= breakLength(afterSectionMinutes: active.section.minutes) {
+    switch state {
+    case .working(let active) where awake - asleep >= breakLength(afterSectionMinutes: active.section.minutes):
       events += rest(active, at: asleep)
+
+    case .onBreak(let rest) where rest.endsAt <= awake:
+      events += endBreak(rest, nextSectionAt: awake)
+
+    default:
+      break
     }
     return events + advance(to: awake)
   }
@@ -234,12 +242,12 @@ public struct Timeline: Codable, Equatable, Sendable {
     ]
   }
 
-  private mutating func endBreak(_ rest: ActiveBreak) -> [TimelineEvent] {
+  private mutating func endBreak(_ rest: ActiveBreak, nextSectionAt start: MonotonicInstant) -> [TimelineEvent] {
     let next = rest.index + 1
     guard next < rest.plan.sections.count else {
       state = .idle
       return [.breakEnded(at: rest.endsAt)]
     }
-    return [.breakEnded(at: rest.endsAt), startSection(rest.plan, index: next, autoStarted: false, at: rest.endsAt)]
+    return [.breakEnded(at: rest.endsAt), startSection(rest.plan, index: next, autoStarted: false, at: start)]
   }
 }

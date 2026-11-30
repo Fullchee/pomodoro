@@ -161,6 +161,29 @@ internal struct TimelineTests {
   }
 
   @Test
+  internal func breakEndingInSleepStartsTheNextSectionOnWake() throws {
+    var timeline = try startedTimeline()
+    _ = timeline.advance(to: instant(minutes: 20))
+    let events = timeline.systemSlept(from: instant(minutes: 21), to: instant(minutes: 50))
+    #expect(
+      events == [
+        .breakEnded(at: instant(minutes: 25)),
+        .sectionStarted(label: "Edit", minutes: kEditMinutes, at: instant(minutes: 50)),
+      ]
+    )
+    #expect(timeline.remaining(at: instant(minutes: 50)) == .seconds(Int64(kEditMinutes * 60)))
+  }
+
+  @Test
+  internal func breakOutlastingSleepKeepsRunningOnWake() throws {
+    var timeline = try startedTimeline()
+    _ = timeline.advance(to: instant(minutes: 20))
+    let events = timeline.systemSlept(from: instant(minutes: 21), to: instant(minutes: 23))
+    #expect(events.isEmpty)
+    #expect(timeline.phase(at: instant(minutes: 23)) == .onBreak)
+  }
+
+  @Test
   internal func sleepWithTheFakeClockReplaysAWholeBreak() throws {
     let clock = FakeClock()
     var timeline = Timeline()
