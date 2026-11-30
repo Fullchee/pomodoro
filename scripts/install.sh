@@ -34,4 +34,4 @@ launchctl enable "gui/$user_uid/local.pomodoro.app"
 launchctl bootstrap system /Library/LaunchDaemons/local.pomodoro.daemon.plist
 launchctl bootstrap "gui/$user_uid" /Library/LaunchAgents/local.pomodoro.app.plist
 
-echo "Installed. Next: grant Accessibility to Pomodoro, then the holder runs 'pomo settings set-password'."
+echo "Installed. Next: grant Accessibility to Pomodoro, then the holder runs 'pomo settings set-password' and 'pomo settings set-alerts'."
