@@ -43,7 +43,8 @@ public struct PlanContext: Codable, Equatable, Sendable {
     calendarGapMinutes = rules.calendarGapMinutes
     self.rules = rules
     self.status = status
-    self.history = history.map {
+    // History is pruned only when a section ends, so a Mac unused for a month still holds older sections.
+    self.history = history.filter { now.timeIntervalSince($0.startedAt) <= JournalSync.historyLength }.map {
       PastSection(
         task: $0.task, label: $0.label, startedAt: $0.startedAt, plannedMinutes: $0.plannedMinutes,
         actualMinutes: $0.actualMinutes, outcome: $0.outcome)
