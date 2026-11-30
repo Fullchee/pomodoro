@@ -22,6 +22,7 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
   private var warnings = WarningTracker()
   private let lock = LockController()
   private let warningPanel = WarningPanel()
+  private let calendar = LocalCalendar()
   private var statusItem: NSStatusItem?
   private var selfTestFailures: [SelfTestFailure] = []
 
@@ -50,6 +51,7 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
       self?.report(.selfTestFailed(failures.map(\.description)))
     }
     runLaunchSelfTest()
+    calendar.start()
 
     let timer = Timer(timeInterval: Self.pollInterval, repeats: true) { _ in
       MainActor.assumeIsolated { self.tick() }
@@ -67,15 +69,18 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
 
   /// The poll is `attachApp`, so a daemon restart re-learns which connection is the lock app.
   ///
-  /// It carries idle time and the call reading, which the root daemon can't read outside the login session.
+  /// It carries idle time, the call reading and the Mac's Calendar, which the root daemon can't read outside the login
+  /// session.
   private func tick() {
     render()
     guard !polling else {
       return
     }
     polling = true
+    var activity = SystemActivity.read()
+    activity.busy = calendar.busyTimes(at: Date())
     Task {
-      apply(await daemon.send(.attachApp(SystemActivity.read())))
+      apply(await daemon.send(.attachApp(activity)))
       polling = false
     }
   }

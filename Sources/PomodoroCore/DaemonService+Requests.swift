@@ -70,7 +70,7 @@ extension DaemonService {
   internal func context(_ state: State) -> PlanContext {
     PlanContext(
       now: host.wallClock,
-      busy: state.busy,
+      busy: busy(state),
       zone: zone(state),
       rules: state.config.rules,
       status: status(state),

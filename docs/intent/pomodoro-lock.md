@@ -12,7 +12,7 @@ Confirmed 2026-11-29 in an interview. Research behind it: [macos-break-blocker.m
 ## Sessions
 
 - **Length**: 10–45 minutes. The 45-minute cap is a hard-coded constant; no setting or password raises it.
-- **Auto-start**: at any hour, a session starts on its own when I use the Mac with no session running and no calendar event now. The Mac reads the calendar through the Journal Worker. Offline, it assumes no event and runs 25-minute sessions with 5-minute breaks.
+- **Auto-start**: at any hour, a session starts on its own when I use the Mac with no session running and no calendar event now. The Mac reads the calendar through the Journal Worker and from its own Calendar app. Offline, it assumes no event and runs 25-minute sessions with 5-minute breaks.
 - **Install**: no paid Apple Developer account. `just install` places root-owned launchd plists; binaries use one stable local signing identity.
 - **Agent plans**: an agent splits a task into logical sections, checks my calendar to plan around meetings, and starts the plan through a CLI. It can't change settings, extend a section or touch a break.
 - **No extensions**: when a section runs out, the lock comes down on time and the section counts as missed. After the break, the agent re-plans the rest.

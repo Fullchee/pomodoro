@@ -30,7 +30,7 @@ The app and `pomo` reach the daemon through the Mach service `local.pomodoro.dae
 
 1. Build as yourself: `just sign_identity="Pomodoro Local Signing" all`.
 2. Install: `just install`. It runs the install script with `sudo`, copies `build/`, writes root-owned plists and runs `launchctl bootstrap`. It refuses during a break.
-3. Grant Accessibility to Pomodoro (System Settings → Privacy & Security → Accessibility), then pick **Run self-test** from its menu.
+3. Grant Accessibility to Pomodoro (System Settings → Privacy & Security → Accessibility), then pick **Run self-test** from its menu. Allow Calendar access when Pomodoro asks.
 4. The password holder runs `pomo settings set-password` at your terminal. Leave the current password blank the first time.
 5. The holder sets up alerts (see [Tamper alerts](#tamper-alerts)), then runs `pomo settings set-alerts`. A test push arrives right away.
 6. Turn on Journal sync (see [Journal sync](#journal-sync)): the holder types the password into `pomo settings set-journal`.
@@ -74,6 +74,7 @@ Then pass it on every build: `just sign_identity="Pomodoro Local Signing" app`.
 - **Quit**: the menu has no Quit; the relauncher restarts the app. During a break the app refuses to quit, and the daemon logs a dropped app as trigger 1. Only the installed `/Applications/Pomodoro.app` can attach as the lock, so a copy run from `build/` shows an error in its menu.
 - **Settings**: changes need the password and apply from the next section. Every third wrong password in a row is trigger 8.
 - **Auto-start**: at any hour, when nothing is running, you've used the Mac in the last minute and the calendar shows no event now, a 25-minute section starts. It ends at least 5 minutes before the next event; with under 10 minutes to spare, nothing starts. Offline, or with the calendar unreachable, it assumes no event. For the first 5 minutes, `pomo start` or `pomo plan` can replace it; the new plan counts from the auto-start.
+- **Calendar**: busy times come from the Journal (Google Calendar) and the Mac's own Calendar app (every account in Internet Accounts) together. All-day, Free, declined and cancelled events don't count. Without Calendar access, `pomo context` shows `calendar not-allowed`.
 - **Check-in**: the break lock shows a Storm to Sun picker (1-8) at most once every 2 hours. Skip also waits 2 hours. An answer saves a real Check-in in the Journal, with `doing` set to the section's label.
 - **Storm or Rain**: when today's newest lock-screen Check-in is Storm or Rain, sections are capped at 25 minutes: `pomo plan` and `pomo start` refuse longer ones, and auto-start runs at most 25.
 - **Calls**: when a section runs out while the mic or camera is in use, the break waits (menu bar shows `Call 2m`, in whole minutes). It starts when the call ends, or after 30 minutes. Dictation apps (Wispr Flow, macOS Dictation, Hex) don't count. Each hold logs the apps holding the mic.

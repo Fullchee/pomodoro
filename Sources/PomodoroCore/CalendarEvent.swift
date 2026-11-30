@@ -1,0 +1,32 @@
+public import Foundation
+
+/// One event from the Mac's own Calendar, as the app reads it.
+public struct CalendarEvent: Equatable, Sendable {
+  /// When the event starts.
+  public var start: Date
+  /// When the event ends.
+  public var end: Date
+  /// All-day events mark days, like holidays and birthdays, not time away from the Mac.
+  public var isAllDay: Bool
+  /// The event's availability is Free.
+  public var showsAsFree: Bool
+  /// The user declined the invitation.
+  public var isDeclined: Bool
+  /// The organizer cancelled the event.
+  public var isCanceled: Bool
+
+  /// Whether the event keeps the user away from a section.
+  public var isBusy: Bool {
+    !isAllDay && !showsAsFree && !isDeclined && !isCanceled && start < end
+  }
+
+  /// Creates an event from what EventKit reports.
+  public init(start: Date, end: Date, isAllDay: Bool, showsAsFree: Bool, isDeclined: Bool, isCanceled: Bool) {
+    self.start = start
+    self.end = end
+    self.isAllDay = isAllDay
+    self.showsAsFree = showsAsFree
+    self.isDeclined = isDeclined
+    self.isCanceled = isCanceled
+  }
+}
