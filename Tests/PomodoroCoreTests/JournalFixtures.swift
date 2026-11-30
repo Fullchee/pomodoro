@@ -3,12 +3,12 @@ import Testing
 
 @testable import PomodoroCore
 
-internal let kJournalConfig = JournalConfig(
-  baseURL: URL(string: "https://journal.example.dev")!,
-  device: "mac",
-  clientID: "id.access",
-  clientSecret: "shh"
-)
+internal let kJournalConfig: JournalConfig = {
+  guard let baseURL = URL(string: "https://journal.example.dev") else {
+    preconditionFailure("the fixture URL is a valid URL")
+  }
+  return JournalConfig(baseURL: baseURL, device: "mac", clientID: "id.access", clientSecret: "shh")
+}()
 
 private let kMorningSeconds: TimeInterval = 1_800_000_000
 
