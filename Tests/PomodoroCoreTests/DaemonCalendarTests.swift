@@ -80,7 +80,7 @@ internal struct DaemonCalendarTests {
 
   private func localCalendar(_ busy: BusyInterval) -> Activity {
     let today = BusyTimes(day: JournalDay.of(kMorning), source: .ok, busy: [busy])
-    return Activity(idleSeconds: 0, call: .noCall, calendar: today)
+    return Activity(idleSeconds: 0, call: .noCall, busy: today)
   }
 
   @Test
@@ -117,7 +117,7 @@ internal struct DaemonCalendarTests {
     let daemon = try await syncing(busy: #"{"status":"unreachable"}"#)
     await daemon.service.deliver()
     let local = BusyTimes(day: JournalDay.of(kMorning), source: .notAllowed)
-    _ = await daemon.poll(Activity(idleSeconds: 0, call: .noCall, calendar: local))
+    _ = await daemon.poll(Activity(idleSeconds: 0, call: .noCall, busy: local))
     guard case .context(let context) = await daemon.cli(.context) else {
       Issue.record("expected a context")
       return

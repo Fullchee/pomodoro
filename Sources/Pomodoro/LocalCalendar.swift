@@ -7,11 +7,8 @@ import PomodoroCore
 /// Needs Calendar full access; the first launch asks. The root daemon can't read it, so the app does.
 @MainActor
 internal final class LocalCalendar {
-  /// Matches the daemon's Journal refresh.
-  private static let refreshSeconds: TimeInterval = 300
-
   private let store = EKEventStore()
-  private var today = BusyTimes(day: "", source: .unknown)
+  private var today = BusyTimes.unread
   private var readAt: Date?
   private var observer: (any NSObjectProtocol)?
 
@@ -31,7 +28,7 @@ internal final class LocalCalendar {
   /// Today's busy times, re-read when the day changes, an event changes or 5 minutes pass.
   internal func busyTimes(at now: Date) -> BusyTimes {
     let day = JournalDay.of(now)
-    if today.day != day || readAt.map({ now.timeIntervalSince($0) >= Self.refreshSeconds }) ?? true {
+    if today.day != day || readAt.map({ now.timeIntervalSince($0) >= TimeInterval(DaemonService.busyRefresh.components.seconds) }) ?? true {
       today = read(day: day, now: now)
       readAt = now
     }

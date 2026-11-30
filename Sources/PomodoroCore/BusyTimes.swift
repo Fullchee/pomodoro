@@ -27,6 +27,9 @@ public struct BusyTimes: Codable, Equatable, Sendable {
     self.busy = busy
   }
 
+  /// No calendar read yet.
+  public static let unread = Self(day: "", source: .unknown)
+
   /// The busy events from the Mac's own Calendar on a day.
   public init(day: String, events: [CalendarEvent]) {
     self.init(day: day, source: .ok, busy: events.filter(\.isBusy).map { BusyInterval(start: $0.start, end: $0.end) })

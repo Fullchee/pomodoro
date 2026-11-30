@@ -3,7 +3,7 @@
 /// No request adds time to a section or ends a break.
 public enum DaemonRequest: Codable, Equatable, Sendable {
   /// The app's poll: marks the connection as the lock app, so its drop during a break is tamper trigger 1.
-  /// Carries idle time and the call reading, which only the login session can read.
+  /// Carries idle time, the call reading and the Mac's Calendar, which only the login session can read.
   case attachApp(Activity)
   /// `just uninstall` asks this first.
   case authorizeUninstall(password: String)
