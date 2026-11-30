@@ -63,6 +63,16 @@ extension DaemonService {
       let minutes = Display.wholeSeconds(length) / TimeUnits.secondsPerMinute
       state.journal.log("break", detail: "\(minutes) min", at: wall(at))
 
+    case .intentionSet(let intention, let at):
+      state.journal.log("intention", detail: intention, at: wall(at))
+
+    case .relabeled(let from, let to, let at):
+      state.journal.relabelOpenSection(to)
+      state.journal.log("relabeled", detail: "\(from) → \(to)", at: wall(at))
+
+    case .reviewed(let label, let review, let at):
+      state.journal.log("review", detail: "\(review.rawValue): \(label)", at: wall(at))
+
     case .breakEnded:
       break
     }

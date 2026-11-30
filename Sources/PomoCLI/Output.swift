@@ -65,6 +65,9 @@ internal enum Output {
     let left = Display.clock(.seconds(seconds))
     let place = "\(section.number) of \(section.count), task \(section.task)"
     switch status.phase {
+    case .onBreak where status.holdsForIntention(remaining: .seconds(seconds)):
+      return "On break after \(section.label) (\(place)): time is up. The lock waits for your next intention."
+
     case .onBreak:
       let missed = section.outcome == .missed ? " Section ran out of time." : ""
       return "On break after \(section.label) (\(place)): \(left) left.\(missed)"

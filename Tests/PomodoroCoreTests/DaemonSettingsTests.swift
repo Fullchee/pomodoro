@@ -97,6 +97,7 @@ internal struct DaemonSettingsTests {
     _ = await daemon.cli(.changeSetting(name: "shortBreakMinutes", value: 7, password: "holder"))
     _ = await daemon.cli(.done)
     #expect(await daemon.status()?.section?.breakMinutes == 5)
+    _ = await daemon.app(.setIntention("Next"))
     daemon.fakeClock.advance(by: .seconds(300))
     _ = await daemon.cli(.start(minutes: 10, label: nil))
     _ = await daemon.cli(.done)

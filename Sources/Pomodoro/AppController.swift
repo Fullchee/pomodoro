@@ -2,6 +2,10 @@ import AppKit
 import OSLog
 import PomodoroCore
 
+private let kLabelFieldWidth: CGFloat = 260
+
+private let kLabelFieldHeight: CGFloat = 24
+
 /// Menu-bar timer. `pomodorod` owns the timeline; the app polls it and draws the warning and the lock.
 @MainActor
 internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
@@ -9,8 +13,6 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
   private static let startChoices = [10, 15, 20, 25, 30, 45]  // the menu's section lengths; the list is the constant
   /// Four polls a second; the daemon reads a report older than 5 s as the app gone.
   private static let pollInterval = 0.25
-  private static let labelFieldWidth: CGFloat = 260
-  private static let labelFieldHeight: CGFloat = 24
 
   private let clock = MachContinuousClock()
   private let log = Logger(subsystem: "local.pomodoro", category: "app")
@@ -25,6 +27,14 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
   private let calendar = LocalCalendar()
   private var statusItem: NSStatusItem?
   private var selfTestFailures: [SelfTestFailure] = []
+
+  /// A refused request leaves the daemon reachable; only an unreachable one can't take the intention.
+  private var daemonUnreachable: Bool {
+    guard case .unreachable = daemonError else {
+      return false
+    }
+    return true
+  }
 
   internal func applicationDidFinishLaunching(_: Notification) {
     let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
@@ -44,6 +54,18 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
         return
       }
       Task { self.apply(await self.daemon.send(score.map { .checkIn(score: $0) } ?? .skipCheckIn)) }
+    }
+    lock.onIntention = { [weak self] intention in
+      guard let self else {
+        return
+      }
+      Task { self.apply(await self.daemon.send(.setIntention(intention))) }
+    }
+    lock.onReview = { [weak self] review in
+      guard let self else {
+        return
+      }
+      Task { self.apply(await self.daemon.send(.review(review))) }
     }
     lock.onSelfTestFailed = { [weak self] failures in
       self?.selfTestFailures = failures
@@ -119,16 +141,31 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
     render()
   }
 
+  /// Once the break's time is up, the lock holds for an intention, but only while the daemon can take one.
   private func render() {
     let remaining = status?.remaining(after: clock.now - polledAt)
-    let phase = remaining == .zero ? .idle : status?.phase ?? .idle
+    let holdsForIntention =
+      remaining.map { status?.holdsForIntention(remaining: $0) == true } == true
+      && !daemonUnreachable
+    let phase = remaining == .zero && !holdsForIntention ? .idle : status?.phase ?? .idle
     statusItem?.button?.title = Display.menuTitle(phase: phase, remaining: phase == .idle ? nil : remaining)
     statusItem?.button?.image = MenuGlyphImage.image(for: MenuGlyph(phase: phase))
 
     if phase == .onBreak, let section = status?.section, let remaining {
       warningPanel.hide()
-      lock.lock(lines: Display.lockLines(label: section.label, outcome: section.outcome, remaining: remaining))
+      // An app-modal dialog blocks clicks on the shields, so the intention field and buttons couldn't be reached.
+      if NSApp.modalWindow != nil { NSApp.abortModal() }
+      lock.lock(
+        lines: Display.lockLines(
+          label: section.label, outcome: section.outcome, remaining: remaining, holdsForIntention: holdsForIntention
+        )
+      )
       lock.showCheckIn(status?.checkInDue ?? false)
+      lock.showPrompts(
+        review: status?.reviewDue == true ? section.label : nil,
+        intentionDue: status?.intentionDue ?? false,
+        prefill: status?.nextLabel
+      )
       return
     }
     lock.unlock()
@@ -167,18 +204,20 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
     if status?.canStartPlan ?? true { addStartItems(to: menu) }
     switch status?.phase {
     case nil, .idle:
-      break
+      menu.addItem(item("Set intention for the next session…", #selector(setIntention)))
 
     case .working, .warning:
       if let section = status?.section, let left = status?.remaining(after: clock.now - polledAt) {
         menu.addItem(disabled("\(section.label): \(Display.clock(left)) left"))
       }
+      menu.addItem(item("Change intention…", #selector(setIntention)))
       menu.addItem(item("Done, start break now", #selector(done)))
 
     case .callHold:
       if let left = status?.remaining(after: clock.now - polledAt) {
         menu.addItem(disabled("In a call: the break starts when it ends, or in \(Display.clock(left))"))
       }
+      menu.addItem(item("Change intention…", #selector(setIntention)))
       menu.addItem(item("Done, start break now", #selector(done)))
 
     case .onBreak:
@@ -233,18 +272,21 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
 
   @objc
   private func startWithLabel() {
-    let alert = NSAlert()
-    alert.messageText = "What are you working on?"
-    let field = NSTextField(frame: NSRect(x: 0, y: 0, width: Self.labelFieldWidth, height: Self.labelFieldHeight))
-    alert.accessoryView = field
-    alert.addButton(withTitle: "Start \(Rules.defaultSectionMinutes) min")
-    alert.addButton(withTitle: "Cancel")
-    NSApp.activate(ignoringOtherApps: true)
-    alert.window.initialFirstResponder = field
-    guard alert.runModal() == .alertFirstButtonReturn else {
+    guard let label = askForText("What are you working on?", button: "Start \(Rules.defaultSectionMinutes) min") else {
       return
     }
-    start(.single(label: field.stringValue))
+    start(.single(label: label))
+  }
+
+  /// Working, it renames the running section; idle, it labels the next one.
+  @objc
+  private func setIntention() {
+    let label = status?.phase == .idle ? nil : status?.section?.label
+    let current = label == Plan.untitled ? "" : label ?? ""
+    guard let intention = askForText("What's your intention for this session?", button: "Set", text: current) else {
+      return
+    }
+    send(.setIntention(intention))
   }
 
   private func start(_ plan: Plan) {
@@ -270,4 +312,19 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
   deinit {
     // Lives as long as the app; nothing to release.
   }
+}
+
+/// The text typed, or nil on Cancel.
+@MainActor
+private func askForText(_ question: String, button: String, text: String = "") -> String? {
+  let alert = NSAlert()
+  alert.messageText = question
+  let field = NSTextField(frame: NSRect(x: 0, y: 0, width: kLabelFieldWidth, height: kLabelFieldHeight))
+  field.stringValue = text
+  alert.accessoryView = field
+  alert.addButton(withTitle: button)
+  alert.addButton(withTitle: "Cancel")
+  NSApp.activate(ignoringOtherApps: true)
+  alert.window.initialFirstResponder = field
+  return alert.runModal() == .alertFirstButtonReturn ? field.stringValue : nil
 }

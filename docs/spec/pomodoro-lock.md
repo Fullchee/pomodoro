@@ -45,12 +45,13 @@ stateDiagram-v2
   Working --> Break: pomo done (finished early)
   Warning --> Break: pomo done (finished early)
   Working --> Idle: idle ≥ break length (counts as a break)
-  Break --> Working: next section in the plan
-  Break --> Idle: no sections left
+  Break --> Working: time up and intention set, next section in the plan
+  Break --> Idle: time up and intention set, no sections left
 ```
 
 - **Section**: one unit of work with a label, planned minutes and an outcome: `done` (finished early or on time) or `missed` (the lock came down first).
-- **Plan**: an ordered list of sections for one task. A manual or auto-started session is a plan of one section, labelled from its Check-in or "Untitled".
+- **Plan**: an ordered list of sections for one task. A manual or auto-started session is a plan of one section, labelled from the last break's intention or "Untitled".
+- **Intention**: set on the break lock for the next section; the break holds past its time until one is set. It replaces the next planned label. After a plan's last section it waits, and labels the next untitled manual or auto-started section; an agent's plan drops it. In a section, the menu bar renames the running section.
 - **No extension path**: no state transition adds time to a section. Re-planning creates a new plan after the break.
 - **Clock**: every duration is measured with `mach_continuous_time`, which keeps running in sleep. The wall clock only stamps events. A gap between the two is trigger 4.
 - **Auto-start**: at any hour, day or night, when I'm in Idle, active (input in the last minute), and the calendar shows no event now, the daemon starts a 25-minute section (or the Storm/Rain cap if lower), clipped to the next event.
@@ -79,10 +80,11 @@ Proven by the [lock prototype](../research/macos-break-blocker.md#prototype-resu
 
 - **Windows**: one borderless window per screen at `CGShieldingWindowLevel()`, `[.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]`, rebuilt on screen changes.
 - **Kiosk options**: `hideDock`, `hideMenuBar`, `disableProcessSwitching`, `disableForceQuit`, `disableSessionTermination`, `disableAppleMenu`, `disableHideApplication`.
-- **Event tap**: drops every key event except volume and brightness. Needs Accessibility for the lock app.
+- **Event tap**: drops every key event except volume and brightness. While the intention field shows, plain typing keys pass too, with Shift at most (arrows may carry fn). Escape, function keys and every Command, Control or Option shortcut stay dropped. Needs Accessibility for the lock app.
+- **Intention field**: only on the menu-bar screen. Its field editor has no context menu or text services, since Look Up, Services and web search open other apps.
 - **Front check**: re-activates on `didResignActive` or another app's activation, and logs each one as trigger 6.
 - **Self-test**: on launch, after an OS update and after a screen change, the app shows a 1-second invisible lock and checks every screen is covered and the tap is on. Failure is trigger 7.
-- **Lock screen content**: countdown, the section label, "Section ran out of time" when missed, and the Check-in picker when due.
+- **Lock screen content**: countdown, the section label, "Section ran out of time" when missed, the Check-in picker when due, "Did you do it?" until answered, and the intention field until set.
 
 ## Call detection
 

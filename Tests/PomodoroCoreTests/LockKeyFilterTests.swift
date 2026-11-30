@@ -42,16 +42,16 @@ internal struct LockKeyFilterTests {
 
   @Test(arguments: [Int64(0x48), 0x49, 0x4A, 0x90, 0x91])
   internal func volumeAndBrightnessKeyCodesPass(code: Int64) {
-    #expect(LockKeyFilter.allows(.key(code: code)))
+    #expect(LockKeyFilter.allows(.key(code: code, modifiers: [])))
   }
 
   @Test(arguments: [Int64(0x30), 0x0C, 0x35, 0x31, 0x00])
   internal func shortcutKeysAreDropped(code: Int64) {
-    #expect(!LockKeyFilter.allows(.key(code: code)))
+    #expect(!LockKeyFilter.allows(.key(code: code, modifiers: [])))
   }
 
   @Test
   internal func modifierChangesAreDropped() {
-    #expect(!LockKeyFilter.allows(.modifiersChanged))
+    #expect(!LockKeyFilter.allows(.modifiersChanged([])))
   }
 }

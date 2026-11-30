@@ -14,6 +14,12 @@ public struct Status: Codable, Equatable, Sendable {
   public var canStartPlan: Bool
   /// The break lock shows the Storm to Sun picker.
   public var checkInDue = false
+  /// The break lock asks for the next section's intention; once the break's time is up, the lock holds until it's set.
+  public var intentionDue = false
+  /// The plan's label for the section after this break, offered as its intention; nil after a plan's last section.
+  public var nextLabel: String?
+  /// The break lock asks "Did you do it?" about the section it follows.
+  public var reviewDue = false
 
   /// Reads the status of a timeline at the given instant.
   public init(_ timeline: Timeline, at now: MonotonicInstant) {
@@ -44,6 +50,9 @@ public struct Status: Codable, Equatable, Sendable {
         breakLength: rest.endsAt - rest.startedAt,
         autoStarted: false
       )
+      intentionDue = rest.intention == nil
+      reviewDue = rest.review == nil
+      nextLabel = rest.nextSection?.label
     }
   }
 
@@ -53,5 +62,10 @@ public struct Status: Codable, Equatable, Sendable {
   /// so a daemon restart mid-break doesn't lift the lock early.
   public func remaining(after elapsed: Duration) -> Duration? {
     remainingSeconds.map { max(.seconds($0) - elapsed, .zero) }
+  }
+
+  /// Past the break's time, the lock holds until the intention is set.
+  public func holdsForIntention(remaining: Duration) -> Bool {
+    phase == .onBreak && intentionDue && remaining <= .zero
   }
 }

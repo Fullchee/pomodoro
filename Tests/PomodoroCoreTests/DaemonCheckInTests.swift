@@ -75,6 +75,7 @@ internal struct DaemonCheckInTests {
     let daemon = try await syncing()
     await onBreak(daemon)
     _ = await daemon.app(.checkIn(score: 1))
+    _ = await daemon.app(.setIntention("Next"))
     daemon.fakeClock.advance(by: .seconds(5 * 60))
     _ = await daemon.poll(.quiet)
     #expect(await daemon.status()?.phase == .idle)
@@ -104,6 +105,7 @@ internal struct DaemonCheckInTests {
     let daemon = try await syncing()
     await onBreak(daemon)
     _ = await daemon.app(.checkIn(score: 8))
+    _ = await daemon.app(.setIntention("Next"))
     daemon.fakeClock.advance(by: .seconds(5 * 60))
     _ = await daemon.poll(.quiet)
     guard case .status(let status) = await daemon.cli(.start(minutes: 40, label: nil)) else {

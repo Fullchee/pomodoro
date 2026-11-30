@@ -54,6 +54,7 @@ internal struct CallHoldTests {
     var timeline = try working()
     _ = timeline.advance(to: at(20), inCall: true)
     _ = timeline.systemSlept(from: at(21), to: at(40))
+    _ = try timeline.setIntention("Next", at: at(40))
     #expect(timeline.state == .idle)
   }
 

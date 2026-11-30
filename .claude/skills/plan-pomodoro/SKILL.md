@@ -56,7 +56,7 @@ EOF
 
 ## 5. Re-plan after a missed section
 
-When `pomo status --json` shows `"outcome": "missed"` (the section ran out of time), wait for the break to end. Then:
+When `pomo status --json` shows `"outcome": "missed"` (the section ran out of time), wait for the break to end. The break ends only after the user types an intention on the lock; `"intentionDue": true` means it's still waiting. Then:
 
 1. Ask how much of that section is left.
 2. Run `pomo context --json` again.

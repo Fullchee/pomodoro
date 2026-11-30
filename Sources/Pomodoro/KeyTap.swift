@@ -8,6 +8,8 @@ import PomodoroCore
 internal final class KeyTap {
   /// The C callback can't capture context; it reads the live port from here to re-enable it.
   nonisolated(unsafe) internal static var active: CFMachPort?
+  /// The lock sets it while the intention field shows; the callback reads it from here for the same reason.
+  nonisolated(unsafe) internal static var allowsTyping = false
 
   private var port: CFMachPort?
   private var source: CFRunLoopSource?
@@ -76,11 +78,14 @@ private func keyTapCallback(
     return unsafe Unmanaged.passUnretained(event)
 
   case .keyDown, .keyUp:
-    let code = event.getIntegerValueField(.keyboardEventKeycode)
-    return LockKeyFilter.allows(.key(code: code)) ? unsafe Unmanaged.passUnretained(event) : nil
+    let key = LockKeyEvent.key(code: event.getIntegerValueField(.keyboardEventKeycode), modifiers: modifiers(event))
+    let allowed = LockKeyFilter.allows(key, allowsTyping: unsafe KeyTap.allowsTyping)
+    return allowed ? unsafe Unmanaged.passUnretained(event) : nil
 
   case .flagsChanged:
-    return nil
+    let change = LockKeyEvent.modifiersChanged(modifiers(event))
+    let allowed = LockKeyFilter.allows(change, allowsTyping: unsafe KeyTap.allowsTyping)
+    return allowed ? unsafe Unmanaged.passUnretained(event) : nil
 
   default:
     guard type.rawValue == UInt32(NX_SYSDEFINED) else {
@@ -90,5 +95,16 @@ private func keyTapCallback(
       LockKeyFilter.allows(.systemDefined(subtype: Int(nsEvent.subtype.rawValue), data1: nsEvent.data1))
     else { return nil }
     return unsafe Unmanaged.passUnretained(event)
+  }
+}
+
+private func modifiers(_ event: CGEvent) -> KeyModifiers {
+  let flags = event.flags
+  let pairs: [(CGEventFlags, KeyModifiers)] = [
+    (.maskCommand, .command), (.maskControl, .control), (.maskAlternate, .option), (.maskShift, .shift),
+    (.maskSecondaryFn, .function),
+  ]
+  return pairs.reduce(into: KeyModifiers()) { held, pair in
+    if flags.contains(pair.0) { held.insert(pair.1) }
   }
 }

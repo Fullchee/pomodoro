@@ -6,6 +6,11 @@ public enum TimelineEvent: Equatable, Sendable {
   case breakStarted(length: Duration, at: MonotonicInstant)
   case callHoldEnded(capReached: Bool, at: MonotonicInstant)
   case callHoldStarted(label: String, at: MonotonicInstant)
+  /// Set on the break lock for the next section, or while idle for the next auto-start.
+  case intentionSet(String, at: MonotonicInstant)
+  /// The running section's intention changed.
+  case relabeled(from: String, to: String, at: MonotonicInstant)
+  case reviewed(label: String, review: SectionReview, at: MonotonicInstant)
   case sectionEnded(label: String, outcome: SectionOutcome, at: MonotonicInstant)
   case sectionStarted(label: String, minutes: Int, at: MonotonicInstant)
 }

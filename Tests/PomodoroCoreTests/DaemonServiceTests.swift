@@ -65,15 +65,19 @@ internal struct DaemonServiceTests {
     let clock = daemon.fakeClock
     clock.advance(by: .seconds(20 * 60))
     #expect(await daemon.status()?.phase == .onBreak)
+    _ = await daemon.app(.setIntention("Daemon"))
     clock.advance(by: .seconds(5 * 60))
     #expect(await daemon.status()?.section?.label == "Daemon")
     _ = await daemon.cli(.done)
     let afterDone = await daemon.status()
     #expect(afterDone?.section?.outcome == .done)
     #expect(afterDone?.section?.breakMinutes == 10)
+    _ = await daemon.app(.setIntention("CLI"))
     clock.advance(by: .seconds(10 * 60))
     #expect(await daemon.status()?.section?.label == "CLI")
-    clock.advance(by: .seconds(15 * 60 + 5 * 60))
+    clock.advance(by: .seconds(15 * 60))
+    _ = await daemon.app(.setIntention("Rest"))
+    clock.advance(by: .seconds(5 * 60))
     #expect(await daemon.status()?.phase == .idle)
     #expect(daemon.log.tampers.isEmpty)
   }
@@ -119,6 +123,7 @@ internal struct DaemonServiceTests {
     _ = await daemon.app(.attachApp(.quiet))
     _ = await daemon.cli(.start(minutes: 10, label: nil))
     _ = await daemon.cli(.done)
+    _ = await daemon.app(.setIntention("Next"))
     daemon.fakeClock.sleep(for: .seconds(5 * 60))
     #expect(await daemon.status()?.phase == .idle)
   }

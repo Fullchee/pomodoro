@@ -13,6 +13,9 @@ public enum Display {
     return (score, "\(score) \(zone.title)")
   }
 
+  /// The question above the intention field on the break lock.
+  public static let intentionPrompt = "What's your intention for the next session?"
+
   /// Seconds below this get a leading zero in `m:ss`.
   private static let smallestTwoDigitSeconds = 10
 
@@ -55,10 +58,21 @@ public enum Display {
     return Int((max(duration.nanoseconds, 0) + perSecond - 1) / perSecond)
   }
 
+  /// The question above the review buttons, about the section the break follows.
+  public static func reviewPrompt(label: String) -> String {
+    "Did you do it? \(label)"
+  }
+
   /// The lines the break lock shows: "Break", the time left, the label and how the section ended.
-  public static func lockLines(label: String, outcome: SectionOutcome?, remaining: Duration) -> [String] {
+  public static func lockLines(
+    label: String, outcome: SectionOutcome?, remaining: Duration, holdsForIntention: Bool
+  ) -> [String] {
     var lines = ["Break", clock(remaining), label]
-    if outcome == .missed { lines.append("Section ran out of time") }
+    if holdsForIntention {
+      lines.append("Set your intention to end the break")
+    } else if outcome == .missed {
+      lines.append("Section ran out of time")
+    }
     return lines
   }
 
