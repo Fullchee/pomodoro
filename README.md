@@ -3,7 +3,7 @@
 A macOS menu-bar Pomodoro timer that locks every screen for the whole break. Nothing ends a break early.
 
 - **Why and what**: [intent](docs/intent/pomodoro-lock.md), [spec and build plan](docs/spec/pomodoro-lock.md), [research](docs/research/macos-break-blocker.md).
-- **Status**: milestones M3 and M4. Calls delay the lock, walking away counts as a break, sections auto-start, and tampering is logged, penalized and pushed to the password holder.
+- **Status**: milestones M5 and M6. Sections, breaks and tamper events sync to the Journal, auto-start follows the calendar, the break lock asks for a Check-in, and an agent plans with `pomo context` and the [`plan-pomodoro`](.claude/skills/plan-pomodoro/SKILL.md) skill.
 
 ## Build and test
 
@@ -33,6 +33,7 @@ The app and `pomo` reach the daemon through the Mach service `local.pomodoro.dae
 3. Grant Accessibility to Pomodoro (System Settings → Privacy & Security → Accessibility), then pick **Run self-test** from its menu.
 4. The password holder runs `pomo settings set-password` at your terminal. Leave the current password blank the first time.
 5. The holder sets up alerts (see [Tamper alerts](#tamper-alerts)), then runs `pomo settings set-alerts`. A test push arrives right away.
+6. Turn on Journal sync (see [Journal sync](#journal-sync)): the holder types the password into `pomo settings set-journal`.
 
 `sudo make uninstall` asks the daemon first. It needs the settings password and refuses during a break. It keeps `/Library/Application Support/Pomodoro`, so a reinstall can't reset the password.
 
@@ -41,11 +42,13 @@ The app and `pomo` reach the daemon through the Mach service `local.pomodoro.dae
 | Command | Does |
 |---|---|
 | `pomo status` | State, section, time left, next break |
+| `pomo context` | What an agent plans with: today's busy times, the newest Check-in zone, the section range and 30 days of planned vs. actual |
 | `pomo start [--minutes N] [--label "..."]` | One-section plan, 10-45 min |
 | `pomo plan <file\|->` | Starts `{"task": "...", "sections": [{"label": "...", "minutes": 20}]}`; rejects the whole plan and names the broken rule |
 | `pomo done` | Ends the section and starts its break now |
 | `pomo settings` | Lists settings; `pomo settings set <name> <value>` changes one with the password |
 | `pomo settings set-alerts` | Holder only: the ntfy topic URL and healthchecks.io ping URL, typed without echo |
+| `pomo settings set-journal` | The Journal URL, device name and Access service token, typed without echo. Needs the password; a blank URL turns sync off |
 
 Add `--json` to any command. Exit codes: 0 success, 1 refused, 2 bad usage. There is no `extend`, `skip`, `stop` or `pause`.
 
@@ -70,7 +73,9 @@ Then pass it on every build: `make app SIGN_IDENTITY="Pomodoro Local Signing"`.
 - **Daemon restart**: the timeline is saved after every change and restored within the same boot. A reboot during a break is logged as trigger 5.
 - **Quit**: the menu has no Quit; the relauncher restarts the app. During a break the app refuses to quit, and the daemon logs a dropped app as trigger 1. Only the installed `/Applications/Pomodoro.app` can attach as the lock, so a copy run from `build/` shows an error in its menu.
 - **Settings**: changes need the password and apply from the next section. Every third wrong password in a row is trigger 8.
-- **Auto-start**: at any hour, when nothing is running and you've used the Mac in the last minute, a 25-minute section starts. For the first 5 minutes, `pomo start` or `pomo plan` can replace it; the new plan counts from the auto-start. The calendar check arrives in M5.
+- **Auto-start**: at any hour, when nothing is running, you've used the Mac in the last minute and the calendar shows no event now, a 25-minute section starts. It ends at least 5 minutes before the next event; with under 10 minutes to spare, nothing starts. Offline, or with the calendar unreachable, it assumes no event. For the first 5 minutes, `pomo start` or `pomo plan` can replace it; the new plan counts from the auto-start.
+- **Check-in**: the break lock shows a Storm to Sun picker (1-8) at most once every 2 hours. Skip also waits 2 hours. An answer saves a real Check-in in the Journal, with `doing` set to the section's label.
+- **Storm or Rain**: when today's newest lock-screen Check-in is Storm or Rain, sections are capped at 25 minutes: `pomo plan` and `pomo start` refuse longer ones, and auto-start runs at most 25.
 - **Calls**: when a section runs out while the mic or camera is in use, the break waits (menu bar shows `Call m:ss`). It starts when the call ends, or after 30 minutes. Dictation apps (Wispr Flow, macOS Dictation, Hex) don't count. Each hold logs the apps holding the mic.
 - **Walking away**: idle at least as long as the break ends the section as `rested`. Idle during a call never counts.
 
@@ -103,3 +108,24 @@ Holder setup:
 3. Run `pomo settings set-alerts` at the Mac and type both. Blank clears one.
 
 The daemon pings every 5 minutes while the app is attached, and sends `/start` after a sleep.
+
+## Journal sync
+
+The daemon syncs with the Journal Worker using the Macs' Access service token, from its root-owned config.
+
+| Data | Route |
+|---|---|
+| Finished sections and events (`break`, `call-hold`, `rested`, `tamper-<trigger>`, …) | `POST /api/pomodoro/mac` |
+| The shared timeline: a claim at each section start, and again with the end | `POST /api/pomodoro/now/mac` |
+| Lock-screen Check-ins | `POST /api/check-ins/mac` |
+| Today's busy times, every 5 minutes | `GET /api/plan/busy/mac` |
+
+- **Offline**: everything queues in `/Library/Application Support/Pomodoro/journal.json` and retries every minute. Each item has a client id, so a retry never stores it twice.
+- **Shared timeline**: when the phone holds it (409), the Mac keeps its section as a plain log entry. An auto-started section claims only after its 5-minute takeover window.
+- **Logs**: failed and refused calls go to the unified log (subsystem `local.pomodoro`).
+
+Setup:
+
+1. In Cloudflare Access, admit the Macs' service token to `api/pomodoro/mac`, `api/pomodoro/now/mac`, `api/plan/busy/mac` and `api/check-ins/mac` (the Journal's `scripts/owner-gate.sh` walks through it).
+2. Read the token from this Mac's Keychain: `security find-generic-password -s journal-screen-time -a client-id -w`, then `-a client-secret`.
+3. Run `pomo settings set-journal`. The holder types the password; you type the Journal URL, a device name (blank for `mac`) and the token.
