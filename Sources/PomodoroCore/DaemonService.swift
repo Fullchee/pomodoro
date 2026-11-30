@@ -243,19 +243,16 @@ public final class DaemonService: Sendable {
       state.lastCounted[found.trigger] = now
       state.timeline.addTamperPenalty()
       saveTimeline(state)
-    }
-    let penaltyMinutes = state.timeline.penaltyMinutes
-    if counted {
       state.outbox.append(
         .push(
           title: "Pomodoro tamper \(found.trigger)",
-          message: "\(found.summary) Next break: +\(penaltyMinutes) min."))
+          message: "\(found.summary) Next break: +\(state.timeline.penaltyMinutes) min."))
     }
     do {
       try tamperLog?.append(
         TamperRecord(
           at: host.wallClock, trigger: found.trigger, detail: found.summary, counted: counted,
-          penaltyMinutes: penaltyMinutes))
+          penaltyMinutes: state.timeline.penaltyMinutes))
     } catch {
       log(.storeFailed("tamper not logged: \(error)"))
     }
