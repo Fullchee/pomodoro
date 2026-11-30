@@ -14,6 +14,10 @@ public final class DaemonService: Sendable {
   static let tamperBurst = Duration.seconds(60)
   /// Pushes that keep failing are dropped past this, oldest first.
   static let outboxLimit = 100
+  /// How often the calendar's busy times are re-read.
+  static let busyRefresh = Duration.seconds(5 * 60)
+  /// After a Journal call fails, the next pass waits this long.
+  static let journalRetry = Duration.seconds(60)
 
   private struct State {
     var timeline: Timeline
@@ -26,6 +30,10 @@ public final class DaemonService: Sendable {
     var pings = PingSchedule()
     var lastCounted: [Int: MonotonicInstant] = [:]
     var outbox: [Delivery] = []
+    var journal = JournalSync()
+    var busy = BusyTimes(day: "", source: .unknown)
+    var busyCheckedAt: MonotonicInstant?
+    var journalRetryAt: MonotonicInstant?
   }
 
   private let clock: any MonotonicClock
@@ -64,6 +72,11 @@ public final class DaemonService: Sendable {
       log(.storeFailed("config unreadable, using defaults: \(error)"))
     }
     var initial = State(timeline: Timeline(rules: config.rules), config: config, lastTotalSleep: clock.totalSleep)
+    do {
+      initial.journal = try store.loadJournal() ?? initial.journal
+    } catch {
+      log(.storeFailed("journal queue unreadable, starting empty: \(error)"))
+    }
     var earlierBoot: SavedTimeline?
     do {
       if let saved = try store.loadTimeline() {
@@ -83,9 +96,11 @@ public final class DaemonService: Sendable {
     state = Mutex(initial)
     guard let earlierBoot else { return }
     state.withLock { state in
+      state.journal.forgetOpenSection()
       if case .onBreak = earlierBoot.timeline.state { tamper(.restartDuringBreak, in: &state) }
       // Replaces the earlier boot's file, so another restart in this boot doesn't report trigger 5 again.
       saveTimeline(state)
+      saveJournal(state)
     }
   }
 
@@ -100,8 +115,13 @@ public final class DaemonService: Sendable {
     }
   }
 
-  /// Sends what the daemon owes: pushes to the holder and healthchecks pings. Failed pushes wait for the next call.
+  /// Sends what the daemon owes: pushes, pings and the Journal's calls. Failed ones wait for a later call.
   public func deliver() async {
+    await deliverAlerts()
+    await syncJournal()
+  }
+
+  private func deliverAlerts() async {
     let (pending, config) = state.withLock { state in
       defer { state.outbox = [] }
       return (state.outbox, state.config.alerts)
@@ -126,13 +146,73 @@ public final class DaemonService: Sendable {
   }
 
   private func send(_ request: URLRequest) async -> Bool {
+    await fetch(request)?.succeeded ?? false
+  }
+
+  /// nil when the request never got an answer. Logs every failure.
+  private func fetch(_ request: URLRequest) async -> HTTPResponse? {
+    let target = "\(request.httpMethod ?? "GET") \(request.url?.host() ?? "?")\(request.url?.path() ?? "")"
     do {
-      let status = try await http.send(request)
-      if (200..<300).contains(status) { return true }
-      log(.deliveryFailed("\(request.url?.host() ?? "?") answered \(status)"))
+      let response = try await http.send(request)
+      if !response.succeeded { log(.deliveryFailed("\(target) answered \(response.status)")) }
+      return response
     } catch {
-      log(.deliveryFailed("\(request.url?.host() ?? "?"): \(error.localizedDescription)"))
+      log(.deliveryFailed("\(target): \(error.localizedDescription)"))
+      return nil
     }
+  }
+
+  /// One pass over the Journal: the busy times when due, then every queued call in order.
+  /// A call with no answer, or a 401, 403 or 5xx, stops the pass and backs off.
+  private func syncJournal() async {
+    let pass: (calls: [JournalCall], config: JournalConfig)? = state.withLock { state in
+      let now = clock.now
+      guard let config = state.config.journal, state.journalRetryAt.map({ now >= $0 }) ?? true else { return nil }
+      let wall = host.wallClock
+      var calls = state.journal.due(at: wall)
+      let today = JournalDay.of(wall)
+      if state.busy.day != today || state.busyCheckedAt.map({ now - $0 >= Self.busyRefresh }) ?? true {
+        state.busyCheckedAt = now
+        calls.insert(.busy(day: today), at: 0)
+      }
+      return (calls, config)
+    }
+    guard let pass else { return }
+    for call in pass.calls {
+      let response = await fetch(call.request(pass.config))
+      let keepGoing = state.withLock { state in
+        finished(call, response, in: &state)
+      }
+      if !keepGoing { return }
+    }
+  }
+
+  /// Applies one Journal answer; false when the pass should stop and retry later.
+  private func finished(_ call: JournalCall, _ response: HTTPResponse?, in state: inout State) -> Bool {
+    let result: JournalSync.Result
+    switch response?.status {
+    case nil: result = .retry
+    case let status? where (200..<300).contains(status): result = .sent
+    case 409 where { if case .claim = call { true } else { false } }():
+      log(.journalRefused("the shared timeline belongs to another device; this section stays a log entry"))
+      result = .sent
+    case 400: result = .rejected
+    default: result = .retry
+    }
+    if case .busy(let day) = call {
+      switch result {
+      case .sent:
+        state.busy = response.flatMap { JournalCall.decodeBusy($0.body, day: day) } ?? BusyTimes(day: day, source: .unknown)
+      case .rejected, .retry:
+        // The offline default: no event. Keep busy times read earlier today.
+        if state.busy.day != day { state.busy = BusyTimes(day: day, source: .unknown) }
+      }
+    }
+    if result == .rejected { log(.journalRefused("\(call) refused with 400")) }
+    state.journal.finished(call, result)
+    saveJournal(state)
+    guard result == .retry else { return true }
+    state.journalRetryAt = clock.now + Self.journalRetry
     return false
   }
 
@@ -145,7 +225,7 @@ public final class DaemonService: Sendable {
       catchUp(&state)
       switch request {
       case .status, .attachApp:
-        return .status(Status(state.timeline, at: clock.now))
+        return .status(status(state))
       case .start(let minutes, let label):
         return start(.single(minutes: minutes, label: label), in: &state)
       case .plan(let plan):
@@ -165,6 +245,14 @@ public final class DaemonService: Sendable {
         return setAlerts(alerts, password: password, in: &state)
       case .authorizeUninstall(let password):
         return authorizeUninstall(password: password, in: &state)
+      case .setJournal(let journal, let password):
+        return setJournal(journal, password: password, in: &state)
+      case .checkIn(let score):
+        return checkIn(score: score, in: &state)
+      case .skipCheckIn:
+        return skipCheckIn(in: &state)
+      case .context:
+        return .context(context(state))
       }
     }
   }
@@ -218,20 +306,62 @@ public final class DaemonService: Sendable {
     if didSleep, events.isEmpty { saveTimeline(state) }
   }
 
-  /// Idle and active with no section: start the default section. The calendar arrives in M5, so "no event now".
+  /// Idle and active with no event now: start the default section, capped on a Storm or Rain Day and clipped to
+  /// end before the next event. Unknown busy times mean no event.
   private func autoStart(_ state: inout State) {
     guard state.timeline.state == .idle, let activity = freshActivity(state), activity.report.isActive else { return }
-    begin(.single(), autoStarted: true, in: &state)
+    let wall = host.wallClock
+    let base = min(Rules.defaultSectionMinutes, state.config.rules.maxSectionMinutes(zone: zone(state)))
+    guard
+      let minutes = state.busy.autoStartMinutes(at: wall, base: base, gapMinutes: state.config.rules.calendarGapMinutes)
+    else { return }
+    begin(.single(minutes: minutes), autoStarted: true, in: &state)
   }
 
-  private func record(_ events: [TimelineEvent], in state: inout State) {
+  private func zone(_ state: State) -> CheckInZone? {
+    state.journal.zone(on: JournalDay.of(host.wallClock))
+  }
+
+  private func record(_ events: [TimelineEvent], autoStarted: Bool = false, in state: inout State) {
     guard !events.isEmpty else { return }
     for event in events {
       log(.timeline(event))
       // The daemon can't draw, so a break with no app attached has no lock. Logged out, no app can run.
       if case .breakStarted = event, state.apps.isEmpty, host.userLoggedIn { tamper(.appGoneDuringBreak, in: &state) }
+      journal(event, autoStarted: autoStarted, in: &state)
     }
     saveTimeline(state)
+    saveJournal(state)
+  }
+
+  /// Monotonic instants become wall-clock ones for the Journal, measured back from now.
+  private func wall(_ instant: MonotonicInstant) -> Date {
+    host.wallClock.addingTimeInterval(Double((instant - clock.now).nanoseconds) / 1e9)
+  }
+
+  private func journal(_ event: TimelineEvent, autoStarted: Bool, in state: inout State) {
+    switch event {
+    case .sectionStarted(let label, let minutes, let at):
+      let breakLength = state.timeline.breakLength(afterSectionMinutes: minutes)
+      state.journal.sectionStarted(
+        label: label, minutes: minutes, breakMinutes: Display.wholeSeconds(breakLength) / 60,
+        autoStarted: autoStarted, at: wall(at))
+    case .sectionEnded(_, let outcome, let at):
+      state.journal.sectionEnded(outcome: outcome, at: wall(at))
+    case .autoStartReplaced(_, let at):
+      state.journal.openSectionReplaced(at: wall(at))
+    case .callHoldStarted(let label, let at):
+      let call = freshActivity(state)?.report.call
+      let apps = call?.micApps.map { $0.isEmpty ? "none" : $0.joined(separator: ", ") } ?? "unknown"
+      let camera = call?.cameraInUse == true ? ", camera on" : ""
+      state.journal.log("call-hold", detail: "\(label). Mic apps: \(apps)\(camera)", at: wall(at))
+    case .callHoldEnded(let capReached, let at):
+      state.journal.log("call-hold-ended", detail: capReached ? "cap reached" : "call ended", at: wall(at))
+    case .breakStarted(let length, let at):
+      state.journal.log("break", detail: "\(Display.wholeSeconds(length) / 60) min", at: wall(at))
+    case .breakEnded:
+      break
+    }
   }
 
   /// Logs every event; the first of a burst also adds the penalty and pushes to the holder.
@@ -247,6 +377,8 @@ public final class DaemonService: Sendable {
         .push(
           title: "Pomodoro tamper \(found.trigger)",
           message: "\(found.summary) Next break: +\(state.timeline.penaltyMinutes) min."))
+      state.journal.log("tamper-\(found.slug)", detail: found.summary, at: host.wallClock)
+      saveJournal(state)
     }
     do {
       try tamperLog?.append(
@@ -268,9 +400,29 @@ public final class DaemonService: Sendable {
     }
   }
 
+  private func saveJournal(_ state: State) {
+    do {
+      try store.save(state.journal)
+    } catch {
+      log(.storeFailed("journal queue not saved: \(error)"))
+    }
+  }
+
+  private func status(_ state: State) -> Status {
+    var status = Status(state.timeline, at: clock.now)
+    status.checkInDue = checkInDue(state)
+    return status
+  }
+
+  /// On the break lock, with the Journal set up, at most once per interval.
+  private func checkInDue(_ state: State) -> Bool {
+    guard state.config.journal != nil, case .onBreak = state.timeline.state else { return false }
+    return state.journal.checkInDue(at: host.wallClock, intervalHours: state.config.rules.checkInIntervalHours)
+  }
+
   private func start(_ plan: Plan, in state: inout State) -> DaemonResponse {
     if let refusal = begin(plan, autoStarted: false, in: &state) { return .failure(refusal) }
-    return .status(Status(state.timeline, at: clock.now))
+    return .status(status(state))
   }
 
   @discardableResult
@@ -279,8 +431,19 @@ public final class DaemonService: Sendable {
     if state.timeline.state == .idle {
       state.timeline = Timeline(rules: state.config.rules, penalty: state.timeline.penalty)
     }
+    // Only a plan that could start otherwise hears about the cap, so "not idle" and fixed rules come first.
+    let cap = state.config.rules.maxSectionMinutes(zone: zone(state))
+    if !autoStarted, state.timeline.canStartPlan(at: clock.now), (try? plan.validate()) != nil {
+      do {
+        try plan.validate(stormOrRainCap: cap)
+      } catch {
+        return .invalidPlan(error)
+      }
+    }
     do {
-      record(try state.timeline.start(plan, autoStarted: autoStarted, at: clock.now), in: &state)
+      let events = try state.timeline.start(plan, autoStarted: autoStarted, at: clock.now)
+      state.journal.planStarted(task: plan.task)
+      record(events, autoStarted: autoStarted, in: &state)
       return nil
     } catch .invalidPlan(let reason) {
       return .invalidPlan(reason)
@@ -295,7 +458,45 @@ public final class DaemonService: Sendable {
     } catch {
       return .failure(.notWorking)
     }
-    return .status(Status(state.timeline, at: clock.now))
+    return .status(status(state))
+  }
+
+  /// Answers the lock screen's picker. `doing` is the label of the section the break follows.
+  private func checkIn(score: Int, in state: inout State) -> DaemonResponse {
+    guard CheckInZone(score: score) != nil else { return .failure(.invalidScore(score)) }
+    guard checkInDue(state), case .onBreak(let rest) = state.timeline.state else { return .failure(.checkInNotDue) }
+    state.journal.checkIn(score: score, doing: rest.section.label, at: host.wallClock)
+    saveJournal(state)
+    return .status(status(state))
+  }
+
+  private func skipCheckIn(in state: inout State) -> DaemonResponse {
+    guard checkInDue(state) else { return .failure(.checkInNotDue) }
+    state.journal.skipCheckIn(at: host.wallClock)
+    saveJournal(state)
+    return .status(status(state))
+  }
+
+  private func context(_ state: State) -> PlanContext {
+    PlanContext(
+      now: host.wallClock, busy: state.busy, zone: zone(state), rules: state.config.rules, status: status(state),
+      history: state.journal.history)
+  }
+
+  /// nil turns sync off. Queued uploads stay for when it's back on.
+  private func setJournal(_ journal: JournalConfig?, password: String, in state: inout State) -> DaemonResponse {
+    if let refusal = checkPassword(password, in: &state) { return .failure(refusal) }
+    do {
+      try journal?.validate()
+    } catch {
+      return .failure(error)
+    }
+    state.config.journal = journal
+    state.journalRetryAt = nil
+    state.busyCheckedAt = nil
+    saveConfig(state.config)
+    log(.journalSet)
+    return .ok
   }
 
   private func changeSetting(_ name: String, to value: Int, password: String, in state: inout State)

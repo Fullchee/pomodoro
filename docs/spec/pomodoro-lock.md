@@ -113,9 +113,9 @@ Proven by the [lock prototype](../research/macos-break-blocker.md#prototype-resu
 
 No paid Apple Developer account: the app is for one Mac only.
 
-- **No `SMAppService`, no notarization**: `sudo make install` copies the app to `/Applications`, the daemon plist to `/Library/LaunchDaemons` and the relauncher plist to `/Library/LaunchAgents`, then runs `launchctl bootstrap`. Both plists are root-owned, so changing them needs `sudo`, which is a logged tamper path.
+- **No `SMAppService`, no notarization**: `just install` copies the app to `/Applications`, the daemon plist to `/Library/LaunchDaemons` and the relauncher plist to `/Library/LaunchAgents`, then runs `launchctl bootstrap`. Both plists are root-owned, so changing them needs `sudo`, which is a logged tamper path.
 - **Stable signing identity**: sign every binary with one local identity, either the free Apple ID "Personal Team" in Xcode or a self-signed code-signing certificate. Accessibility grants are tied to the signature, so ad-hoc signing would drop the grant on every rebuild.
-- **Uninstall**: `sudo make uninstall` asks the daemon first, which requires the settings password. Removing files by hand is triggers 2 and 3.
+- **Uninstall**: `just uninstall` asks the daemon first, which requires the settings password. Removing files by hand is triggers 2 and 3.
 
 ## Journal changes
 

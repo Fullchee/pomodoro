@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Removes Pomodoro after the daemon allows it. Run as: sudo make uninstall.
+# Removes Pomodoro after the daemon allows it. Run as: just uninstall.
 set -euo pipefail
 
 die() { echo "uninstall: $*" >&2; exit 1; }
 
-[[ $EUID -eq 0 ]] || die "run with sudo: sudo make uninstall"
+[[ $EUID -eq 0 ]] || die "run with sudo: just uninstall"
 user_uid=${SUDO_UID:-}
 [[ -n $user_uid ]] || die "run through sudo from your own login, so the relauncher unloads for you"
 [[ -x /usr/local/bin/pomo ]] || die "/usr/local/bin/pomo is missing; removing files by hand is tamper triggers 2 and 3"

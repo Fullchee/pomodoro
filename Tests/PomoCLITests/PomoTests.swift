@@ -1,6 +1,6 @@
 import Foundation
 @testable import PomoCLI
-import PomodoroCore
+@testable import PomodoroCore
 import Synchronization
 import Testing
 
@@ -14,7 +14,7 @@ struct StillHost: HostState {
 }
 
 struct SilentHTTP: HTTPClient {
-  func send(_ request: URLRequest) async throws -> Int { 200 }
+  func send(_ request: URLRequest) async throws -> HTTPResponse { HTTPResponse(status: 200) }
 }
 
 /// Runs `pomo` against a real `DaemonService` over the in-process transport.
@@ -72,6 +72,8 @@ struct ParseTests {
     (["settings", "set", "shortBreakMinutes", "6"], .run(.setSetting(name: "shortBreakMinutes", value: 6), json: false)),
     (["settings", "set-password"], .run(.setPassword, json: false)),
     (["settings", "set-alerts"], .run(.setAlerts, json: false)),
+    (["settings", "set-journal"], .run(.setJournal, json: false)),
+    (["context", "--json"], .run(.context, json: true)),
     (["uninstall"], .run(.uninstall, json: false)),
     (["help"], .help),
     (["--help"], .help),
@@ -254,6 +256,57 @@ struct PomoTests {
     terminal.type("holder", "not a url", "")
     #expect(await terminal.run("settings", "set-alerts") == 1)
     #expect(terminal.err == "Not a URL: not a url")
+  }
+
+  @Test func setJournalFlow() async throws {
+    let terminal = try Terminal()
+    terminal.type("", "holder", "holder")
+    _ = await terminal.run("settings", "set-password")
+    terminal.type("holder", "https://journal.example.dev", "", " id.access ", "shh")
+    #expect(await terminal.run("settings", "set-journal") == 0)
+    terminal.type("holder", "https://journal.example.dev", "Work Mac", "id", "shh")
+    #expect(await terminal.run("settings", "set-journal") == 1)
+    #expect(terminal.err.hasPrefix("The device name must be"))
+    terminal.type("holder", "")
+    #expect(await terminal.run("settings", "set-journal") == 0)
+    terminal.type("holder", "https://journal.example.dev", "")
+    #expect(await terminal.run("settings", "set-journal") == 1)
+    #expect(terminal.err == "The settings password must be typed at a terminal.")
+  }
+
+  @Test func contextAsTextAndJSON() async throws {
+    let terminal = try Terminal()
+    #expect(await terminal.run("context") == 0)
+    #expect(terminal.out.contains("(calendar unknown: plan as if there are no events)"))
+    #expect(terminal.out.contains("No Check-in from the lock screen today. Sections: 10-45 min"))
+    #expect(await terminal.run("context", "--json") == 0)
+    #expect(terminal.out.contains(#""now" : "1970-01-01T00:00:00Z""#))
+    let decoder = JSONDecoder()
+    decoder.dateDecodingStrategy = .iso8601
+    let context = try decoder.decode(PlanContext.self, from: Data(terminal.out.utf8))
+    #expect(context.maxSectionMinutes == 45)
+    #expect(context.calendar == .unknown)
+  }
+
+  @Test func contextTextWithBusyTimesAndHistory() {
+    let noon = Date(timeIntervalSince1970: 1_800_000_000 + 4 * 3600)  // 12:00Z, 07:00 in Toronto
+    let busy = BusyTimes(
+      day: "2027-01-15", source: .ok, busy: [BusyInterval(start: noon, end: noon.addingTimeInterval(1800))])
+    let history = [
+      FinishedSection(
+        clientID: UUID(), planID: UUID(), task: "T", label: "A", plannedMinutes: 25, startedAt: noon,
+        endedAt: noon.addingTimeInterval(20 * 60), outcome: .done),
+      FinishedSection(
+        clientID: UUID(), planID: UUID(), task: "T", label: "B", plannedMinutes: 25, startedAt: noon,
+        endedAt: noon.addingTimeInterval(25 * 60), outcome: .missed),
+    ]
+    let context = PlanContext(
+      now: noon, busy: busy, zone: .storm, rules: Rules(), status: Status(Timeline(), at: MonotonicInstant(nanoseconds: 0)),
+      history: history)
+    let text = Output.text(context)
+    #expect(text.contains("Day 2027-01-15. Busy (Toronto): 07:00-07:30\n"))
+    #expect(text.contains("Today's newest Check-in: Storm. Sections: 10-25 min"))
+    #expect(text.contains("Last 30 days: 2 sections, 1 on time, 1 missed; 50 min planned, 45 min actual."))
   }
 
   @Test func callHoldAutoStartAndPenaltyText() throws {

@@ -47,18 +47,30 @@ public enum Delivery: Equatable, Sendable {
   }
 }
 
-/// Sends a request and returns the HTTP status. A fake in tests.
+public struct HTTPResponse: Equatable, Sendable {
+  public var status: Int
+  public var body: Data
+
+  public init(status: Int, body: Data = Data()) {
+    self.status = status
+    self.body = body
+  }
+
+  public var succeeded: Bool { (200..<300).contains(status) }
+}
+
+/// Sends a request and returns the HTTP status and body. A fake in tests.
 public protocol HTTPClient: Sendable {
-  func send(_ request: URLRequest) async throws -> Int
+  func send(_ request: URLRequest) async throws -> HTTPResponse
 }
 
 public struct URLSessionHTTPClient: HTTPClient {
   public init() {}
 
-  public func send(_ request: URLRequest) async throws -> Int {
+  public func send(_ request: URLRequest) async throws -> HTTPResponse {
     var request = request
     request.timeoutInterval = 15
-    let (_, response) = try await URLSession.shared.data(for: request)
-    return (response as? HTTPURLResponse)?.statusCode ?? 0
+    let (body, response) = try await URLSession.shared.data(for: request)
+    return HTTPResponse(status: (response as? HTTPURLResponse)?.statusCode ?? 0, body: body)
   }
 }

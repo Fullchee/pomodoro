@@ -1,5 +1,5 @@
 import Foundation
-import PomodoroCore
+@testable import PomodoroCore
 import Testing
 
 func temporaryDirectory() throws -> URL {
@@ -13,6 +13,18 @@ struct DaemonStoreTests {
     let store = FileDaemonStore(directory: try temporaryDirectory())
     #expect(try store.loadConfig() == nil)
     #expect(try store.loadTimeline() == nil)
+    #expect(try store.loadJournal() == nil)
+  }
+
+  @Test func journalQueueRoundTripsAndIsPrivate() throws {
+    let store = FileDaemonStore(directory: try temporaryDirectory())
+    var journal = JournalSync()
+    journal.log("break", detail: "5 min", at: Date(timeIntervalSince1970: 1_800_000_000))
+    try store.save(journal)
+    #expect(try store.loadJournal() == journal)
+    let attributes = try FileManager.default.attributesOfItem(
+      atPath: store.directory.appending(path: "journal.json").path)
+    #expect(attributes[.posixPermissions] as? Int == 0o600)
   }
 
   @Test func configRoundTripsAndIsPrivate() throws {
@@ -21,6 +33,7 @@ struct DaemonStoreTests {
     config.rules.shortBreakMinutes = 6
     config.password = PasswordHash(password: "pw", iterations: 1_000)
     config.alerts = AlertConfig(ntfyURL: URL(string: "https://ntfy.sh/t"))
+    config.journal = JournalConfig(baseURL: URL(string: "https://journal.example.dev")!, clientID: "id", clientSecret: "s")
     try store.save(config)
     #expect(try store.loadConfig() == config)
     let attributes = try FileManager.default.attributesOfItem(
@@ -36,6 +49,7 @@ struct DaemonStoreTests {
     let loaded = try JSONDecoder().decode(DaemonConfig.self, from: JSONSerialization.data(withJSONObject: json))
     #expect(loaded.password?.matches("pw") == true)
     #expect(loaded.alerts == AlertConfig())
+    #expect(loaded.journal == nil)
   }
 
   @Test func timelineRoundTrips() throws {

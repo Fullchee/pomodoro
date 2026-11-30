@@ -38,8 +38,9 @@ extension Rules {
     for name in Self.settingNames where value(of: name)! < 1 {
       throw .notPositive(name)
     }
-    if !Rules.sectionMinutes.contains(shortBreakMaxSectionMinutes) {
-      throw .outOfSectionRange("shortBreakMaxSectionMinutes")
+    for name in ["shortBreakMaxSectionMinutes", "stormOrRainCapMinutes"]
+    where !Rules.sectionMinutes.contains(value(of: name)!) {
+      throw .outOfSectionRange(name)
     }
     if strongWarningMinutes >= warningMinutes {
       throw .outOfOrder(earlier: "strongWarningMinutes", later: "warningMinutes")

@@ -1,19 +1,22 @@
 import Foundation
 
-/// The daemon's root-owned config: the settings, the password hash and where alerts go.
+/// The daemon's root-owned config: the settings, the password hash, where alerts go and the Journal's token.
 public struct DaemonConfig: Codable, Equatable, Sendable {
   public var rules = Rules()
   public var password: PasswordHash?
   public var alerts = AlertConfig()
+  /// nil until the holder runs `pomo settings set-journal`; sync is off until then.
+  public var journal: JournalConfig?
 
   public init() {}
 
-  /// A config saved before alerts existed still loads, so an upgrade keeps the password hash.
+  /// A config saved before alerts or the Journal existed still loads, so an upgrade keeps the password hash.
   public init(from decoder: any Decoder) throws {
     let container = try decoder.container(keyedBy: CodingKeys.self)
     rules = try container.decode(Rules.self, forKey: .rules)
     password = try container.decodeIfPresent(PasswordHash.self, forKey: .password)
     alerts = try container.decodeIfPresent(AlertConfig.self, forKey: .alerts) ?? AlertConfig()
+    journal = try container.decodeIfPresent(JournalConfig.self, forKey: .journal)
   }
 }
 
@@ -41,6 +44,7 @@ public struct FileDaemonStore: Sendable {
 
   private var configURL: URL { directory.appending(path: "config.json") }
   private var timelineURL: URL { directory.appending(path: "timeline.json") }
+  private var journalURL: URL { directory.appending(path: "journal.json") }
 
   /// nil when the daemon has never saved one.
   public func loadConfig() throws -> DaemonConfig? {
@@ -57,6 +61,14 @@ public struct FileDaemonStore: Sendable {
 
   public func save(_ timeline: SavedTimeline) throws {
     try save(timeline, to: timelineURL)
+  }
+
+  public func loadJournal() throws -> JournalSync? {
+    try load(journalURL)
+  }
+
+  public func save(_ journal: JournalSync) throws {
+    try save(journal, to: journalURL)
   }
 
   private func load<Value: Decodable>(_ url: URL) throws -> Value? {
