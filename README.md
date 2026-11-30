@@ -8,9 +8,9 @@ A macOS menu-bar Pomodoro timer that locks every screen for the whole break. Not
 ## Build and test
 
 ```sh
-make test                                          # Swift Testing suites
-make check                                         # shellcheck the install scripts, lint the plists
-make all SIGN_IDENTITY="Pomodoro Local Signing"    # build/Pomodoro.app, build/pomodorod, build/pomo
+just test                                          # Swift Testing suites
+just check                                         # shellcheck the install scripts, lint the plists
+just sign_identity="Pomodoro Local Signing" all    # build/Pomodoro.app, build/pomodorod, build/pomo
 ```
 
 `SIGN_IDENTITY` defaults to `-` (ad hoc), which is fine for a build check but not for daily use.
@@ -28,14 +28,14 @@ The app and `pomo` reach the daemon through the Mach service `local.pomodoro.dae
 
 ## Install
 
-1. Build as yourself: `make all SIGN_IDENTITY="Pomodoro Local Signing"`.
-2. Install as root: `sudo make install`. It copies `build/`, writes root-owned plists and runs `launchctl bootstrap`. It refuses during a break.
+1. Build as yourself: `just sign_identity="Pomodoro Local Signing" all`.
+2. Install: `just install`. It runs the install script with `sudo`, copies `build/`, writes root-owned plists and runs `launchctl bootstrap`. It refuses during a break.
 3. Grant Accessibility to Pomodoro (System Settings → Privacy & Security → Accessibility), then pick **Run self-test** from its menu.
 4. The password holder runs `pomo settings set-password` at your terminal. Leave the current password blank the first time.
 5. The holder sets up alerts (see [Tamper alerts](#tamper-alerts)), then runs `pomo settings set-alerts`. A test push arrives right away.
 6. Turn on Journal sync (see [Journal sync](#journal-sync)): the holder types the password into `pomo settings set-journal`.
 
-`sudo make uninstall` asks the daemon first. It needs the settings password and refuses during a break. It keeps `/Library/Application Support/Pomodoro`, so a reinstall can't reset the password.
+`just uninstall` asks the daemon first. It needs the settings password and refuses during a break. It keeps `/Library/Application Support/Pomodoro`, so a reinstall can't reset the password.
 
 ## `pomo`
 
@@ -61,7 +61,7 @@ Use one stable local identity for every build. No paid Apple Developer account i
 1. **Self-signed certificate**: Keychain Access → Certificate Assistant → Create a Certificate. Name it `Pomodoro Local Signing`, type Self Signed Root, certificate type Code Signing. Then `security find-identity -v -p codesigning` lists it.
 2. **Free Personal Team**: sign in with your Apple ID in Xcode → Settings → Accounts. Use the `Apple Development: …` identity it creates.
 
-Then pass it on every build: `make app SIGN_IDENTITY="Pomodoro Local Signing"`.
+Then pass it on every build: `just sign_identity="Pomodoro Local Signing" app`.
 
 ## How it behaves
 

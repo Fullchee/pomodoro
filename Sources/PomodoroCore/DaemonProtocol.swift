@@ -13,7 +13,7 @@ public enum DaemonRequest: Codable, Equatable, Sendable {
   /// Set once by the holder; changing it later needs the current password.
   case setPassword(current: String?, new: String)
   case setAlerts(AlertConfig, password: String)
-  /// `make uninstall` asks this first.
+  /// `just uninstall` asks this first.
   case authorizeUninstall(password: String)
   /// The Journal URL and the Access service token; nil turns sync off.
   case setJournal(JournalConfig?, password: String)

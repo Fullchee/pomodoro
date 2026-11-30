@@ -1,0 +1,62 @@
+# Build as yourself, then install (see README):
+#   just sign_identity="Pomodoro Local Signing" all
+#   just install
+
+sign_identity := "-"
+app := "build/Pomodoro.app"
+sign := 'codesign --force --options runtime --timestamp=none --sign "' + sign_identity + '"'
+
+# List the recipes
+default:
+    @just --list
+
+# Build the app bundle and both helpers
+all: app helpers
+
+# Build and sign build/Pomodoro.app
+app: build
+    #!/usr/bin/env bash
+    set -euo pipefail
+    bin=$(swift build -c release --show-bin-path)
+    rm -rf {{ app }}
+    mkdir -p {{ app }}/Contents/MacOS
+    cp "$bin/Pomodoro" {{ app }}/Contents/MacOS/Pomodoro
+    cp App/Info.plist {{ app }}/Contents/Info.plist
+    {{ sign }} {{ app }}
+    codesign --verify --strict {{ app }}
+
+# Build and sign build/pomodorod and build/pomo
+helpers: build
+    #!/usr/bin/env bash
+    set -euo pipefail
+    bin=$(swift build -c release --show-bin-path)
+    cp "$bin/pomodorod" build/pomodorod
+    cp "$bin/pomo" build/pomo
+    {{ sign }} --identifier local.pomodoro.daemon build/pomodorod
+    {{ sign }} --identifier local.pomodoro.cli build/pomo
+
+# Release build into .build, plus the build/ output folder
+build:
+    swift build -c release
+    mkdir -p build
+
+# Run the Swift Testing suites
+test:
+    swift test
+
+# Lint the install scripts and launchd plists without running them
+check:
+    shellcheck scripts/*.sh
+    plutil -lint launchd/*.plist App/Info.plist
+
+# Copy build/ into place and load the launchd jobs. Only the script runs as root, so .build stays yours.
+install:
+    sudo scripts/install.sh
+
+# Remove Pomodoro after the daemon allows it (asks for the settings password)
+uninstall:
+    sudo scripts/uninstall.sh
+
+# Delete build output
+clean:
+    rm -rf build .build

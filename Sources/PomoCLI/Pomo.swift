@@ -15,7 +15,7 @@ public enum Pomo {
       settings set-password                  Set or change the settings password (holder only)
       settings set-alerts                    Set the ntfy topic URL and healthchecks.io ping URL (holder only)
       settings set-journal                   Set the Journal URL and Access service token (asks for the password)
-      uninstall                              Ask the daemon to allow `make uninstall` (asks for the password)
+      uninstall                              Ask the daemon to allow `just uninstall` (asks for the password)
     """
 
   /// Everything `pomo` touches outside the daemon, so tests can drive it.
