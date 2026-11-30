@@ -1,17 +1,20 @@
 import AppKit
 import PomodoroCore
 
-/// Borderless window that can take key focus, so keystrokes never fall through to another app.
-final class ShieldWindow: NSWindow {
-  override var canBecomeKey: Bool { true }
-  override var canBecomeMain: Bool { true }
-}
-
 /// The break lock, built exactly as the `prototype/lock-probe` run proved:
 /// one shield-level window per screen, kiosk options, a key event tap and a front check.
 @MainActor
-final class LockController {
-  private(set) var isLocked = false
+internal final class LockController {
+  private static let shieldRed: CGFloat = 0.08
+  private static let shieldGreen: CGFloat = 0.1
+  private static let shieldBlue: CGFloat = 0.14
+  private static let headingFontSize: CGFloat = 28
+  private static let timerFontSize: CGFloat = 96
+  private static let detailFontSize: CGFloat = 24
+  private static let noteFontSize: CGFloat = 20
+  private static let lineSpacing: CGFloat = 20
+
+  internal private(set) var isLocked = false
   private var windows: [ShieldWindow] = []
   private var lineFields: [[NSTextField]] = []
   private var checkInRows: [NSStackView] = []
@@ -21,27 +24,37 @@ final class LockController {
   private let picker = CheckInPicker()
   private var selfTestRun = 0
   private var selfTestCompletions: [@MainActor ([SelfTestFailure]) -> Void] = []
+  private var observers: [any NSObjectProtocol] = []
 
-  /// Tamper trigger 6. M4 sends these to the daemon's tamper log.
-  var onEscape: (String) -> Void = { _ in }
+  /// Tamper trigger 6.
+  ///
+  /// M4 sends these to the daemon's tamper log.
+  internal var onEscape: (String) -> Void = { _ in
+    // Escapes before the app sets a handler go unreported.
+  }
   /// Tamper trigger 7.
-  var onSelfTestFailed: ([SelfTestFailure]) -> Void = { _ in }
+  internal var onSelfTestFailed: ([SelfTestFailure]) -> Void = { _ in
+    // Failures before the app sets a handler go unreported.
+  }
   /// A Storm to Sun score, or nil for Skip.
-  var onCheckIn: (Int?) -> Void {
+  internal var onCheckIn: (Int?) -> Void {
     get { picker.onPick }
     set { picker.onPick = newValue }
   }
 
-  init() {
+  internal init() {
     observeEscapes()
   }
 
-  /// Called every tick during a break. Activation is async, so the front check starts on the tick after the lock.
-  func lock(lines: [String]) {
+  /// Called every tick during a break.
+  ///
+  /// Activation is async, so the front check starts on the tick after the lock.
+  internal func lock(lines: [String]) {
     self.lines = lines
     guard !isLocked else {
       update(lines: lines)
-      return checkFront()
+      checkFront()
+      return
     }
     isLocked = true
     NSApp.setActivationPolicy(.regular)
@@ -51,7 +64,7 @@ final class LockController {
     NSApp.activate(ignoringOtherApps: true)
   }
 
-  func update(lines: [String]) {
+  internal func update(lines: [String]) {
     self.lines = lines
     for fields in lineFields {
       for (field, text) in zip(fields, lines + Array(repeating: "", count: max(fields.count - lines.count, 0))) {
@@ -61,13 +74,17 @@ final class LockController {
   }
 
   /// Shows the Check-in picker on every screen while one is due.
-  func showCheckIn(_ due: Bool) {
+  internal func showCheckIn(_ due: Bool) {
     checkInShown = due
-    checkInRows.forEach { $0.isHidden = !due }
+    for row in checkInRows {
+      row.isHidden = !due
+    }
   }
 
-  func unlock() {
-    guard isLocked else { return }
+  internal func unlock() {
+    guard isLocked else {
+      return
+    }
     isLocked = false
     tap.stop()
     removeShields()
@@ -75,25 +92,24 @@ final class LockController {
     NSApp.setActivationPolicy(.accessory)
   }
 
-  /// Catches a lost front that no notification reported.
-  private func checkFront() {
-    if !NSApp.isActive { reclaimFront("app inactive at tick") }
-  }
-
   /// Shows a 1-second invisible lock and checks every screen is covered and the tap is on.
+  ///
   /// A newer run replaces the shields of one in flight, so only the newest run checks and reports to every caller.
-  func runSelfTest(completion: @escaping @MainActor ([SelfTestFailure]) -> Void = { _ in }) {
+  internal func runSelfTest(completion: @escaping @MainActor ([SelfTestFailure]) -> Void) {
     selfTestCompletions.append(completion)
     guard !isLocked else {
-      return finishSelfTest()
+      finishSelfTest()
+      return
     }
-    buildShields(visible: false)
-    tap.start()
     selfTestRun += 1
     let run = selfTestRun
+    buildShields(visible: false)
+    tap.start()
     Task { @MainActor in
       try? await Task.sleep(for: .seconds(1))
-      guard run == self.selfTestRun else { return }
+      guard run == self.selfTestRun else {
+        return
+      }
       // A break that starts mid-test replaces these windows, so the check then covers the real lock.
       self.finishSelfTest()
       if !self.isLocked {
@@ -107,11 +123,19 @@ final class LockController {
     let failures = SelfTest.check(
       screens: NSScreen.screens.map(\.frame),
       shields: windows.filter(\.isVisible).map(\.frame),
-      tapEnabled: tap.isEnabled)
+      tapEnabled: tap.isEnabled
+    )
     if !failures.isEmpty { onSelfTestFailed(failures) }
     let completions = selfTestCompletions
     selfTestCompletions = []
-    completions.forEach { $0(failures) }
+    for completion in completions {
+      completion(failures)
+    }
+  }
+
+  /// Catches a lost front that no notification reported.
+  private func checkFront() {
+    if !NSApp.isActive { reclaimFront("app inactive at tick") }
   }
 
   private func applyKiosk() {
@@ -124,7 +148,9 @@ final class LockController {
   private func reclaimFront(_ reason: String) {
     onEscape(reason)
     NSApp.activate(ignoringOtherApps: true)
-    windows.forEach { $0.makeKeyAndOrderFront(nil) }
+    for window in windows {
+      window.makeKeyAndOrderFront(nil)
+    }
     applyKiosk()
   }
 
@@ -134,7 +160,12 @@ final class LockController {
       let window = ShieldWindow(contentRect: screen.frame, styleMask: .borderless, backing: .buffered, defer: false)
       window.level = NSWindow.Level(rawValue: Int(CGShieldingWindowLevel()))
       window.collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]
-      window.backgroundColor = NSColor(calibratedRed: 0.08, green: 0.1, blue: 0.14, alpha: 1)
+      window.backgroundColor = NSColor(
+        calibratedRed: Self.shieldRed,
+        green: Self.shieldGreen,
+        blue: Self.shieldBlue,
+        alpha: 1
+      )
       window.isReleasedWhenClosed = false
       if visible {
         lineFields.append(addLines(to: window))
@@ -152,17 +183,19 @@ final class LockController {
   }
 
   private func removeShields() {
-    windows.forEach { $0.orderOut(nil) }
+    for window in windows {
+      window.orderOut(nil)
+    }
     windows = []
     lineFields = []
     checkInRows = []
   }
 
   private func addLines(to window: NSWindow) -> [NSTextField] {
-    let sizes: [CGFloat] = [28, 96, 24, 20]
+    let sizes = [Self.headingFontSize, Self.timerFontSize, Self.detailFontSize, Self.noteFontSize]
     let fields = sizes.map { size in
       let field = NSTextField(labelWithString: "")
-      field.font = .systemFont(ofSize: size, weight: size > 90 ? .light : .semibold)
+      field.font = .systemFont(ofSize: size, weight: size == Self.timerFontSize ? .light : .semibold)
       field.textColor = .white
       // Selectable text opens Look Up, which activates another app.
       field.isSelectable = false
@@ -175,9 +208,11 @@ final class LockController {
     let stack = NSStackView(views: fields + [checkIn])
     stack.orientation = .vertical
     stack.alignment = .centerX
-    stack.spacing = 20
+    stack.spacing = Self.lineSpacing
     stack.translatesAutoresizingMaskIntoConstraints = false
-    let content = window.contentView!
+    guard let content = window.contentView else {
+      preconditionFailure("a new NSWindow always has a content view")
+    }
     content.addSubview(stack)
     NSLayoutConstraint.activate([
       stack.centerXAnchor.constraint(equalTo: content.centerXAnchor),
@@ -188,36 +223,46 @@ final class LockController {
 
   private func observeEscapes() {
     let workspace = NSWorkspace.shared.notificationCenter
-    workspace.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) {
-      note in
+    observe(workspace, NSWorkspace.didActivateApplicationNotification) { note in
       let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
       let name = app?.bundleIdentifier ?? "unknown app"
       let pid = app?.processIdentifier
       MainActor.assumeIsolated {
-        guard self.isLocked, pid != getpid() else { return }
+        guard self.isLocked, pid != getpid() else {
+          return
+        }
         self.reclaimFront("app activated: \(name)")
       }
     }
-    workspace.addObserver(forName: NSWorkspace.sessionDidResignActiveNotification, object: nil, queue: .main) {
-      _ in
+    observe(workspace, NSWorkspace.sessionDidResignActiveNotification) { _ in
       MainActor.assumeIsolated {
         if self.isLocked { self.onEscape("session resigned: user switch or login window") }
       }
     }
-    NotificationCenter.default.addObserver(
-      forName: NSApplication.didResignActiveNotification, object: nil, queue: .main
-    ) { _ in
+    observe(NotificationCenter.default, NSApplication.didResignActiveNotification) { _ in
       MainActor.assumeIsolated {
         if self.isLocked { self.reclaimFront("app resigned active") }
       }
     }
-    NotificationCenter.default.addObserver(
-      forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
-    ) { _ in
+    observe(NotificationCenter.default, NSApplication.didChangeScreenParametersNotification) { _ in
       MainActor.assumeIsolated {
         if self.isLocked { self.buildShields(visible: true) }
-        self.runSelfTest()
+        self.runSelfTest { _ in
+          // A failed run reports through onSelfTestFailed.
+        }
       }
     }
+  }
+
+  private func observe(
+    _ center: NotificationCenter,
+    _ name: Notification.Name,
+    using block: @escaping @Sendable (Notification) -> Void
+  ) {
+    observers.append(center.addObserver(forName: name, object: nil, queue: .main, using: block))
+  }
+
+  deinit {
+    // Lives as long as the app; nothing to release.
   }
 }

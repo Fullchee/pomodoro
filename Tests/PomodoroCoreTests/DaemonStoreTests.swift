@@ -1,50 +1,62 @@
 import Foundation
-@testable import PomodoroCore
 import Testing
 
-func temporaryDirectory() throws -> URL {
+@testable import PomodoroCore
+
+internal func temporaryDirectory() throws -> URL {
   let url = FileManager.default.temporaryDirectory.appending(path: "pomodoro-tests-\(UUID().uuidString)")
   try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
   return url
 }
 
-struct DaemonStoreTests {
-  @Test func missingFilesLoadAsNil() throws {
+internal struct DaemonStoreTests {
+  @Test
+  internal func missingFilesLoadAsNil() throws {
     let store = FileDaemonStore(directory: try temporaryDirectory())
     #expect(try store.loadConfig() == nil)
     #expect(try store.loadTimeline() == nil)
     #expect(try store.loadJournal() == nil)
   }
 
-  @Test func journalQueueRoundTripsAndIsPrivate() throws {
+  @Test
+  internal func journalQueueRoundTripsAndIsPrivate() throws {
     let store = FileDaemonStore(directory: try temporaryDirectory())
     var journal = JournalSync()
     journal.log("break", detail: "5 min", at: Date(timeIntervalSince1970: 1_800_000_000))
     try store.save(journal)
     #expect(try store.loadJournal() == journal)
     let attributes = try FileManager.default.attributesOfItem(
-      atPath: store.directory.appending(path: "journal.json").path)
+      atPath: store.directory.appending(path: "journal.json").path
+    )
     #expect(attributes[.posixPermissions] as? Int == 0o600)
   }
 
-  @Test func configRoundTripsAndIsPrivate() throws {
+  @Test
+  internal func configRoundTripsAndIsPrivate() throws {
     let store = FileDaemonStore(directory: try temporaryDirectory())
     var config = DaemonConfig()
     config.rules.shortBreakMinutes = 6
     config.password = PasswordHash(password: "pw", iterations: 1_000)
     config.alerts = AlertConfig(ntfyURL: URL(string: "https://ntfy.sh/t"))
-    config.journal = JournalConfig(baseURL: URL(string: "https://journal.example.dev")!, clientID: "id", clientSecret: "s")
+    config.journal = JournalConfig(
+      baseURL: URL(string: "https://journal.example.dev")!,
+      device: JournalConfig.defaultDevice,
+      clientID: "id",
+      clientSecret: "s"
+    )
     try store.save(config)
     #expect(try store.loadConfig() == config)
     let attributes = try FileManager.default.attributesOfItem(
-      atPath: store.directory.appending(path: "config.json").path)
+      atPath: store.directory.appending(path: "config.json").path
+    )
     #expect(attributes[.posixPermissions] as? Int == 0o600)
   }
 
-  @Test func anM2ConfigKeepsItsPasswordAndGetsNoAlerts() throws {
+  @Test
+  internal func anM2ConfigKeepsItsPasswordAndGetsNoAlerts() throws {
     var config = DaemonConfig()
     config.password = PasswordHash(password: "pw", iterations: 1_000)
-    var json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(config)) as! [String: Any]
+    var json = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(config)) as? [String: Any])
     json["alerts"] = nil
     let loaded = try JSONDecoder().decode(DaemonConfig.self, from: JSONSerialization.data(withJSONObject: json))
     #expect(loaded.password?.matches("pw") == true)
@@ -52,7 +64,8 @@ struct DaemonStoreTests {
     #expect(loaded.journal == nil)
   }
 
-  @Test func timelineRoundTrips() throws {
+  @Test
+  internal func timelineRoundTrips() throws {
     let store = FileDaemonStore(directory: try temporaryDirectory())
     var timeline = Timeline()
     _ = try timeline.start(.single(minutes: 20, label: "Draft"), at: MonotonicInstant(nanoseconds: 9))
@@ -62,12 +75,15 @@ struct DaemonStoreTests {
   }
 
   /// An upgrade restarts the daemon in the same boot, so a running section or break must survive it.
-  @Test func anM2TimelineKeepsItsState() throws {
+  @Test
+  internal func anM2TimelineKeepsItsState() throws {
     let start = MonotonicInstant(nanoseconds: 0)
     var timeline = Timeline()
     _ = try timeline.start(.single(minutes: 20, label: "Draft"), at: start)
     var working = try m2JSON(timeline)
-    var active = ((working["state"] as! [String: Any])["working"] as! [String: Any])["_0"] as! [String: Any]
+    let state = try #require(working["state"] as? [String: Any])
+    let workingState = try #require(state["working"] as? [String: Any])
+    var active = try #require(workingState["_0"] as? [String: Any])
     active["autoStarted"] = nil
     working["state"] = ["working": ["_0": active]]
     #expect(try decodeTimeline(working).state == timeline.state)
@@ -79,7 +95,7 @@ struct DaemonStoreTests {
   }
 
   private func m2JSON(_ timeline: Timeline) throws -> [String: Any] {
-    var json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(timeline)) as! [String: Any]
+    var json = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(timeline)) as? [String: Any])
     json["penalty"] = nil
     return json
   }
@@ -88,13 +104,15 @@ struct DaemonStoreTests {
     try JSONDecoder().decode(Timeline.self, from: JSONSerialization.data(withJSONObject: json))
   }
 
-  @Test func corruptFileThrows() throws {
+  @Test
+  internal func corruptFileThrows() throws {
     let store = FileDaemonStore(directory: try temporaryDirectory())
     try Data("{".utf8).write(to: store.directory.appending(path: "config.json"))
     #expect(throws: (any Error).self) { try store.loadConfig() }
   }
 
-  @Test func bootSessionIsAStableUUID() {
+  @Test
+  internal func bootSessionIsAStableUUID() {
     let session = BootSession.current()
     #expect(UUID(uuidString: session) != nil)
     #expect(BootSession.current() == session)

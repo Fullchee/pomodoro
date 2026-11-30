@@ -1,0 +1,38 @@
+/// Messages the app and `pomo` send to `pomodorod`.
+///
+/// No request adds time to a section or ends a break.
+public enum DaemonRequest: Codable, Equatable, Sendable {
+  /// The app's poll: marks the connection as the lock app, so its drop during a break is tamper trigger 1.
+  /// Carries idle time and the call reading, which only the login session can read.
+  case attachApp(Activity)
+  /// `just uninstall` asks this first.
+  case authorizeUninstall(password: String)
+  case changeSetting(name: String, value: Int, password: String)
+  /// The lock screen's Storm to Sun picker, 1-8. Only while `checkInDue`.
+  case checkIn(score: Int)
+  /// `pomo context`.
+  case context
+  case done
+  case plan(Plan)
+  case report(AppReport)
+  case setAlerts(AlertConfig, password: String)
+  /// The Journal URL and the Access service token; nil turns sync off.
+  case setJournal(JournalConfig?, password: String)
+  /// Set once by the holder; changing it later needs the current password.
+  case setPassword(current: String?, new: String)
+  case settings
+  case skipCheckIn
+  case start(minutes: Int, label: String?)
+  case status
+
+  /// Requests the settings password guards, or would set it.
+  internal var changesSettings: Bool {
+    switch self {
+    case .changeSetting, .setPassword, .setAlerts, .authorizeUninstall, .setJournal:
+      true
+
+    default:
+      false
+    }
+  }
+}

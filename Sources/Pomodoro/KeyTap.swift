@@ -1,69 +1,93 @@
 import AppKit
 import PomodoroCore
 
-/// Session event tap that drops every key the lock filter rejects. Needs Accessibility.
+/// Session event tap that drops every key the lock filter rejects.
+///
+/// Needs Accessibility.
 @MainActor
-final class KeyTap {
+internal final class KeyTap {
+  /// The C callback can't capture context; it reads the live port from here to re-enable it.
+  nonisolated(unsafe) internal static var active: CFMachPort?
+
   private var port: CFMachPort?
   private var source: CFRunLoopSource?
 
-  var isEnabled: Bool {
-    guard let port else { return false }
+  internal var isEnabled: Bool {
+    guard let port else {
+      return false
+    }
     return CGEvent.tapIsEnabled(tap: port)
   }
 
   /// Returns false when Accessibility is not granted.
   @discardableResult
-  func start() -> Bool {
-    if port != nil { return isEnabled }
-    let systemDefined = CGEventType(rawValue: UInt32(NX_SYSDEFINED))!
+  internal func start() -> Bool {
+    if port != nil {
+      return isEnabled
+    }
+    guard let systemDefined = CGEventType(rawValue: UInt32(NX_SYSDEFINED)) else {
+      preconditionFailure("NX_SYSDEFINED is an event type the SDK defines")
+    }
     let mask = [CGEventType.keyDown, .keyUp, .flagsChanged, systemDefined]
       .reduce(CGEventMask(0)) { $0 | (1 << $1.rawValue) }
     guard
-      let port = unsafe CGEvent.tapCreate(
-        tap: .cgSessionEventTap, place: .headInsertEventTap, options: .defaultTap,
-        eventsOfInterest: mask, callback: keyTapCallback, userInfo: nil)
+      let newPort = unsafe CGEvent.tapCreate(
+        tap: .cgSessionEventTap,
+        place: .headInsertEventTap,
+        options: .defaultTap,
+        eventsOfInterest: mask,
+        callback: keyTapCallback,
+        userInfo: nil
+      )
     else { return false }
-    let source = CFMachPortCreateRunLoopSource(nil, port, 0)
-    CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
-    CGEvent.tapEnable(tap: port, enable: true)
-    self.port = port
-    self.source = source
-    unsafe KeyTap.active = port
+    let newSource = CFMachPortCreateRunLoopSource(nil, newPort, 0)
+    CFRunLoopAddSource(CFRunLoopGetMain(), newSource, .commonModes)
+    CGEvent.tapEnable(tap: newPort, enable: true)
+    port = newPort
+    source = newSource
+    unsafe Self.active = newPort
     return true
   }
 
-  func stop() {
-    guard let port else { return }
+  internal func stop() {
+    guard let port else {
+      return
+    }
     CGEvent.tapEnable(tap: port, enable: false)
     if let source { CFRunLoopRemoveSource(CFRunLoopGetMain(), source, .commonModes) }
     CFMachPortInvalidate(port)
     self.port = nil
     source = nil
-    unsafe KeyTap.active = nil
+    unsafe Self.active = nil
   }
 
-  /// The C callback can't capture context; it reads the live port from here to re-enable it.
-  nonisolated(unsafe) static var active: CFMachPort?
+  deinit {
+    // stop() removes the tap; the app calls it on unlock.
+  }
 }
 
 // A C event-tap callback: it must pass events back as Unmanaged and reads the port from a static.
 private func keyTapCallback(
-  proxy: CGEventTapProxy, type: CGEventType, event: CGEvent, userInfo: UnsafeMutableRawPointer?
+  proxy _: CGEventTapProxy, type: CGEventType, event: CGEvent, userInfo _: UnsafeMutableRawPointer?
 ) -> Unmanaged<CGEvent>? {
   switch type {
   case .tapDisabledByTimeout, .tapDisabledByUserInput:
     if let port = unsafe KeyTap.active { CGEvent.tapEnable(tap: port, enable: true) }
     return unsafe Unmanaged.passUnretained(event)
+
   case .keyDown, .keyUp:
     let code = event.getIntegerValueField(.keyboardEventKeycode)
     return LockKeyFilter.allows(.key(code: code)) ? unsafe Unmanaged.passUnretained(event) : nil
+
   case .flagsChanged:
     return nil
+
   default:
-    guard type.rawValue == UInt32(NX_SYSDEFINED) else { return unsafe Unmanaged.passUnretained(event) }
-    guard let ns = NSEvent(cgEvent: event),
-      LockKeyFilter.allows(.systemDefined(subtype: Int(ns.subtype.rawValue), data1: ns.data1))
+    guard type.rawValue == UInt32(NX_SYSDEFINED) else {
+      return unsafe Unmanaged.passUnretained(event)
+    }
+    guard let nsEvent = NSEvent(cgEvent: event),
+      LockKeyFilter.allows(.systemDefined(subtype: Int(nsEvent.subtype.rawValue), data1: nsEvent.data1))
     else { return nil }
     return unsafe Unmanaged.passUnretained(event)
   }

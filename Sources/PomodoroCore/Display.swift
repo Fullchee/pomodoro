@@ -1,46 +1,73 @@
-/// Text the menu bar and lock screen show. Kept here so it stays testable without AppKit.
+/// Text the menu bar and lock screen show.
+///
+/// Kept here so it stays testable without AppKit.
 public enum Display {
+  /// The question above the Check-in buttons.
+  public static let checkInPrompt = "How are you? Storm to Sun"
+
+  /// One button per score, each named for its zone: "1 Storm" to "8 Sun".
+  public static let checkInChoices: [(score: Int, title: String)] = CheckInZone.scores.map { score in
+    guard let zone = CheckInZone(score: score) else {
+      preconditionFailure("CheckInZone.scores holds only scores that map to a zone")
+    }
+    return (score, "\(score) \(zone.title)")
+  }
+
+  /// Seconds below this get a leading zero in `m:ss`.
+  private static let smallestTwoDigitSeconds = 10
+
   /// `m:ss`, rounding up so the countdown reads 0:00 only when time is up.
   public static func clock(_ duration: Duration) -> String {
     let seconds = wholeSeconds(duration)
-    let minutes = seconds / 60
-    let rest = seconds % 60
-    return "\(minutes):\(rest < 10 ? "0" : "")\(rest)"
+    let minutes = seconds / TimeUnits.secondsPerMinute
+    let rest = seconds % TimeUnits.secondsPerMinute
+    return "\(minutes):\(rest < smallestTwoDigitSeconds ? "0" : "")\(rest)"
   }
 
+  /// The menu bar title for a phase and the time left.
   public static func menuTitle(phase: Phase, remaining: Duration?) -> String {
-    guard let remaining else { return "Pomodoro" }
+    guard let remaining else {
+      return "Pomodoro"
+    }
     switch phase {
-    case .onBreak: return "Break \(clock(remaining))"
-    case .callHold: return "Call \(clock(remaining))"
-    case .idle, .working, .warning: return clock(remaining)
+    case .onBreak:
+      return "Break \(clock(remaining))"
+
+    case .callHold:
+      return "Call \(clock(remaining))"
+
+    case .idle, .working, .warning:
+      return clock(remaining)
     }
   }
 
   /// Seconds left, rounded up and never negative.
   public static func wholeSeconds(_ duration: Duration) -> Int {
-    Int((max(duration.nanoseconds, 0) + 999_999_999) / 1_000_000_000)
+    let perSecond = TimeUnits.nanosecondsPerSecond
+    return Int((max(duration.nanoseconds, 0) + perSecond - 1) / perSecond)
   }
 
+  /// The lines the break lock shows: "Break", the time left, the label and how the section ended.
   public static func lockLines(label: String, outcome: SectionOutcome?, remaining: Duration) -> [String] {
     var lines = ["Break", clock(remaining), label]
     if outcome == .missed { lines.append("Section ran out of time") }
     return lines
   }
 
-  public static let checkInPrompt = "How are you? Storm to Sun"
-
-  /// One button per score, each named for its zone: "1 Storm" to "8 Sun".
-  public static let checkInChoices: [(score: Int, title: String)] = CheckInZone.scores.map { score in
-    (score, "\(score) \(CheckInZone(score: score)!.title)")
-  }
-
+  /// The warning panel's text for a level, or nil when quiet.
   public static func warningText(_ level: WarningLevel, remaining: Duration) -> String? {
     switch level {
-    case .none: nil
-    case .notice: "Break in \(clock(remaining)). Wrap up."
-    case .urgent: "Break in \(clock(remaining)). Save your work now."
-    case .countdown: "Locking in \(clock(remaining))"
+    case .quiet:
+      nil
+
+    case .notice:
+      "Break in \(clock(remaining)). Wrap up."
+
+    case .urgent:
+      "Break in \(clock(remaining)). Save your work now."
+
+    case .countdown:
+      "Locking in \(clock(remaining))"
     }
   }
 }

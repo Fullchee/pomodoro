@@ -2,24 +2,36 @@ import Foundation
 import PomodoroCore
 import Testing
 
+private let kNanosecondsPerMinute: Int64 = 60_000_000_000
+
+private let kDraftMinutes = 20
+
+private let kEditMinutes = 40
+
 private func minutes(_ value: Int) -> MonotonicInstant {
-  MonotonicInstant(nanoseconds: Int64(value) * 60_000_000_000)
+  MonotonicInstant(nanoseconds: Int64(value) * kNanosecondsPerMinute)
 }
 
-private let plan = Plan(
-  task: "Spec", sections: [PlannedSection(label: "Draft", minutes: 20), PlannedSection(label: "Edit", minutes: 40)])
+private let kPlan = Plan(
+  task: "Spec",
+  sections: [
+    PlannedSection(label: "Draft", minutes: kDraftMinutes), PlannedSection(label: "Edit", minutes: kEditMinutes),
+  ]
+)
 
-struct StatusTests {
-  @Test func idleHasNoSection() {
+internal struct StatusTests {
+  @Test
+  internal func idleHasNoSection() {
     let status = Status(Timeline(), at: minutes(0))
     #expect(status.phase == .idle)
     #expect(status.section == nil)
     #expect(status.remainingSeconds == nil)
   }
 
-  @Test func workingNamesTheSectionAndItsBreak() throws {
+  @Test
+  internal func workingNamesTheSectionAndItsBreak() throws {
     var timeline = Timeline()
-    _ = try timeline.start(plan, at: minutes(0))
+    _ = try timeline.start(kPlan, at: minutes(0))
     let status = Status(timeline, at: minutes(5))
     #expect(status.phase == .working)
     #expect(status.remainingSeconds == 15 * 60)
@@ -32,9 +44,10 @@ struct StatusTests {
     #expect(status.section?.outcome == nil)
   }
 
-  @Test func breakCarriesTheOutcome() throws {
+  @Test
+  internal func breakCarriesTheOutcome() throws {
     var timeline = Timeline()
-    _ = try timeline.start(plan, at: minutes(0))
+    _ = try timeline.start(kPlan, at: minutes(0))
     _ = timeline.advance(to: minutes(20))
     _ = timeline.advance(to: minutes(20))
     let status = Status(timeline, at: minutes(21))
@@ -44,23 +57,26 @@ struct StatusTests {
     #expect(status.remainingSeconds == 4 * 60)
   }
 
-  @Test func remainingCountsDownLocallyAndStopsAtZero() throws {
+  @Test
+  internal func remainingCountsDownLocallyAndStopsAtZero() throws {
     var timeline = Timeline()
-    _ = try timeline.start(plan, at: minutes(0))
+    _ = try timeline.start(kPlan, at: minutes(0))
     let status = Status(timeline, at: minutes(0))
     #expect(status.remaining(after: .seconds(60)) == .seconds(19 * 60))
     #expect(status.remaining(after: .seconds(9_999)) == .zero)
     #expect(Status(Timeline(), at: minutes(0)).remaining(after: .zero) == nil)
   }
 
-  @Test func breakPhaseEncodesAsBreak() throws {
-    let json = String(decoding: try JSONEncoder().encode(Phase.onBreak), as: UTF8.self)
+  @Test
+  internal func breakPhaseEncodesAsBreak() throws {
+    let json = try #require(String(bytes: try JSONEncoder().encode(Phase.onBreak), encoding: .utf8))
     #expect(json == "\"break\"")
   }
 
-  @Test func callHoldShowsTimeToTheCap() throws {
+  @Test
+  internal func callHoldShowsTimeToTheCap() throws {
     var timeline = Timeline()
-    _ = try timeline.start(plan, at: minutes(0))
+    _ = try timeline.start(kPlan, at: minutes(0))
     _ = timeline.advance(to: minutes(20), inCall: true)
     let status = Status(timeline, at: minutes(25))
     #expect(status.phase == .callHold)
@@ -69,11 +85,12 @@ struct StatusTests {
     #expect(status.canStartPlan == false)
   }
 
-  @Test func penaltyShowsInTheNextBreak() throws {
+  @Test
+  internal func penaltyShowsInTheNextBreak() throws {
     var timeline = Timeline()
     timeline.addTamperPenalty()
     #expect(Status(timeline, at: minutes(0)).penaltyMinutes == 5)
-    _ = try timeline.start(plan, at: minutes(0))
+    _ = try timeline.start(kPlan, at: minutes(0))
     #expect(Status(timeline, at: minutes(0)).section?.breakMinutes == 10)
   }
 
@@ -82,11 +99,12 @@ struct StatusTests {
     .wrongPassword, .emptyPassword, .onBreak, .invalidAlertURL("x"), .badRequest("x"), .unreachable("x"),
     .invalidJournal("x"), .checkInNotDue, .invalidScore(9),
   ])
-  func everyErrorExplainsItself(error: DaemonError) {
+  internal func everyErrorExplainsItself(error: DaemonError) {
     #expect(!error.description.isEmpty)
   }
 
-  @Test func planErrorsNameTheRule() {
+  @Test
+  internal func planErrorsNameTheRule() {
     #expect(DaemonError.invalidPlan(.sectionTooLong(index: 1, minutes: 50)).description.contains("10-45 min"))
   }
 }

@@ -1,0 +1,16 @@
+/// A break running after a section of a plan.
+public struct ActiveBreak: Codable, Equatable, Sendable {
+  /// The plan the break belongs to.
+  public var plan: Plan
+  /// The section this break follows.
+  public var index: Int
+  /// How the section before this break ended.
+  public var outcome: SectionOutcome
+  /// When the break started.
+  public var startedAt: MonotonicInstant
+  /// When the break ends.
+  public var endsAt: MonotonicInstant
+
+  /// The section this break follows.
+  public var section: PlannedSection { plan.sections[index] }
+}

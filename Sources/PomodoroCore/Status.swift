@@ -1,0 +1,57 @@
+/// What `pomo status` prints and the app renders.
+public struct Status: Codable, Equatable, Sendable {
+  /// What the menu bar and lock show now.
+  public var phase: Phase
+  /// Time left in the section or break; nil when idle.
+  public var remainingSeconds: Int?
+  /// The section running, or the one the break follows; nil when idle.
+  public var section: SectionStatus?
+  /// The current settings.
+  public var rules: Rules
+  /// Tamper minutes the next break will add.
+  public var penaltyMinutes: Int
+  /// `start` and `plan` would be accepted now: idle, or an auto-started section in its takeover window.
+  public var canStartPlan: Bool
+  /// The break lock shows the Storm to Sun picker.
+  public var checkInDue = false
+
+  /// Reads the status of a timeline at the given instant.
+  public init(_ timeline: Timeline, at now: MonotonicInstant) {
+    phase = timeline.phase(at: now)
+    rules = timeline.rules
+    remainingSeconds = timeline.remaining(at: now).map(Display.wholeSeconds)
+    penaltyMinutes = timeline.penaltyMinutes
+    canStartPlan = timeline.canStartPlan(at: now)
+    switch timeline.state {
+    case .idle:
+      section = nil
+
+    case .working(let active), .callHold(let active):
+      let length = timeline.breakLength(afterSectionMinutes: active.section.minutes)
+      section = SectionStatus(
+        active.plan,
+        index: active.index,
+        outcome: nil,
+        breakLength: length,
+        autoStarted: active.autoStarted
+      )
+
+    case .onBreak(let rest):
+      section = SectionStatus(
+        rest.plan,
+        index: rest.index,
+        outcome: rest.outcome,
+        breakLength: rest.endsAt - rest.startedAt,
+        autoStarted: false
+      )
+    }
+  }
+
+  /// Time left once `elapsed` has passed since this status was read.
+  ///
+  /// The app counts down with it between polls,
+  /// so a daemon restart mid-break doesn't lift the lock early.
+  public func remaining(after elapsed: Duration) -> Duration? {
+    remainingSeconds.map { max(.seconds($0) - elapsed, .zero) }
+  }
+}

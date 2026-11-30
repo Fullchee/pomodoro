@@ -1,15 +1,23 @@
 import AppKit
 import PomodoroCore
 
-/// The Storm to Sun row on the break lock. Buttons take clicks; the key tap still drops every key.
+/// The Storm to Sun row on the break lock.
+///
+/// Buttons take clicks; the key tap still drops every key.
 @MainActor
-final class CheckInPicker: NSObject {
-  /// The score, or nil for Skip.
-  var onPick: (Int?) -> Void = { _ in }
+internal final class CheckInPicker: NSObject {
+  private static let promptFontSize: CGFloat = 20
+  private static let choiceSpacing: CGFloat = 8
+  private static let rowSpacing: CGFloat = 12
 
-  func makeRow() -> NSStackView {
+  /// The score, or nil for Skip.
+  internal var onPick: (Int?) -> Void = { _ in
+    // Picks before the lock sets a handler go nowhere.
+  }
+
+  internal func makeRow() -> NSStackView {
     let prompt = NSTextField(labelWithString: Display.checkInPrompt)
-    prompt.font = .systemFont(ofSize: 20, weight: .medium)
+    prompt.font = .systemFont(ofSize: Self.promptFontSize, weight: .medium)
     prompt.textColor = .white
     // Selectable text opens Look Up, which activates another app.
     prompt.isSelectable = false
@@ -21,20 +29,26 @@ final class CheckInPicker: NSObject {
     let skip = NSButton(title: "Skip", target: self, action: #selector(skip(_:)))
     let choices = NSStackView(views: buttons + [skip])
     choices.orientation = .horizontal
-    choices.spacing = 8
+    choices.spacing = Self.choiceSpacing
     let row = NSStackView(views: [prompt, choices])
     row.orientation = .vertical
     row.alignment = .centerX
-    row.spacing = 12
+    row.spacing = Self.rowSpacing
     row.isHidden = true
     return row
   }
 
-  @objc private func pick(_ sender: NSButton) {
+  @objc
+  private func pick(_ sender: NSButton) {
     onPick(sender.tag)
   }
 
-  @objc private func skip(_ sender: NSButton) {
+  @objc
+  private func skip(_: NSButton) {
     onPick(nil)
+  }
+
+  deinit {
+    // Holds only views that AppKit releases.
   }
 }

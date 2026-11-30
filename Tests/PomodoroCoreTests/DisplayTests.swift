@@ -1,12 +1,12 @@
 import PomodoroCore
 import Testing
 
-struct DisplayTests {
+internal struct DisplayTests {
   @Test(arguments: [
-    (Duration.seconds(1500), "25:00"), (.milliseconds(59_001), "1:00"), (.seconds(9), "0:09"), (.zero, "0:00"),
+    (Duration.seconds(1_500), "25:00"), (.milliseconds(59_001), "1:00"), (.seconds(9), "0:09"), (.zero, "0:00"),
     (.seconds(-3), "0:00"),
   ])
-  func clockRoundsUpToWholeSeconds(duration: Duration, text: String) {
+  internal func clockRoundsUpToWholeSeconds(duration: Duration, text: String) {
     #expect(Display.clock(duration) == text)
   }
 
@@ -14,34 +14,37 @@ struct DisplayTests {
     (Phase.idle, nil, "Pomodoro"), (.working, Duration.seconds(600), "10:00"), (.warning, .seconds(60), "1:00"),
     (.onBreak, .seconds(299), "Break 4:59"),
   ])
-  func menuTitleShowsTimeLeft(phase: Phase, remaining: Duration?, title: String) {
+  internal func menuTitleShowsTimeLeft(phase: Phase, remaining: Duration?, title: String) {
     #expect(Display.menuTitle(phase: phase, remaining: remaining) == title)
   }
 
-  @Test func lockShowsMissedSections() {
+  @Test
+  internal func lockShowsMissedSections() {
     #expect(
       Display.lockLines(label: "Email", outcome: .missed, remaining: .seconds(300))
         == ["Break", "5:00", "Email", "Section ran out of time"])
   }
 
-  @Test func lockOmitsTheMissedLineForADoneSection() {
+  @Test
+  internal func lockOmitsTheMissedLineForADoneSection() {
     #expect(Display.lockLines(label: "Email", outcome: .done, remaining: .seconds(300)) == ["Break", "5:00", "Email"])
   }
 
   @Test(arguments: [(Duration.milliseconds(1), 1), (.seconds(60), 60), (.zero, 0), (.seconds(-5), 0)])
-  func wholeSecondsRoundsUp(duration: Duration, seconds: Int) {
+  internal func wholeSecondsRoundsUp(duration: Duration, seconds: Int) {
     #expect(Display.wholeSeconds(duration) == seconds)
   }
 
   @Test(arguments: [
-    (WarningLevel.none, nil), (.notice, "Break in 5:00. Wrap up."), (.urgent, "Break in 5:00. Save your work now."),
+    (WarningLevel.quiet, nil), (.notice, "Break in 5:00. Wrap up."), (.urgent, "Break in 5:00. Save your work now."),
     (.countdown, "Locking in 5:00"),
   ])
-  func warningTextPerLevel(level: WarningLevel, text: String?) {
+  internal func warningTextPerLevel(level: WarningLevel, text: String?) {
     #expect(Display.warningText(level, remaining: .seconds(300)) == text)
   }
 
-  @Test func checkInChoicesRunStormToSun() {
+  @Test
+  internal func checkInChoicesRunStormToSun() {
     #expect(Display.checkInChoices.map(\.score) == Array(1...8))
     #expect(Display.checkInChoices.map(\.title).first == "1 Storm")
     #expect(Display.checkInChoices.map(\.title)[3] == "4 Rain")

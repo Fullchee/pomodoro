@@ -2,50 +2,60 @@ import Foundation
 import PomodoroCore
 import Testing
 
-struct PlanTests {
-  @Test func decodesThePomoPlanJSON() throws {
+internal struct PlanTests {
+  @Test
+  internal func decodesThePomoPlanJSON() throws {
     let json = #"{"task": "Write spec", "sections": [{"label": "Outline", "minutes": 20}]}"#
     let plan = try JSONDecoder().decode(Plan.self, from: Data(json.utf8))
     #expect(plan == Plan(task: "Write spec", sections: [PlannedSection(label: "Outline", minutes: 20)]))
   }
 
   @Test(arguments: [10, 25, 45])
-  func acceptsSectionsInsideTheCap(minutes: Int) throws {
+  internal func acceptsSectionsInsideTheCap(minutes: Int) throws {
     try Plan.single(minutes: minutes).validate()
   }
 
-  @Test func rejectsAnEmptyPlan() {
+  @Test
+  internal func rejectsAnEmptyPlan() {
     #expect(throws: PlanError.noSections) { try Plan(task: "x", sections: []).validate() }
   }
 
-  @Test func rejectsASectionUnderTenMinutes() {
+  @Test
+  internal func rejectsASectionUnderTenMinutes() {
     let plan = Plan(task: "x", sections: [.init(label: "a", minutes: 20), .init(label: "b", minutes: 9)])
     #expect(throws: PlanError.sectionTooShort(index: 1, minutes: 9)) { try plan.validate() }
   }
 
-  @Test func rejectsASectionOverTheFixedCap() {
+  @Test
+  internal func rejectsASectionOverTheFixedCap() {
     #expect(throws: PlanError.sectionTooLong(index: 0, minutes: 46)) { try Plan.single(minutes: 46).validate() }
   }
 
-  @Test func rejectsABlankLabel() {
+  @Test
+  internal func rejectsABlankLabel() {
     let plan = Plan(task: "x", sections: [.init(label: "  ", minutes: 20)])
     #expect(throws: PlanError.emptyLabel(index: 0)) { try plan.validate() }
   }
 
   @Test(arguments: [nil, "", "   "])
-  func singleWithoutALabelIsUntitled(label: String?) {
+  internal func singleWithoutALabelIsUntitled(label: String?) {
     #expect(Plan.single(label: label).sections == [PlannedSection(label: "Untitled", minutes: 25)])
   }
 
-  @Test func theStormOrRainCapNamesTheFirstLongSection() throws {
-    let plan = Plan(task: "T", sections: [PlannedSection(label: "A", minutes: 25), PlannedSection(label: "B", minutes: 30)])
+  @Test
+  internal func theStormOrRainCapNamesTheFirstLongSection() throws {
+    let plan = Plan(
+      task: "T",
+      sections: [PlannedSection(label: "A", minutes: 25), PlannedSection(label: "B", minutes: 30)]
+    )
     try plan.validate(stormOrRainCap: 30)
     #expect(throws: PlanError.overStormOrRainCap(index: 1, minutes: 30, cap: 25)) {
       try plan.validate(stormOrRainCap: 25)
     }
   }
 
-  @Test func singleTrimsTheLabel() {
+  @Test
+  internal func singleTrimsTheLabel() {
     #expect(Plan.single(minutes: 15, label: " Email ").sections == [PlannedSection(label: "Email", minutes: 15)])
   }
 
@@ -59,7 +69,7 @@ struct PlanTests {
       "Section 1 is 30 min; today's newest Check-in is Storm or Rain, so sections are at most 25 min."
     ),
   ])
-  func errorsNameTheRule(error: PlanError, message: String) {
+  internal func errorsNameTheRule(error: PlanError, message: String) {
     #expect(error.description == message)
   }
 }
