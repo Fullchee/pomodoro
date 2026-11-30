@@ -7,12 +7,7 @@ on:
 
 jobs:
   test:
-    # skip until the Swift package exists on this branch
-    if: hashFiles('Package.swift') != ''
-    # match the local toolchain: swift-format output and compiler diagnostics vary by Xcode version
-    runs-on: xcode-27
-    env:
-      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@v5
       - run: swift format lint --strict --recursive --parallel Sources Tests Package.swift
@@ -20,7 +15,6 @@ jobs:
       - run: swift test
 
   swiftlint:
-    if: hashFiles('Package.swift') != ''
     runs-on: ubuntu-latest
     container: ghcr.io/realm/swiftlint:0.65.1
     steps:
