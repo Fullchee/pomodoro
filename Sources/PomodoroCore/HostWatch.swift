@@ -1,4 +1,4 @@
-public import Foundation
+import Foundation
 import Network
 import Synchronization
 import SystemConfiguration

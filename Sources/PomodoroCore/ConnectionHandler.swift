@@ -1,4 +1,4 @@
-public import Foundation
+import Foundation
 import Synchronization
 
 internal final class ConnectionHandler: NSObject, DaemonXPCProtocol, Sendable {
