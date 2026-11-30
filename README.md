@@ -76,7 +76,7 @@ Then pass it on every build: `just sign_identity="Pomodoro Local Signing" app`.
 - **Auto-start**: at any hour, when nothing is running, you've used the Mac in the last minute and the calendar shows no event now, a 25-minute section starts. It ends at least 5 minutes before the next event; with under 10 minutes to spare, nothing starts. Offline, or with the calendar unreachable, it assumes no event. For the first 5 minutes, `pomo start` or `pomo plan` can replace it; the new plan counts from the auto-start.
 - **Check-in**: the break lock shows a Storm to Sun picker (1-8) at most once every 2 hours. Skip also waits 2 hours. An answer saves a real Check-in in the Journal, with `doing` set to the section's label.
 - **Storm or Rain**: when today's newest lock-screen Check-in is Storm or Rain, sections are capped at 25 minutes: `pomo plan` and `pomo start` refuse longer ones, and auto-start runs at most 25.
-- **Calls**: when a section runs out while the mic or camera is in use, the break waits (menu bar shows `Call m:ss`). It starts when the call ends, or after 30 minutes. Dictation apps (Wispr Flow, macOS Dictation, Hex) don't count. Each hold logs the apps holding the mic.
+- **Calls**: when a section runs out while the mic or camera is in use, the break waits (menu bar shows `Call 2m`, in whole minutes). It starts when the call ends, or after 30 minutes. Dictation apps (Wispr Flow, macOS Dictation, Hex) don't count. Each hold logs the apps holding the mic.
 - **Walking away**: idle at least as long as the break ends the section as `rested`. Idle during a call never counts.
 
 ## Tamper alerts

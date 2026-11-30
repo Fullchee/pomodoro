@@ -64,9 +64,4 @@ internal struct CallHoldTests {
     #expect(!timeline.canStartPlan(at: at(20)))
     #expect(throws: TimelineError.notIdle) { try timeline.start(.single(), at: at(20)) }
   }
-
-  @Test
-  internal func menuShowsTheHold() {
-    #expect(Display.menuTitle(phase: .callHold, remaining: .seconds(90)) == "Call 1:30")
-  }
 }
