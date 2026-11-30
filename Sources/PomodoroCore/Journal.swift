@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 /// Where the daemon syncs: the Journal Worker and the Macs' Access service token. Kept in the root-owned config.
 public struct JournalConfig: Codable, Equatable, Sendable {
@@ -74,11 +74,10 @@ public enum JournalDay {
   public static let timeZone = TimeZone(identifier: "America/Toronto")!
 
   public static func of(_ date: Date) -> String {
-    var calendar = Calendar(identifier: .gregorian)
-    calendar.timeZone = timeZone
-    let parts = calendar.dateComponents([.year, .month, .day], from: date)
-    return String(format: "%04d-%02d-%02d", parts.year!, parts.month!, parts.day!)
+    date.formatted(format)
   }
+
+  private static let format = Date.ISO8601FormatStyle(timeZone: timeZone).year().month().day()
 }
 
 /// A Section that ended, kept until uploaded and for 30 days of `pomo context` history.

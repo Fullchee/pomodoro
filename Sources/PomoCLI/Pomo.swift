@@ -1,5 +1,5 @@
-import Foundation
-import PomodoroCore
+public import Foundation
+public import PomodoroCore
 
 /// `pomo`: the agent and terminal entry point. Every command prints JSON with `--json`.
 public enum Pomo {

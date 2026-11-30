@@ -1,5 +1,5 @@
 import CommonCrypto
-import Foundation
+public import Foundation
 import Security
 
 /// A salted PBKDF2-SHA256 hash of the settings password. The daemon stores it in its root-owned config,
@@ -26,15 +26,17 @@ public struct PasswordHash: Codable, Equatable, Sendable {
 
   public static func randomSalt() -> Data {
     var bytes = [UInt8](repeating: 0, count: 16)
-    precondition(SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes) == errSecSuccess)
+    // SecRandomCopyBytes writes exactly bytes.count bytes into the array.
+    precondition(unsafe SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes) == errSecSuccess)
     return Data(bytes)
   }
 
   private static func derive(_ password: String, salt: Data, iterations: Int) -> Data {
     let secret = Array(password.utf8)
     var output = [UInt8](repeating: 0, count: Int(CC_SHA256_DIGEST_LENGTH))
-    let status = salt.withUnsafeBytes { saltBytes in
-      CCKeyDerivationPBKDF(
+    // CommonCrypto reads salt.count bytes from the salt and writes output.count bytes to the output.
+    let status = unsafe salt.withUnsafeBytes { saltBytes in
+      unsafe CCKeyDerivationPBKDF(
         CCPBKDFAlgorithm(kCCPBKDF2), password, secret.count,
         saltBytes.bindMemory(to: UInt8.self).baseAddress, salt.count,
         CCPseudoRandomAlgorithm(kCCPRFHmacAlgSHA256), UInt32(iterations), &output, output.count)

@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 import Synchronization
 
 /// The daemon's XPC surface: one method carrying a JSON-encoded `DaemonRequest` and `DaemonResponse`,
@@ -12,7 +12,7 @@ public enum DaemonXPC {
   public static let machServiceName = "local.pomodoro.daemon"
 
   static func interface() -> NSXPCInterface {
-    NSXPCInterface(with: DaemonXPCProtocol.self)
+    NSXPCInterface(with: (any DaemonXPCProtocol).self)
   }
 
   static func encode(_ value: some Encodable) -> Data {
@@ -29,7 +29,8 @@ public enum LockApp {
   /// The executable behind a process id, or nil when the process is gone.
   public static func executable(of pid: pid_t) -> String? {
     var buffer = [CChar](repeating: 0, count: 4 * Int(MAXPATHLEN))
-    guard proc_pidpath(pid, &buffer, UInt32(buffer.count)) > 0 else { return nil }
+    // proc_pidpath writes at most buffer.count bytes into the buffer it is given.
+    guard unsafe proc_pidpath(pid, &buffer, UInt32(buffer.count)) > 0 else { return nil }
     return String(decoding: buffer.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self)
   }
 
@@ -124,7 +125,7 @@ public final class XPCTransport: DaemonTransport, @unchecked Sendable {
         pending.withLock { $0.take() }?.resume(with: result)
       }
       let proxy = connection.remoteObjectProxyWithErrorHandler { finish(.failure($0)) }
-      (proxy as! DaemonXPCProtocol).handle(request) { finish(.success($0)) }
+      (proxy as! any DaemonXPCProtocol).handle(request) { finish(.success($0)) }
     }
   }
 }

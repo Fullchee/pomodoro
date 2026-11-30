@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 /// What `pomo context` gives an agent to plan with: today's busy times, the mood cap and how past sections went.
 public struct PlanContext: Codable, Equatable, Sendable {

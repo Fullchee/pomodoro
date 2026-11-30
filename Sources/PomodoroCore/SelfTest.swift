@@ -1,4 +1,4 @@
-import CoreGraphics
+public import CoreGraphics
 
 public enum SelfTestFailure: Equatable, Sendable, CustomStringConvertible {
   case noScreens

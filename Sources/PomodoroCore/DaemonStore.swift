@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 /// The daemon's root-owned config: the settings, the password hash, where alerts go and the Journal's token.
 public struct DaemonConfig: Codable, Equatable, Sendable {
@@ -94,9 +94,10 @@ public enum BootSession {
   /// `kern.bootsessionuuid`: changes on every boot.
   public static func current() -> String {
     var size = 0
-    sysctlbyname("kern.bootsessionuuid", nil, &size, nil, 0)
+    // The first call reports the size; the second writes at most that many bytes into the buffer.
+    unsafe sysctlbyname("kern.bootsessionuuid", nil, &size, nil, 0)
     var buffer = [CChar](repeating: 0, count: size)
-    sysctlbyname("kern.bootsessionuuid", &buffer, &size, nil, 0)
+    unsafe sysctlbyname("kern.bootsessionuuid", &buffer, &size, nil, 0)
     return String(decoding: buffer.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self)
   }
 }

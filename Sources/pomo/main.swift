@@ -9,8 +9,9 @@ let io = Pomo.IO(
   },
   readPassword: { prompt in
     var buffer = [CChar](repeating: 0, count: 1024)
-    guard let line = readpassphrase(prompt, &buffer, buffer.count, RPP_REQUIRE_TTY) else { return nil }
-    return String(cString: line)
+    // readpassphrase writes at most buffer.count bytes and returns a pointer into the buffer.
+    guard let line = unsafe readpassphrase(prompt, &buffer, buffer.count, RPP_REQUIRE_TTY) else { return nil }
+    return unsafe String(cString: line)
   },
   out: { print($0) },
   err: { FileHandle.standardError.write(Data(($0 + "\n").utf8)) })

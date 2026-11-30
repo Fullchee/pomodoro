@@ -4,6 +4,7 @@ import CoreMediaIO
 import Foundation
 
 /// Reads `Activity` from the running Mac. Only reads device state; never opens the mic or camera.
+/// Every `unsafe` below is a CoreAudio or CoreMediaIO property read into a buffer sized by the size it reports.
 public enum SystemActivity {
   public static func read() -> Activity {
     Activity(idleSeconds: idleSeconds(), call: callReading())
@@ -32,9 +33,9 @@ public enum SystemActivity {
   ) -> [AudioObjectID]? {
     var property = address(selector, scope: kAudioObjectPropertyScopeGlobal)
     var size: UInt32 = 0
-    guard AudioObjectGetPropertyDataSize(object, &property, 0, nil, &size) == noErr else { return nil }
+    guard unsafe AudioObjectGetPropertyDataSize(object, &property, 0, nil, &size) == noErr else { return nil }
     var ids = [AudioObjectID](repeating: 0, count: Int(size) / MemoryLayout<AudioObjectID>.size)
-    guard AudioObjectGetPropertyData(object, &property, 0, nil, &size, &ids) == noErr else { return nil }
+    guard unsafe AudioObjectGetPropertyData(object, &property, 0, nil, &size, &ids) == noErr else { return nil }
     return ids
   }
 
@@ -42,14 +43,14 @@ public enum SystemActivity {
     var property = address(selector, scope: kAudioObjectPropertyScopeGlobal)
     var value: UInt32 = 0
     var size = UInt32(MemoryLayout<UInt32>.size)
-    guard AudioObjectGetPropertyData(object, &property, 0, nil, &size, &value) == noErr else { return nil }
+    guard unsafe AudioObjectGetPropertyData(object, &property, 0, nil, &size, &value) == noErr else { return nil }
     return value
   }
 
   private static func hasInput(_ device: AudioObjectID) -> Bool {
     var property = address(kAudioDevicePropertyStreams, scope: kAudioObjectPropertyScopeInput)
     var size: UInt32 = 0
-    return AudioObjectGetPropertyDataSize(device, &property, 0, nil, &size) == noErr && size > 0
+    return unsafe AudioObjectGetPropertyDataSize(device, &property, 0, nil, &size) == noErr && size > 0
   }
 
   static func micInUse() -> Bool {
@@ -67,9 +68,9 @@ public enum SystemActivity {
   private static func processName(_ process: AudioObjectID) -> String {
     var property = address(kAudioProcessPropertyBundleID, scope: kAudioObjectPropertyScopeGlobal)
     var name: Unmanaged<CFString>?
-    var size = UInt32(MemoryLayout<Unmanaged<CFString>?>.size)
-    if AudioObjectGetPropertyData(process, &property, 0, nil, &size, &name) == noErr,
-      let bundleID = name?.takeRetainedValue() as String?, !bundleID.isEmpty
+    var size = UInt32(unsafe MemoryLayout<Unmanaged<CFString>?>.size)
+    if unsafe AudioObjectGetPropertyData(process, &property, 0, nil, &size, &name) == noErr,
+      let bundleID = unsafe name?.takeRetainedValue() as String?, !bundleID.isEmpty
     {
       return bundleID
     }
@@ -85,10 +86,10 @@ public enum SystemActivity {
       mElement: CMIOObjectPropertyElement(kCMIOObjectPropertyElementMain))
     let system = CMIOObjectID(kCMIOObjectSystemObject)
     var size: UInt32 = 0
-    guard CMIOObjectGetPropertyDataSize(system, &devices, 0, nil, &size) == noErr else { return false }
+    guard unsafe CMIOObjectGetPropertyDataSize(system, &devices, 0, nil, &size) == noErr else { return false }
     var ids = [CMIOObjectID](repeating: 0, count: Int(size) / MemoryLayout<CMIOObjectID>.size)
     var used: UInt32 = 0
-    guard CMIOObjectGetPropertyData(system, &devices, 0, nil, size, &used, &ids) == noErr else { return false }
+    guard unsafe CMIOObjectGetPropertyData(system, &devices, 0, nil, size, &used, &ids) == noErr else { return false }
     return ids.contains { camera in
       var running = CMIOObjectPropertyAddress(
         mSelector: CMIOObjectPropertySelector(kCMIODevicePropertyDeviceIsRunningSomewhere),
@@ -97,7 +98,7 @@ public enum SystemActivity {
       var value: UInt32 = 0
       var read: UInt32 = 0
       let size = UInt32(MemoryLayout<UInt32>.size)
-      return CMIOObjectGetPropertyData(camera, &running, 0, nil, size, &read, &value) == noErr && value != 0
+      return unsafe CMIOObjectGetPropertyData(camera, &running, 0, nil, size, &read, &value) == noErr && value != 0
     }
   }
 }

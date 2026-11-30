@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 /// Where the daemon sends alerts. Set by the holder with `pomo settings set-alerts`; the ntfy topic is the secret.
 public struct AlertConfig: Codable, Equatable, Sendable {

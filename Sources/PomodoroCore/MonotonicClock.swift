@@ -46,7 +46,8 @@ public struct MachContinuousClock: MonotonicClock {
 
   public init() {
     var info = mach_timebase_info_data_t()
-    mach_timebase_info(&info)
+    // mach_timebase_info only fills the struct passed in.
+    unsafe mach_timebase_info(&info)
     numer = Int64(info.numer)
     denom = Int64(info.denom)
   }

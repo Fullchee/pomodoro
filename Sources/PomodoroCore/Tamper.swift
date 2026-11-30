@@ -1,5 +1,5 @@
 import CryptoKit
-import Foundation
+public import Foundation
 import SQLite3
 import Synchronization
 
@@ -90,13 +90,14 @@ public enum TamperLogError: Error, Equatable {
   case sqlite(String)
 }
 
-/// Append-only SQLite log, root-owned and readable by me. SQL triggers refuse updates and deletes,
+/// Append-only SQLite log, root-owned and readable by me.
+/// Every `unsafe` below is a SQLite C call on the handle this class opens in init and closes in deinit. SQL triggers refuse updates and deletes,
 /// and each row hashes the one before, so an edit by hand breaks the chain.
 public final class TamperLog: Sendable {
   public static let fileName = "tamper.sqlite"
 
-  private struct Connection: @unchecked Sendable {
-    // Only touched inside the mutex.
+  // The handle is only touched inside the mutex and lives until deinit closes it.
+  @safe private struct Connection: @unchecked Sendable {
     let handle: OpaquePointer
   }
 
@@ -105,12 +106,12 @@ public final class TamperLog: Sendable {
   public init(url: URL) throws(TamperLogError) {
     var handle: OpaquePointer?
     let flags = SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE | SQLITE_OPEN_FULLMUTEX
-    guard sqlite3_open_v2(url.path, &handle, flags, nil) == SQLITE_OK, let handle else {
-      let message = handle.map { String(cString: sqlite3_errmsg($0)) } ?? "out of memory"
-      sqlite3_close(handle)
+    guard unsafe sqlite3_open_v2(url.path, &handle, flags, nil) == SQLITE_OK, let handle = unsafe handle else {
+      let message = unsafe handle.map { unsafe String(cString: sqlite3_errmsg($0)) } ?? "out of memory"
+      unsafe sqlite3_close(handle)
       throw .sqlite(message)
     }
-    connection = Mutex(Connection(handle: handle))
+    connection = unsafe Mutex(Connection(handle: handle))
     try execute(
       """
       CREATE TABLE IF NOT EXISTS tamper_events (
@@ -133,24 +134,24 @@ public final class TamperLog: Sendable {
   }
 
   deinit {
-    connection.withLock { _ = sqlite3_close($0.handle) }
+    connection.withLock { _ = unsafe sqlite3_close($0.handle) }
   }
 
   public func append(_ record: TamperRecord) throws(TamperLogError) {
     let previous = try rows().last?.hash ?? ""
     let at = Self.timestamp(record.at)
     let hash = Self.hash(previous: previous, at: at, record: record)
-    try withStatement(
+    try unsafe withStatement(
       "INSERT INTO tamper_events (at, trigger, detail, counted, penalty_minutes, prev_hash, hash) VALUES (?,?,?,?,?,?,?)"
     ) { statement in
-      sqlite3_bind_text(statement, 1, at, -1, Self.transient)
-      sqlite3_bind_int(statement, 2, Int32(record.trigger))
-      sqlite3_bind_text(statement, 3, record.detail, -1, Self.transient)
-      sqlite3_bind_int(statement, 4, record.counted ? 1 : 0)
-      sqlite3_bind_int(statement, 5, Int32(record.penaltyMinutes))
-      sqlite3_bind_text(statement, 6, previous, -1, Self.transient)
-      sqlite3_bind_text(statement, 7, hash, -1, Self.transient)
-      return sqlite3_step(statement) == SQLITE_DONE
+      unsafe sqlite3_bind_text(statement, 1, at, -1, Self.transient)
+      unsafe sqlite3_bind_int(statement, 2, Int32(record.trigger))
+      unsafe sqlite3_bind_text(statement, 3, record.detail, -1, Self.transient)
+      unsafe sqlite3_bind_int(statement, 4, record.counted ? 1 : 0)
+      unsafe sqlite3_bind_int(statement, 5, Int32(record.penaltyMinutes))
+      unsafe sqlite3_bind_text(statement, 6, previous, -1, Self.transient)
+      unsafe sqlite3_bind_text(statement, 7, hash, -1, Self.transient)
+      return unsafe sqlite3_step(statement) == SQLITE_DONE
     }
   }
 
@@ -174,9 +175,9 @@ public final class TamperLog: Sendable {
   func execute(_ sql: String) throws(TamperLogError) {
     try connection.withLock { (connection) throws(TamperLogError) in
       var error: UnsafeMutablePointer<CChar>?
-      guard sqlite3_exec(connection.handle, sql, nil, nil, &error) == SQLITE_OK else {
-        let message = error.map { String(cString: $0) } ?? "unknown error"
-        sqlite3_free(error)
+      guard unsafe sqlite3_exec(connection.handle, sql, nil, nil, &error) == SQLITE_OK else {
+        let message = unsafe error.map { unsafe String(cString: $0) } ?? "unknown error"
+        unsafe sqlite3_free(error)
         throw .sqlite(message)
       }
     }
@@ -192,16 +193,17 @@ public final class TamperLog: Sendable {
 
   private func rows() throws(TamperLogError) -> [Row] {
     var rows: [Row] = []
-    try withStatement(
+    try unsafe withStatement(
       "SELECT at, trigger, detail, counted, penalty_minutes, prev_hash, hash FROM tamper_events ORDER BY id"
     ) { statement in
       while true {
-        switch sqlite3_step(statement) {
+        switch unsafe sqlite3_step(statement) {
         case SQLITE_ROW:
-          let text = { (column: Int32) in String(cString: sqlite3_column_text(statement, column)) }
+          let text = { (column: Int32) in unsafe String(cString: sqlite3_column_text(statement, column)) }
           let record = TamperRecord(
-            at: Self.date(text(0)), trigger: Int(sqlite3_column_int(statement, 1)), detail: text(2),
-            counted: sqlite3_column_int(statement, 3) != 0, penaltyMinutes: Int(sqlite3_column_int(statement, 4)))
+            at: Self.date(text(0)), trigger: Int(unsafe sqlite3_column_int(statement, 1)), detail: text(2),
+            counted: unsafe sqlite3_column_int(statement, 3) != 0,
+            penaltyMinutes: Int(unsafe sqlite3_column_int(statement, 4)))
           rows.append(Row(at: text(0), record: record, previousHash: text(5), hash: text(6)))
         case SQLITE_DONE:
           return true
@@ -216,15 +218,18 @@ public final class TamperLog: Sendable {
   private func withStatement(_ sql: String, _ body: (OpaquePointer) -> Bool) throws(TamperLogError) {
     try connection.withLock { (connection) throws(TamperLogError) in
       var statement: OpaquePointer?
-      guard sqlite3_prepare_v2(connection.handle, sql, -1, &statement, nil) == SQLITE_OK, let statement else {
-        throw .sqlite(String(cString: sqlite3_errmsg(connection.handle)))
+      guard unsafe sqlite3_prepare_v2(connection.handle, sql, -1, &statement, nil) == SQLITE_OK,
+        let statement = unsafe statement
+      else {
+        throw .sqlite(unsafe String(cString: sqlite3_errmsg(connection.handle)))
       }
-      defer { sqlite3_finalize(statement) }
-      guard body(statement) else { throw .sqlite(String(cString: sqlite3_errmsg(connection.handle))) }
+      defer { unsafe sqlite3_finalize(statement) }
+      guard unsafe body(statement) else { throw .sqlite(unsafe String(cString: sqlite3_errmsg(connection.handle))) }
     }
   }
 
-  private static let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
+  // SQLITE_TRANSIENT is a C macro Swift cannot import: the sentinel -1 tells SQLite to copy the bound text.
+  private static let transient = unsafe unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
   private static let format = Date.ISO8601FormatStyle(includingFractionalSeconds: true)
 
@@ -237,8 +242,13 @@ public final class TamperLog: Sendable {
     (try? format.parse(text)) ?? .distantPast
   }
 
+  private static func hex(_ byte: UInt8) -> String {
+    let digits = String(byte, radix: 16)
+    return byte < 0x10 ? "0" + digits : digits
+  }
+
   private static func hash(previous: String, at: String, record: TamperRecord) -> String {
     let fields = [previous, at, "\(record.trigger)", record.detail, "\(record.counted)", "\(record.penaltyMinutes)"]
-    return SHA256.hash(data: Data(fields.joined(separator: "\u{1F}").utf8)).map { String(format: "%02x", $0) }.joined()
+    return SHA256.hash(data: Data(fields.joined(separator: "\u{1F}").utf8)).map(Self.hex).joined()
   }
 }
