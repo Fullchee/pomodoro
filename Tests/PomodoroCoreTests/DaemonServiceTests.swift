@@ -242,6 +242,16 @@ struct DaemonRestartTests {
     #expect(await second.status()?.phase == .idle)
   }
 
+  @Test func shortSleepsBeforeAndAfterARestartStayApart() async throws {
+    let first = try Harness()
+    _ = await first.cli(.start(minutes: 25, label: "Keep"))
+    first.fakeClock.sleep(for: .seconds(3 * 60))
+    #expect(await first.status()?.phase == .working)
+    let second = try Harness(store: first.store, clock: first.fakeClock)
+    first.fakeClock.sleep(for: .seconds(3 * 60))
+    #expect(await second.status()?.phase == .working)
+  }
+
   @Test func rebootDuringABreakIsTrigger5() async throws {
     let first = try Harness()
     _ = await first.app(.attachApp(.quiet))

@@ -199,7 +199,8 @@ public final class DaemonService: Sendable {
     let activity = freshActivity(state)
     let inCall = activity?.report.call.isCall ?? false
     var events: [TimelineEvent]
-    if slept >= Self.minimumSleep {
+    let didSleep = slept >= Self.minimumSleep
+    if didSleep {
       events = state.timeline.systemSlept(from: now - slept, to: now)
       state.pings.wokeUp()
     } else {
@@ -213,6 +214,8 @@ public final class DaemonService: Sendable {
       log(.callHeld(activity.report.call))
     }
     record(events, in: &state)
+    // A restart replays sleep since the saved total, so an unsaved short sleep would join the next one.
+    if didSleep, events.isEmpty { saveTimeline(state) }
   }
 
   /// Idle and active with no section: start the default section. The calendar arrives in M5, so "no event now".
