@@ -1,0 +1,34 @@
+import PomodoroCore
+import Testing
+
+internal struct LockKeyFilterTypingTests {
+  @Test(arguments: [Int64(0x00), 0x0C, 0x31, 0x24, 0x33, 0x30, 0x4C])
+  internal func typingKeysPassWhileTheIntentionFieldShows(code: Int64) {
+    #expect(LockKeyFilter.allows(.key(code: code), typing: true))
+    #expect(LockKeyFilter.allows(.key(code: code, modifiers: .shift), typing: true))
+  }
+
+  @Test(arguments: [KeyModifiers.command, .control, .option, .function, [.command, .shift]])
+  internal func shortcutsStayDroppedWhileTyping(modifiers: KeyModifiers) {
+    #expect(!LockKeyFilter.allows(.key(code: 0x31, modifiers: modifiers), typing: true))
+  }
+
+  @Test(arguments: [Int64(0x35), 0x7A, 0x60])
+  internal func escapeAndFunctionKeysStayDroppedWhileTyping(code: Int64) {
+    #expect(!LockKeyFilter.allows(.key(code: code), typing: true))
+  }
+
+  @Test(arguments: [Int64(0x7B), 0x7C, 0x7D, 0x7E, 0x75])
+  internal func arrowsPassWithTheFnFlagMacOSAdds(code: Int64) {
+    #expect(LockKeyFilter.allows(.key(code: code, modifiers: .function), typing: true))
+    #expect(!LockKeyFilter.allows(.key(code: code, modifiers: .command), typing: true))
+  }
+
+  @Test
+  internal func onlyShiftChangesPassWhileTyping() {
+    #expect(LockKeyFilter.allows(.modifiersChanged(.shift), typing: true))
+    #expect(LockKeyFilter.allows(.modifiersChanged([]), typing: true))
+    #expect(!LockKeyFilter.allows(.modifiersChanged(.function), typing: true))
+    #expect(!LockKeyFilter.allows(.modifiersChanged(.command), typing: true))
+  }
+}

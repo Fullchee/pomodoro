@@ -17,6 +17,8 @@ Confirmed 2026-11-29 in an interview. Research behind it: [macos-break-blocker.m
 - **Agent plans**: an agent splits a task into logical sections, checks my calendar to plan around meetings, and starts the plan through a CLI. It can't change settings, extend a section or touch a break.
 - **No extensions**: when a section runs out, the lock comes down on time and the section counts as missed. After the break, the agent re-plans the rest.
 - **Early finish**: finishing a section early starts its break early.
+- **Intention**: every break asks for the next session's intention, prefilled with the plan's next label. The break can't end until I enter one; past its time, the lock holds until I do. The intention labels the next session. I can change it mid-session from the menu bar.
+- **Review**: the break lock asks "Did you do it?" (Yes, Partly, No) about the section just ended. It's optional and goes to the Journal.
 - **Breaks**: 5 minutes after sections up to 30 minutes, 10 minutes after longer ones. Sleep counts as break time (monotonic `mach_continuous_time`), and closing the lid sends no alert.
 - **Storm or Rain**: when the Day's newest Check-in is Rain or Storm, the agent caps sections at 25 minutes.
 - **Warning**: 5 minutes before each lock, getting stronger at 1 minute and ending in a 10-second countdown.

@@ -40,6 +40,7 @@ internal struct DaemonTamperPenaltyTests {
     #expect(await daemon.status()?.section?.breakMinutes == 10)
     _ = await daemon.cli(.done)
     #expect(await daemon.status()?.remainingSeconds == 600)
+    _ = await daemon.app(.setIntention("Next"))
     daemon.fakeClock.advance(by: .seconds(600))
     _ = await daemon.cli(.start(minutes: 10, label: nil))
     #expect(await daemon.status()?.section?.breakMinutes == 5)

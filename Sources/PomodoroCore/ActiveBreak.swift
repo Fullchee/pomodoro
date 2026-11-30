@@ -10,6 +10,12 @@ public struct ActiveBreak: Codable, Equatable, Sendable {
   public var startedAt: MonotonicInstant
   /// When the break ends.
   public var endsAt: MonotonicInstant
+  /// The next section's label.
+  ///
+  /// The break holds past `endsAt` until it's set.
+  public var intention: String?
+  /// The answer to "Did you do it?"; nil until answered.
+  public var review: SectionReview?
 
   /// The section this break follows.
   public var section: PlannedSection { plan.sections[index] }

@@ -52,6 +52,6 @@ internal struct LockKeyFilterTests {
 
   @Test
   internal func modifierChangesAreDropped() {
-    #expect(!LockKeyFilter.allows(.modifiersChanged))
+    #expect(!LockKeyFilter.allows(.modifiersChanged()))
   }
 }

@@ -87,6 +87,7 @@ internal struct TimelineTests {
   internal func breakEndingStartsTheNextSection() throws {
     var timeline = try startedTimeline()
     _ = timeline.advance(to: instant(minutes: 20))
+    _ = try timeline.setIntention("Edit", at: instant(minutes: 21))
     let events = timeline.advance(to: instant(minutes: 25))
     #expect(
       events == [
@@ -98,7 +99,10 @@ internal struct TimelineTests {
   @Test
   internal func longSectionGetsATenMinuteBreakThenIdle() throws {
     var timeline = try startedTimeline()
+    _ = timeline.advance(to: instant(minutes: 20))
+    _ = try timeline.setIntention("Edit", at: instant(minutes: 21))
     _ = timeline.advance(to: instant(minutes: 65))
+    _ = try timeline.setIntention("Rest", at: instant(minutes: 66))
     let events = timeline.advance(to: instant(minutes: 75))
     #expect(events.last == .breakEnded(at: instant(minutes: 75)))
     #expect(timeline.state == .idle)
@@ -107,8 +111,11 @@ internal struct TimelineTests {
   @Test
   internal func catchesUpEveryDeadlineInOneAdvance() throws {
     var timeline = try startedTimeline()
+    _ = timeline.advance(to: instant(minutes: 20))
+    _ = try timeline.setIntention("Edit", at: instant(minutes: 21))
     _ = timeline.advance(to: instant(minutes: 200))
-    #expect(timeline.state == .idle)
+    #expect(timeline.phase(at: instant(minutes: 200)) == .onBreak)
+    #expect(timeline.remaining(at: instant(minutes: 200)) == .zero)
   }
 
   @Test(arguments: [(0.0, Phase.working), (14.9, .working), (15.0, .warning), (19.0, .warning)])
@@ -156,6 +163,7 @@ internal struct TimelineTests {
   internal func sleepDuringABreakCountsAsBreakTime() throws {
     var timeline = try startedTimeline()
     _ = timeline.advance(to: instant(minutes: 20))
+    _ = try timeline.setIntention("Edit", at: instant(minutes: 20))
     _ = timeline.systemSlept(from: instant(minutes: 21), to: instant(minutes: 26))
     #expect(timeline.phase(at: instant(minutes: 26)) == .working)
   }
@@ -164,6 +172,7 @@ internal struct TimelineTests {
   internal func breakEndingInSleepStartsTheNextSectionOnWake() throws {
     var timeline = try startedTimeline()
     _ = timeline.advance(to: instant(minutes: 20))
+    _ = try timeline.setIntention("Edit", at: instant(minutes: 20))
     let events = timeline.systemSlept(from: instant(minutes: 21), to: instant(minutes: 50))
     #expect(
       events == [
@@ -172,6 +181,16 @@ internal struct TimelineTests {
       ]
     )
     #expect(timeline.remaining(at: instant(minutes: 50)) == .seconds(Int64(kEditMinutes * 60)))
+  }
+
+  @Test
+  internal func breakEndingInSleepWithNoIntentionHoldsTheLockOnWake() throws {
+    var timeline = try startedTimeline()
+    _ = timeline.advance(to: instant(minutes: 20))
+    #expect(timeline.systemSlept(from: instant(minutes: 21), to: instant(minutes: 50)).isEmpty)
+    #expect(timeline.phase(at: instant(minutes: 50)) == .onBreak)
+    let events = try timeline.setIntention("Edit", at: instant(minutes: 51))
+    #expect(events.last == .sectionStarted(label: "Edit", minutes: kEditMinutes, at: instant(minutes: 51)))
   }
 
   @Test
@@ -190,6 +209,7 @@ internal struct TimelineTests {
     _ = try timeline.start(.single(minutes: 10), at: clock.now)
     clock.advance(by: .seconds(10 * 60))
     _ = timeline.advance(to: clock.now)
+    _ = try timeline.setIntention("Next", at: clock.now)
     let asleep = clock.now
     clock.advance(by: .seconds(3_600))
     _ = timeline.systemSlept(from: asleep, to: clock.now)

@@ -58,9 +58,20 @@ internal struct PomoTests {
     )
     #expect(await terminal.run("plan", "plan.json") == 0)
     #expect(terminal.out == "Working on A (1 of 3, task M2): 20:00 left. Then a 5 min break.")
-    terminal.clock.advance(by: .seconds(25 * 60))
+    terminal.clock.advance(by: .seconds(20 * 60))
+    _ = terminal.service.handle(.setIntention("B"), from: 0)
+    terminal.clock.advance(by: .seconds(5 * 60))
     _ = await terminal.run("status")
     #expect(terminal.out.hasPrefix("Working on B (2 of 3"))
+  }
+
+  @Test
+  internal func statusSaysTheLockWaitsForAnIntention() async throws {
+    let terminal = try Terminal()
+    #expect(await terminal.run("start", "--minutes", "10") == 0)
+    terminal.clock.advance(by: .seconds(30 * 60))
+    _ = await terminal.run("status")
+    #expect(terminal.out.hasSuffix("time is up. The lock waits for your next intention."))
   }
 
   @Test

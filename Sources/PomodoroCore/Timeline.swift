@@ -1,3 +1,5 @@
+import Foundation
+
 /// The state model.
 ///
 /// No transition adds time to a section or shortens a break.
@@ -8,14 +10,17 @@ public struct Timeline: Codable, Equatable, Sendable {
   public private(set) var state: TimelineState = .idle
   /// Tamper penalty waiting for the next break, capped by the rules.
   public private(set) var penalty: Duration
+  /// An intention set after a plan's last section, waiting to label the next manual or auto-started section.
+  public private(set) var pendingIntention: String?
 
   /// The waiting tamper penalty in whole minutes.
   public var penaltyMinutes: Int { Int(penalty.components.seconds) / TimeUnits.secondsPerMinute }
 
-  /// Creates an idle timeline with the given settings and penalty.
-  public init(rules: Rules = Rules(), penalty: Duration = .zero) {
+  /// Creates an idle timeline with the given settings, penalty and waiting intention.
+  public init(rules: Rules = Rules(), penalty: Duration = .zero, pendingIntention: String? = nil) {
     self.rules = rules
     self.penalty = penalty
+    self.pendingIntention = pendingIntention
   }
 
   /// Decodes a timeline, including one saved before tamper penalties existed.
@@ -26,6 +31,7 @@ public struct Timeline: Codable, Equatable, Sendable {
     rules = try container.decode(Rules.self, forKey: .rules)
     state = try container.decode(TimelineState.self, forKey: .state)
     penalty = try container.decodeIfPresent(Duration.self, forKey: .penalty) ?? .zero
+    pendingIntention = try container.decodeIfPresent(String.self, forKey: .pendingIntention)
   }
 
   /// Starts a plan when idle, or in place of an auto-started section still in its takeover window.
@@ -52,7 +58,68 @@ public struct Timeline: Codable, Equatable, Sendable {
     } catch {
       throw .invalidPlan(error)
     }
-    return events + [startSection(plan, index: 0, autoStarted: autoStarted, at: startAt)]
+    let labelled = labelledByPendingIntention(plan)
+    pendingIntention = nil
+    return events + [startSection(labelled, index: 0, autoStarted: autoStarted, at: startAt)]
+  }
+
+  /// An agent's plan names its own sections; only an untitled manual or auto-started section takes the intention.
+  private func labelledByPendingIntention(_ plan: Plan) -> Plan {
+    guard let pendingIntention, plan.sections.count == 1, plan.sections[0].label == Plan.untitled else {
+      return plan
+    }
+    return .single(minutes: plan.sections[0].minutes, label: pendingIntention)
+  }
+
+  /// Sets what the next section is for, or renames the running one.
+  ///
+  /// On a break whose time is up, this ends the break now: the break never ends without an intention.
+  public mutating func setIntention(_ text: String, at now: MonotonicInstant) throws(TimelineError) -> [TimelineEvent] {
+    let intention = text.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !intention.isEmpty else {
+      throw .emptyIntention
+    }
+    switch state {
+    case .idle:
+      pendingIntention = intention
+      return [.intentionSet(intention, at: now)]
+
+    case .working(let active):
+      let (renamed, event) = relabel(active, to: intention, at: now)
+      state = .working(renamed)
+      return [event]
+
+    case .callHold(let active):
+      let (renamed, event) = relabel(active, to: intention, at: now)
+      state = .callHold(renamed)
+      return [event]
+
+    case .onBreak(var rest):
+      rest.intention = intention
+      state = .onBreak(rest)
+      let set = TimelineEvent.intentionSet(intention, at: now)
+      return rest.endsAt <= now ? [set] + endBreak(rest, endedAt: now, nextSectionAt: now) : [set]
+    }
+  }
+
+  private func relabel(
+    _ active: ActiveSection, to label: String, at now: MonotonicInstant
+  ) -> (ActiveSection, TimelineEvent) {
+    var renamed = active
+    renamed.plan.sections[active.index].label = label
+    return (renamed, .relabeled(from: active.section.label, to: label, at: now))
+  }
+
+  /// The break lock's "Did you do it?", answered once per break.
+  public mutating func review(
+    _ review: SectionReview, at now: MonotonicInstant
+  ) throws(TimelineError) -> [TimelineEvent] {
+    guard case .onBreak(var rest) = state, rest.review == nil else {
+      throw .reviewNotDue
+    }
+    rest.review = review
+    state = .onBreak(rest)
+    return [.reviewed(label: rest.section.label, review: review, at: now)]
   }
 
   /// true when a plan may replace the running section now.
@@ -115,8 +182,8 @@ public struct Timeline: Codable, Equatable, Sendable {
           return events
         }
 
-      case .onBreak(let rest) where rest.endsAt <= now:
-        events += endBreak(rest, nextSectionAt: rest.endsAt)
+      case .onBreak(let rest) where rest.endsAt <= now && rest.intention != nil:
+        events += endBreak(rest, endedAt: rest.endsAt, nextSectionAt: rest.endsAt)
 
       default:
         return events
@@ -134,8 +201,8 @@ public struct Timeline: Codable, Equatable, Sendable {
     case .working(let active) where awake - asleep >= breakLength(afterSectionMinutes: active.section.minutes):
       events += rest(active, at: asleep)
 
-    case .onBreak(let rest) where rest.endsAt <= awake:
-      events += endBreak(rest, nextSectionAt: awake)
+    case .onBreak(let rest) where rest.endsAt <= awake && rest.intention != nil:
+      events += endBreak(rest, endedAt: rest.endsAt, nextSectionAt: awake)
 
     default:
       break
@@ -242,12 +309,18 @@ public struct Timeline: Codable, Equatable, Sendable {
     ]
   }
 
-  private mutating func endBreak(_ rest: ActiveBreak, nextSectionAt start: MonotonicInstant) -> [TimelineEvent] {
+  /// The intention names the next section; after a plan's last section it waits for the next start.
+  private mutating func endBreak(
+    _ rest: ActiveBreak, endedAt end: MonotonicInstant, nextSectionAt start: MonotonicInstant
+  ) -> [TimelineEvent] {
     let next = rest.index + 1
     guard next < rest.plan.sections.count else {
       state = .idle
-      return [.breakEnded(at: rest.endsAt)]
+      pendingIntention = rest.intention
+      return [.breakEnded(at: end)]
     }
-    return [.breakEnded(at: rest.endsAt), startSection(rest.plan, index: next, autoStarted: false, at: start)]
+    var plan = rest.plan
+    if let intention = rest.intention { plan.sections[next].label = intention }
+    return [.breakEnded(at: end), startSection(plan, index: next, autoStarted: false, at: start)]
   }
 }

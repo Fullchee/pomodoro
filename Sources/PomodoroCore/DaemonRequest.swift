@@ -15,7 +15,13 @@ public enum DaemonRequest: Codable, Equatable, Sendable {
   case done
   case plan(Plan)
   case report(AppReport)
+  /// The break lock's "Did you do it?" about the section the break follows.
+  case review(SectionReview)
   case setAlerts(AlertConfig, password: String)
+  /// Labels the next section from the break lock or while idle, or renames the running one.
+  ///
+  /// Ends a break whose time is up.
+  case setIntention(String)
   /// The Journal URL and the Access service token; nil turns sync off.
   case setJournal(JournalConfig?, password: String)
   /// Set once by the holder; changing it later needs the current password.

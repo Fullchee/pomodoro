@@ -22,6 +22,7 @@ internal final class LockController {
   private var checkInShown = false
   private let tap = KeyTap()
   private let picker = CheckInPicker()
+  private let prompt = IntentionPrompt()
   private var selfTestRun = 0
   private var selfTestCompletions: [@MainActor ([SelfTestFailure]) -> Void] = []
   private var observers: [any NSObjectProtocol] = []
@@ -40,6 +41,17 @@ internal final class LockController {
   internal var onCheckIn: (Int?) -> Void {
     get { picker.onPick }
     set { picker.onPick = newValue }
+  }
+
+  /// The next section's intention, typed on the lock.
+  internal var onIntention: (String) -> Void {
+    get { prompt.onIntention }
+    set { prompt.onIntention = newValue }
+  }
+  /// The answer to "Did you do it?".
+  internal var onReview: (SectionReview) -> Void {
+    get { prompt.onReview }
+    set { prompt.onReview = newValue }
   }
 
   internal init() {
@@ -81,11 +93,21 @@ internal final class LockController {
     }
   }
 
+  /// `review` is the section to ask "Did you do it?" about, or nil once answered.
+  internal func showPrompts(review: String?, intentionDue: Bool, prefill: String?) {
+    let wasAsking = prompt.isAskingForIntention
+    prompt.show(review: review, intentionDue: intentionDue, prefill: prefill)
+    unsafe KeyTap.typing = prompt.isAskingForIntention
+    if prompt.isAskingForIntention, !wasAsking { focusPrompt() }
+  }
+
   internal func unlock() {
     guard isLocked else {
       return
     }
     isLocked = false
+    unsafe KeyTap.typing = false
+    prompt.show(review: nil, intentionDue: false, prefill: nil)
     tap.stop()
     removeShields()
     NSApp.presentationOptions = []
@@ -151,7 +173,17 @@ internal final class LockController {
     for window in windows {
       window.makeKeyAndOrderFront(nil)
     }
+    focusPrompt()
     applyKiosk()
+  }
+
+  /// The prompt sits on the first shield, so that window must be key for typing to reach the field.
+  private func focusPrompt() {
+    guard isLocked, let window = windows.first else {
+      return
+    }
+    window.makeKeyAndOrderFront(nil)
+    if prompt.isAskingForIntention { window.makeFirstResponder(prompt.field) }
   }
 
   private func buildShields(visible: Bool) {
@@ -168,7 +200,7 @@ internal final class LockController {
       )
       window.isReleasedWhenClosed = false
       if visible {
-        lineFields.append(addLines(to: window))
+        lineFields.append(addLines(to: window, withPrompt: windows.isEmpty))
         window.setFrame(screen.frame, display: true)
         window.makeKeyAndOrderFront(nil)
       } else {
@@ -180,6 +212,7 @@ internal final class LockController {
       windows.append(window)
     }
     update(lines: lines)
+    focusPrompt()
   }
 
   private func removeShields() {
@@ -191,7 +224,7 @@ internal final class LockController {
     checkInRows = []
   }
 
-  private func addLines(to window: NSWindow) -> [NSTextField] {
+  private func addLines(to window: NSWindow, withPrompt: Bool) -> [NSTextField] {
     let sizes = [Self.headingFontSize, Self.timerFontSize, Self.detailFontSize, Self.noteFontSize]
     let fields = sizes.map { size in
       let field = NSTextField(labelWithString: "")
@@ -205,7 +238,8 @@ internal final class LockController {
     let checkIn = picker.makeRow()
     checkIn.isHidden = !checkInShown
     checkInRows.append(checkIn)
-    let stack = NSStackView(views: fields + [checkIn])
+    let prompts: [NSView] = withPrompt ? [prompt.reviewRow, prompt.intentionRow] : []
+    let stack = NSStackView(views: fields + [checkIn] + prompts)
     stack.orientation = .vertical
     stack.alignment = .centerX
     stack.spacing = Self.lineSpacing

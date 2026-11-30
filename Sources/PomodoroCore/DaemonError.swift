@@ -3,6 +3,7 @@ public enum DaemonError: Error, Codable, Equatable, Sendable, CustomStringConver
   case badRequest(String)
   case checkInNotDue
   case configLost
+  case emptyIntention
   case emptyPassword
   case invalidAlertURL(String)
   case invalidJournal(String)
@@ -14,6 +15,7 @@ public enum DaemonError: Error, Codable, Equatable, Sendable, CustomStringConver
   case notWorking
   case onBreak
   case passwordNotSet
+  case reviewNotDue
   case unreachable(String)
   case wrongPassword
 
@@ -62,6 +64,12 @@ public enum DaemonError: Error, Codable, Equatable, Sendable, CustomStringConver
 
     case .checkInNotDue:
       "No Check-in is due: it shows on the break lock at most once every few hours."
+
+    case .emptyIntention:
+      "An intention can't be empty."
+
+    case .reviewNotDue:
+      "\"Did you do it?\" is answered once, on the break lock."
 
     case .invalidScore(let score):
       "A Check-in score is 1-8, Storm to Sun: \(score)"

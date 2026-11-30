@@ -106,6 +106,11 @@ public struct JournalSync: Codable, Equatable, Sendable {
     if outcome == .rested { log("rested", detail: section.label, at: at) }
   }
 
+  /// The section goes up under the label it ends with.
+  internal mutating func relabelOpenSection(_ label: String) {
+    open?.label = label
+  }
+
   /// A plan took over an auto-started section: that section never happened, and its claim never went out.
   internal mutating func openSectionReplaced(at: Date) {
     guard let section = open else {
