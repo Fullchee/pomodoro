@@ -1,3 +1,4 @@
 .build/
 build/
 .swiftpm/
+.impeccable/hook.cache.json
