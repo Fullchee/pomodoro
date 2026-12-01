@@ -21,4 +21,9 @@ internal struct ScreenLockTests {
   internal func anUnknownAppIsAnEscape() {
     #expect(!ScreenLock.tookFront(frontmost: nil, sessionLocked: false))
   }
+
+  @Test
+  internal func theSessionRunningTheTestsIsUnlocked() {
+    #expect(!ScreenLock.sessionIsLocked())
+  }
 }

@@ -5,11 +5,9 @@ import CoreGraphics
 /// Screen lock and sleep count as break time; see `docs/research/macos-break-blocker.md`.
 public enum ScreenLock {
   /// The process that draws the lock screen and the login window.
-  public static let loginWindowBundleID = "com.apple.loginwindow"
+  private static let loginWindowBundleID = "com.apple.loginwindow"
 
   /// Whether the lock screen, not the user, took the front from the break lock.
-  ///
-  /// `frontmost` is the app that took the front; `sessionLocked` comes from `sessionIsLocked()`.
   public static func tookFront(frontmost: String?, sessionLocked: Bool) -> Bool {
     sessionLocked || frontmost == loginWindowBundleID
   }
