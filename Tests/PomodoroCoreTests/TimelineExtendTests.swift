@@ -88,6 +88,29 @@ internal struct TimelineExtendTests {
   }
 
   @Test
+  internal func extendingABreakPastItsTimeCarriesNoServedPenalty() throws {
+    var timeline = Timeline()
+    _ = try timeline.start(.single(minutes: 20), at: at(0))
+    timeline.addTamperPenalty()
+    _ = timeline.advance(to: at(20))
+    _ = try timeline.extend(at: at(40))
+    #expect(timeline.penaltyMinutes == 0)
+  }
+
+  @Test
+  internal func extendingABreakKeepsItsIntentionForTheNextBreak() throws {
+    var timeline = Timeline()
+    _ = try timeline.start(kTwoSections, at: at(0))
+    _ = timeline.advance(to: at(20))
+    _ = try timeline.setIntention("Polish intro", at: at(21))
+    _ = try timeline.extend(at: at(22))
+    _ = timeline.advance(to: at(52))
+    let status = Status(timeline, at: at(53))
+    #expect(status.nextLabel == "Polish intro")
+    #expect(status.intentionDue)
+  }
+
+  @Test
   internal func extendingWhenIdleIsRefused() {
     var timeline = Timeline()
     #expect(throws: TimelineError.notWorking) { try timeline.extend(at: at(0)) }

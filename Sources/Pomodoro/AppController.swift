@@ -117,11 +117,19 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
   }
 
   internal func send(_ request: DaemonRequest) {
-    Task {
-      let response = await daemon.send(request)
-      if case .failure(let error) = response { showRefusal(error) }
-      apply(response)
+    Task { answer(await daemon.send(request)) }
+  }
+
+  /// On the break lock a refusal alert would sit unseen behind the shield, so there it only logs.
+  private func answer(_ response: DaemonResponse) {
+    if case .failure(let error) = response {
+      if status?.phase == .onBreak {
+        log.error("refused on the lock: \(error.description, privacy: .public)")
+      } else {
+        showRefusal(error)
+      }
     }
+    apply(response)
   }
 
   /// Reports fire during a lock, where a refusal alert would sit unseen behind the shield, so failures only log.
@@ -214,8 +222,7 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
     Task {
       let response = await daemon.send(.extend)
       extendPending = false
-      if case .failure(let error) = response { showRefusal(error) }
-      apply(response)
+      answer(response)
     }
   }
 

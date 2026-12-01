@@ -162,7 +162,8 @@ public struct Timeline: Codable, Equatable, Sendable {
   /// Adds `Rules.extensionMinutes` to the section, or ends the break with a run of that length.
   ///
   /// In a call hold the section already ran out, so the extension counts from now.
-  /// An ended break's tamper penalty moves to the next break, so an extension never skips a penalty.
+  /// An ended break's unserved tamper penalty moves to the next break, so an extension never skips a penalty.
+  /// The penalty is the tail of the break, so a break past its time has served all of it.
   public mutating func extend(at now: MonotonicInstant) throws(TimelineError) -> [TimelineEvent] {
     let added = Rules.extensionMinutes
     switch state {
@@ -188,8 +189,12 @@ public struct Timeline: Codable, Equatable, Sendable {
       ]
 
     case .onBreak(let rest):
-      penalty = min(penalty + rest.penalty, .minutes(rules.tamperPenaltyCapMinutes))
-      let run = ActiveSection(plan: rest.plan, index: rest.index, minutes: added, startedAt: now, autoStarted: false)
+      let unserved = min(rest.penalty, max(rest.endsAt - now, .zero))
+      penalty = min(penalty + unserved, .minutes(rules.tamperPenaltyCapMinutes))
+      // The intention set on this break still names the next section, so the next break offers it again.
+      var plan = rest.plan
+      if let intention = rest.intention, rest.nextSection != nil { plan.sections[rest.index + 1].label = intention }
+      let run = ActiveSection(plan: plan, index: rest.index, minutes: added, startedAt: now, autoStarted: false)
       state = .working(run)
       return [.breakEnded(at: now), .sectionStarted(label: run.section.label, minutes: added, at: now)]
     }
