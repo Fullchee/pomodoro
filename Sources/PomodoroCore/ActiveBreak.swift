@@ -23,6 +23,10 @@ public struct ActiveBreak: Codable, Equatable, Sendable {
 
   /// The section this break follows.
   public var section: PlannedSection { plan.sections[index] }
+  /// The section after this break; nil after a plan's last section.
+  internal var nextSection: PlannedSection? {
+    plan.sections.indices.contains(index + 1) ? plan.sections[index + 1] : nil
+  }
 
   internal init(
     plan: Plan,
@@ -52,10 +56,8 @@ public struct ActiveBreak: Codable, Equatable, Sendable {
     endsAt = try container.decode(MonotonicInstant.self, forKey: .endsAt)
     penalty = try container.decodeIfPresent(Duration.self, forKey: .penalty) ?? .zero
     minutes = try container.decodeIfPresent(Int.self, forKey: .minutes) ?? plan.sections[index].minutes
-  }
-  /// The section after this break; nil after a plan's last section.
-  internal var nextSection: PlannedSection? {
-    plan.sections.indices.contains(index + 1) ? plan.sections[index + 1] : nil
+    intention = try container.decodeIfPresent(String.self, forKey: .intention)
+    review = try container.decodeIfPresent(SectionReview.self, forKey: .review)
   }
 
   /// The break never ends without the next section's intention.

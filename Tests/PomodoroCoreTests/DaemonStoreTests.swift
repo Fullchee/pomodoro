@@ -88,6 +88,18 @@ internal struct DaemonStoreTests {
     #expect(onBreak.penalty == .zero)
   }
 
+  /// A daemon restart mid-break must keep the answers already given on the lock.
+  @Test
+  internal func aBreakKeepsItsIntentionAndReview() throws {
+    let start = MonotonicInstant(nanoseconds: 0)
+    var timeline = Timeline()
+    _ = try timeline.start(.single(minutes: 20, label: "Draft"), at: start)
+    _ = timeline.advance(to: start + .seconds(20 * 60))
+    _ = try timeline.setIntention("Edit", at: start + .seconds(21 * 60))
+    _ = try timeline.review(.yes, at: start + .seconds(21 * 60))
+    #expect(try JSONDecoder().decode(Timeline.self, from: JSONEncoder().encode(timeline)) == timeline)
+  }
+
   private func m2JSON(_ timeline: Timeline) throws -> [String: Any] {
     var json = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(timeline)) as? [String: Any])
     json["penalty"] = nil
