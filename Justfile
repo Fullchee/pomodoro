@@ -1,5 +1,5 @@
 # Build as yourself, then install (see README):
-#   just sign_identity="Pomodoro Local Signing" all
+#   just sign_identity="Pomodoro Local Signing" build
 #   just install
 
 sign_identity := "-"
@@ -10,11 +10,11 @@ sign := 'codesign --force --options runtime --timestamp=none --sign "' + sign_id
 default:
     @just --list
 
-# Build the app bundle and both helpers
-all: app helpers
+# Build and sign the app bundle and both helpers into build/
+build: app helpers
 
 # Build and sign build/Pomodoro.app
-app: build
+app: compile
     #!/usr/bin/env bash
     set -euo pipefail
     bin=$(swift build -c release --show-bin-path)
@@ -27,7 +27,7 @@ app: build
     codesign --verify --strict {{ app }}
 
 # Build and sign build/pomodorod and build/pomo
-helpers: build
+helpers: compile
     #!/usr/bin/env bash
     set -euo pipefail
     bin=$(swift build -c release --show-bin-path)
@@ -41,7 +41,8 @@ icon:
     scripts/make-icon.sh
 
 # Release build into .build, plus the build/ output folder
-build:
+[private]
+compile:
     swift build -c release
     mkdir -p build
 
