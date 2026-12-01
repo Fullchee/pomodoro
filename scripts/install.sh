@@ -8,7 +8,7 @@ die() { echo "install: $*" >&2; exit 1; }
 user_uid=${SUDO_UID:-}
 [[ -n $user_uid ]] || die "run through sudo from your own login, so the relauncher loads for you"
 for built in build/Pomodoro.app build/pomodorod build/pomo; do
-  [[ -e $built ]] || die "$built is missing; run 'just sign_identity=... build' as yourself first"
+  [[ -e $built ]] || die "$built is missing; run 'just build' as yourself first"
 done
 
 # An upgrade restarts the app, which would lift a running lock.

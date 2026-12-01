@@ -1,8 +1,16 @@
 # Build as yourself, then install (see README):
-#   just sign_identity="Pomodoro Local Signing" build
+#   just build
 #   just install
 
-sign_identity := "-"
+# local: the self-signed "Pomodoro Local Signing" certificate. apple: your Personal Team's "Apple Development" identity.
+signing := "local"
+sign_identity := if signing == "local" {
+    "Pomodoro Local Signing"
+} else if signing == "apple" {
+    "Apple Development"
+} else {
+    error("signing must be local or apple, not " + signing)
+}
 app := "build/Pomodoro.app"
 sign := 'codesign --force --options runtime --timestamp=none --sign "' + sign_identity + '"'
 

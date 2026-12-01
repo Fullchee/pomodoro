@@ -8,12 +8,12 @@ A macOS menu-bar Pomodoro timer that locks every screen for the whole break. Not
 ## Build and test
 
 ```sh
-just test                                          # Swift Testing suites
-just check                                         # shellcheck the install scripts, lint the plists
-just sign_identity="Pomodoro Local Signing" build  # build/Pomodoro.app, build/pomodorod, build/pomo
+just test    # Swift Testing suites
+just check   # shellcheck the install scripts, lint the plists
+just build   # build/Pomodoro.app, build/pomodorod, build/pomo
 ```
 
-`SIGN_IDENTITY` defaults to `-` (ad hoc), which is fine for a build check but not for daily use.
+`just build` needs a signing identity; see [Signing identity](#signing-identity).
 
 ## Parts
 
@@ -28,7 +28,7 @@ The app and `pomo` reach the daemon through the Mach service `local.pomodoro.dae
 
 ## Install
 
-1. Build as yourself: `just sign_identity="Pomodoro Local Signing" build`.
+1. Build as yourself: `just build`.
 2. Install: `just install`, in a terminal where you can type. A wizard runs the install script with `sudo`, which copies `build/`, writes root-owned plists and runs `launchctl bootstrap`. It refuses during a break. The wizard then checks that Pomodoro is on in System Settings → Privacy & Security → Device Control and Data Access (Accessibility before macOS 27), and opens that pane if not. Last, it asks you to pick **Check lock** from Pomodoro's menu and allow Calendar access.
 3. The password holder runs `pomo settings set-password` at your terminal. Leave the current password blank the first time.
 4. The holder sets up alerts (see [Tamper alerts](#tamper-alerts)), then runs `pomo settings set-alerts`. A test push arrives right away.
@@ -60,7 +60,7 @@ Use one stable local identity for every build. No paid Apple Developer account i
 1. **Self-signed certificate**: Keychain Access → Certificate Assistant → Create a Certificate. Name it `Pomodoro Local Signing`, type Self Signed Root, certificate type Code Signing. Then `security find-identity -v -p codesigning` lists it.
 2. **Free Personal Team**: sign in with your Apple ID in Xcode → Settings → Accounts. Use the `Apple Development: …` identity it creates.
 
-Then pass it on every build: `just sign_identity="Pomodoro Local Signing" app`.
+`just build` signs with `Pomodoro Local Signing`. For the Personal Team identity, run `just signing=apple build`.
 
 ## How it behaves
 
