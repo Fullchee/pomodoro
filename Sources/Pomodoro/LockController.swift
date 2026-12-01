@@ -163,12 +163,17 @@ internal final class LockController {
     ]
   }
 
-  /// The lock screen takes the front while it stays up; the unlock observer takes it back.
+  /// The lock screen keeps the front while the session is locked; the unlock observer takes it back.
+  ///
+  /// A loginwindow dialog on an unlocked screen is no escape, but the front still comes back.
   private func reclaimFront(_ reason: String, from frontmost: String?) {
-    guard !ScreenLock.tookFront(frontmost: frontmost, sessionLocked: ScreenLock.sessionIsLocked()) else {
+    let sessionLocked = ScreenLock.sessionIsLocked()
+    if !ScreenLock.tookFront(frontmost: frontmost, sessionLocked: sessionLocked) {
+      onEscape(reason)
+    }
+    guard !sessionLocked else {
       return
     }
-    onEscape(reason)
     takeFront()
   }
 
