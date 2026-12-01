@@ -46,7 +46,7 @@ internal struct DisplayTests {
   }
 
   @Test(arguments: [
-    (WarningLevel.quiet, nil), (.notice, "Break in 5:00. Wrap up."), (.urgent, "Break in 5:00. Save your work now."),
+    (WarningLevel.quiet, nil), (.notice, "Break in 5m. Wrap up."), (.urgent, "Break in 5m. Save your work now."),
     (.countdown, "Locking in 5:00"),
   ])
   internal func warningTextPerLevel(level: WarningLevel, text: String?) {
