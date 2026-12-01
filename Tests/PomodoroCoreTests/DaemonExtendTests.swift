@@ -6,7 +6,7 @@ private let kSecondsPerHour = 3_600.0
 
 internal struct DaemonExtendTests {
   /// The harness's wall clock starts Friday 03:00 in Toronto; this moves it to 10:00.
-  private static func workingHours(store: FileDaemonStore? = nil) throws -> Harness {
+  private static func inWorkHours(store: FileDaemonStore? = nil) throws -> Harness {
     let daemon = try store.map(Harness.init(store:)) ?? Harness()
     daemon.host.moveWallClock(by: 7 * kSecondsPerHour)
     return daemon
@@ -14,7 +14,7 @@ internal struct DaemonExtendTests {
 
   @Test
   internal func extendingReportsTheLongerSectionAndCountsDown() async throws {
-    let daemon = try Self.workingHours()
+    let daemon = try Self.inWorkHours()
     _ = await daemon.cli(.start(minutes: 25, label: "Email"))
     #expect(await daemon.status()?.canExtend == true)
     guard case .status(let status) = await daemon.cli(.extend) else {
@@ -28,7 +28,7 @@ internal struct DaemonExtendTests {
 
   @Test
   internal func aFourthExtensionIsRefusedUntilTheNextWorkDay() async throws {
-    let daemon = try Self.workingHours()
+    let daemon = try Self.inWorkHours()
     _ = await daemon.cli(.start(minutes: 25, label: nil))
     for _ in 0..<3 { _ = await daemon.cli(.extend) }
     #expect(await daemon.status()?.canExtend == false)
@@ -41,10 +41,10 @@ internal struct DaemonExtendTests {
 
   @Test
   internal func theDailyCountSurvivesARestart() async throws {
-    let daemon = try Self.workingHours()
+    let daemon = try Self.inWorkHours()
     _ = await daemon.cli(.start(minutes: 25, label: nil))
     _ = await daemon.cli(.extend)
-    let restarted = try Self.workingHours(store: daemon.store)
+    let restarted = try Self.inWorkHours(store: daemon.store)
     #expect(await restarted.status()?.extensionsLeft == 2)
   }
 
@@ -58,13 +58,13 @@ internal struct DaemonExtendTests {
 
   @Test
   internal func extendingWhenIdleIsRefused() async throws {
-    let daemon = try Self.workingHours()
+    let daemon = try Self.inWorkHours()
     #expect(await daemon.cli(.extend) == .failure(.notWorking))
   }
 
   @Test
   internal func extendingABreakUnlocks() async throws {
-    let daemon = try Self.workingHours()
+    let daemon = try Self.inWorkHours()
     _ = await daemon.cli(.start(minutes: 25, label: "Email"))
     _ = await daemon.cli(.done)
     #expect(await daemon.status()?.phase == .onBreak)

@@ -5,8 +5,6 @@ import PomodoroCore
 /// Menu-bar timer. `pomodorod` owns the timeline; the app polls it and draws the warning and the lock.
 @MainActor
 internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
-  // swiftlint:disable:next no_magic_numbers
-  internal static let startChoices = [10, 15, 20, 25, 30, 45]  // the menu's section lengths; the list is the constant
   /// Four polls a second; the daemon reads a report older than 5 s as the app gone.
   private static let pollInterval = 0.25
 
@@ -34,7 +32,6 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
     return true
   }
 
-  /// nil when the daemon would refuse an extension now.
   internal var extendTitle: String? {
     guard !extendPending, let status, status.canExtend else {
       return nil

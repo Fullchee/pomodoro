@@ -54,7 +54,7 @@ stateDiagram-v2
 - **Section**: one unit of work with a label, planned minutes and an outcome: `done` (finished early or on time) or `missed` (the lock came down first).
 - **Plan**: an ordered list of sections for one task. A manual or auto-started session is a plan of one section, labelled from the last break's intention or "Untitled".
 - **Intention**: set on the break lock for the next section; the break holds past its time until one is set. It replaces the next planned label. After a plan's last section it waits, and labels the next untitled manual or auto-started section; an agent's plan drops it. In a section, the menu bar renames the running section.
-- **No extension path**: no state transition adds time to a section. Re-planning creates a new plan after the break.
+- **Extension path**: only `pomo extend` adds time to a section or ends a break early, within the limits above. Otherwise re-planning creates a new plan after the break.
 - **Clock**: every duration is measured with `mach_continuous_time`, which keeps running in sleep. The wall clock only stamps events. A gap between the two is trigger 4.
 - **Auto-start**: at any hour, day or night, when I'm in Idle, active (input in the last minute), and the calendar shows no event now, the daemon starts a 25-minute section (or the Storm/Rain cap if lower), clipped to the next event.
 - **Offline default**: when the calendar can't be reached, auto-start assumes no event and runs 25-minute sections with 5-minute breaks.

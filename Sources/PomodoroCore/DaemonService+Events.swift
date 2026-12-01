@@ -63,13 +63,13 @@ extension DaemonService {
       state.journal.relabelOpenSection(to)
       state.journal.log("relabeled", detail: "\(from) → \(to)", at: wall(at))
 
-    default:
-      log(event, in: &state)
+    case .callHoldStarted, .callHoldEnded, .breakStarted, .breakEnded, .intentionSet, .reviewed:
+      journalLog(event, in: &state)
     }
   }
 
   /// Events that only go up as a Journal event.
-  private func log(_ event: TimelineEvent, in state: inout State) {
+  private func journalLog(_ event: TimelineEvent, in state: inout State) {
     switch event {
     case .callHoldStarted(let label, let at):
       let call = freshActivity(state)?.report.call
@@ -90,7 +90,7 @@ extension DaemonService {
     case .reviewed(let label, let review, let at):
       state.journal.log("review", detail: "\(review.rawValue): \(label)", at: wall(at))
 
-    default:
+    case .breakEnded, .sectionStarted, .sectionExtended, .sectionEnded, .autoStartReplaced, .relabeled:
       break
     }
   }

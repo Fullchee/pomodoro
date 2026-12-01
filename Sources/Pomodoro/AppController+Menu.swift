@@ -5,6 +5,9 @@ private let kLabelFieldWidth: CGFloat = 260
 
 private let kLabelFieldHeight: CGFloat = 24
 
+// swiftlint:disable:next no_magic_numbers
+private let kStartChoices = [10, 15, 20, 25, 30, 45]  // the menu's section lengths; the list is the constant
+
 extension AppController {
   internal func menuNeedsUpdate(_ menu: NSMenu) {
     menu.removeAllItems()
@@ -55,7 +58,7 @@ extension AppController {
     menu.addItem(item("Start \(Rules.defaultSectionMinutes) min", #selector(startDefault)))
     let more = NSMenuItem(title: "Start for", action: nil, keyEquivalent: "")
     let choices = NSMenu()
-    for minutes in Self.startChoices {
+    for minutes in kStartChoices {
       let choice = item("\(minutes) min", #selector(startMinutes(_:)))
       choice.tag = minutes
       choices.addItem(choice)
