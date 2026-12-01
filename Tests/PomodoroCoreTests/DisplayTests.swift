@@ -30,14 +30,14 @@ internal struct DisplayTests {
   internal func lockShowsMissedSections() {
     #expect(
       Display.lockLines(label: "Email", outcome: .missed, remaining: .seconds(300), holdsForIntention: false)
-        == ["Break", "5:00", "Email", "Section ran out of time"])
+        == ["Break", "5m", "Email", "Section ran out of time"])
   }
 
   @Test
   internal func lockOmitsTheMissedLineForADoneSection() {
     #expect(
       Display.lockLines(label: "Email", outcome: .done, remaining: .seconds(300), holdsForIntention: false)
-        == ["Break", "5:00", "Email"])
+        == ["Break", "5m", "Email"])
   }
 
   @Test(arguments: [(Duration.milliseconds(1), 1), (.seconds(60), 60), (.zero, 0), (.seconds(-5), 0)])

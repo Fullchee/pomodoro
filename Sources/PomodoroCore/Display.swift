@@ -63,11 +63,11 @@ public enum Display {
     "Did you do it? \(label)"
   }
 
-  /// The lines the break lock shows: "Break", the time left, the label and how the section ended.
+  /// The lines the break lock shows: "Break", the minutes left, the label and how the section ended.
   public static func lockLines(
     label: String, outcome: SectionOutcome?, remaining: Duration, holdsForIntention: Bool
   ) -> [String] {
-    var lines = ["Break", clock(remaining), label]
+    var lines = ["Break", minutes(remaining), label]
     if holdsForIntention {
       lines.append("Set your intention to end the break")
     } else if outcome == .missed {

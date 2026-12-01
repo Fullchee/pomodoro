@@ -6,14 +6,14 @@ internal struct DisplayIntentionTests {
   internal func aBreakPastItsTimeAsksForTheIntention() {
     #expect(
       Display.lockLines(label: "Email", outcome: .missed, remaining: .zero, holdsForIntention: true)
-        == ["Break", "0:00", "Email", "Set your intention to end the break"])
+        == ["Break", "0m", "Email", "Set your intention to end the break"])
   }
 
   @Test
   internal func aBreakStillRunningShowsTheOutcome() {
     #expect(
-      Display.lockLines(label: "Email", outcome: .missed, remaining: .seconds(60), holdsForIntention: false)
-        == ["Break", "1:00", "Email", "Section ran out of time"])
+      Display.lockLines(label: "Email", outcome: .missed, remaining: .seconds(59), holdsForIntention: false)
+        == ["Break", "1m", "Email", "Section ran out of time"])
   }
 
   @Test
