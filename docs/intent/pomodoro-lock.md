@@ -40,7 +40,7 @@ Confirmed 2026-11-29 in an interview. Research behind it: [macos-break-blocker.m
   4. **Clock or time zone changed**
   5. **Shutdown or restart** during a break (reported at next boot)
   6. **Lock escaped** by a key, user switching or logout
-  7. **Self-test failed**
+  7. **Lock check failed**
   8. **Wrong settings password** 3 times in a row
   9. **Helper's network blocked** while the Mac is awake and online
 

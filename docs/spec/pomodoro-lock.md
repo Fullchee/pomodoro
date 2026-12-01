@@ -102,7 +102,7 @@ Proven by the [lock prototype](../research/macos-break-blocker.md#prototype-resu
 | 4 | Clock or time zone changed | Wall-clock vs. monotonic gap > 2 min; `NSSystemClockDidChange` |
 | 5 | Shutdown or restart during a break | Daemon finds an unfinished break at boot |
 | 6 | Lock escaped | Front check in the app |
-| 7 | Self-test failed | App reports to the daemon |
+| 7 | Lock check failed | App reports to the daemon |
 | 8 | Wrong password 3 times | Daemon counter |
 | 9 | Network blocked | Missed ping while awake and online |
 | 10 | Settings file deleted or corrupted after a password was set | At start: `config.json` unreadable, or missing while the `password-set` marker exists. Settings stay locked until that folder is removed by hand; a reinstall keeps it. |

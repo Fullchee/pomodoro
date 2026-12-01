@@ -131,7 +131,7 @@ public enum Tamper: Codable, Equatable, Sendable {
       "The lock was escaped: \(reason)."
 
     case .selfTestFailed(let failures):
-      "The lock self-test failed: \(failures.joined(separator: "; "))."
+      "The lock check failed: \(failures.joined(separator: "; "))."
 
     case .wrongPassword(let times):
       "Wrong settings password \(times) times in a row."
