@@ -5,14 +5,8 @@ import PomodoroCore
 /// one shield-level window per screen, kiosk options, a key event tap and a front check.
 @MainActor
 internal final class LockController {
-  private static let shieldRed: CGFloat = 0.08
-  private static let shieldGreen: CGFloat = 0.1
-  private static let shieldBlue: CGFloat = 0.14
-  private static let headingFontSize: CGFloat = 28
-  private static let timerFontSize: CGFloat = 96
-  private static let detailFontSize: CGFloat = 24
-  private static let noteFontSize: CGFloat = 20
   private static let lineSpacing: CGFloat = 20
+  private static let screenUnlockedNotification = Notification.Name("com.apple.screenIsUnlocked")
 
   internal private(set) var isLocked = false
   private var windows: [ShieldWindow] = []
@@ -157,7 +151,9 @@ internal final class LockController {
 
   /// Catches a lost front that no notification reported.
   private func checkFront() {
-    if !NSApp.isActive { reclaimFront("app inactive at tick") }
+    if !NSApp.isActive {
+      reclaimFront("app inactive at tick", from: NSWorkspace.shared.frontmostApplication?.bundleIdentifier)
+    }
   }
 
   private func applyKiosk() {
@@ -167,8 +163,16 @@ internal final class LockController {
     ]
   }
 
-  private func reclaimFront(_ reason: String) {
+  /// The lock screen takes the front while it stays up; the unlock observer takes it back.
+  private func reclaimFront(_ reason: String, from frontmost: String?) {
+    guard !ScreenLock.tookFront(frontmost: frontmost, sessionLocked: ScreenLock.sessionIsLocked()) else {
+      return
+    }
     onEscape(reason)
+    takeFront()
+  }
+
+  private func takeFront() {
     NSApp.activate(ignoringOtherApps: true)
     for window in windows {
       window.makeKeyAndOrderFront(nil)
@@ -192,12 +196,7 @@ internal final class LockController {
       let window = ShieldWindow(contentRect: screen.frame, styleMask: .borderless, backing: .buffered, defer: false)
       window.level = NSWindow.Level(rawValue: Int(CGShieldingWindowLevel()))
       window.collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]
-      window.backgroundColor = NSColor(
-        calibratedRed: Self.shieldRed,
-        green: Self.shieldGreen,
-        blue: Self.shieldBlue,
-        alpha: 1
-      )
+      window.backgroundColor = ShieldWindow.color
       window.isReleasedWhenClosed = false
       if visible {
         lineFields.append(addLines(to: window, withPrompt: windows.isEmpty))
@@ -225,16 +224,7 @@ internal final class LockController {
   }
 
   private func addLines(to window: NSWindow, withPrompt: Bool) -> [NSTextField] {
-    let sizes = [Self.headingFontSize, Self.timerFontSize, Self.detailFontSize, Self.noteFontSize]
-    let fields = sizes.map { size in
-      let field = NSTextField(labelWithString: "")
-      field.font = .systemFont(ofSize: size, weight: size == Self.timerFontSize ? .light : .semibold)
-      field.textColor = .white
-      // Selectable text opens Look Up, which activates another app.
-      field.isSelectable = false
-      field.alignment = .center
-      return field
-    }
+    let fields = ShieldLines.makeFields()
     let checkIn = picker.makeRow()
     checkIn.isHidden = !checkInShown
     checkInRows.append(checkIn)
@@ -265,7 +255,7 @@ internal final class LockController {
         guard self.isLocked, pid != getpid() else {
           return
         }
-        self.reclaimFront("app activated: \(name)")
+        self.reclaimFront("app activated: \(name)", from: app?.bundleIdentifier)
       }
     }
     observe(workspace, NSWorkspace.sessionDidResignActiveNotification) { _ in
@@ -275,7 +265,14 @@ internal final class LockController {
     }
     observe(NotificationCenter.default, NSApplication.didResignActiveNotification) { _ in
       MainActor.assumeIsolated {
-        if self.isLocked { self.reclaimFront("app resigned active") }
+        if self.isLocked {
+          self.reclaimFront("app resigned active", from: NSWorkspace.shared.frontmostApplication?.bundleIdentifier)
+        }
+      }
+    }
+    observe(DistributedNotificationCenter.default(), Self.screenUnlockedNotification) { _ in
+      MainActor.assumeIsolated {
+        if self.isLocked { self.takeFront() }
       }
     }
     observe(NotificationCenter.default, NSApplication.didChangeScreenParametersNotification) { _ in
