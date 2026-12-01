@@ -29,11 +29,10 @@ The app and `pomo` reach the daemon through the Mach service `local.pomodoro.dae
 ## Install
 
 1. Build as yourself: `just sign_identity="Pomodoro Local Signing" all`.
-2. Install: `just install`. It runs the install script with `sudo`, copies `build/`, writes root-owned plists and runs `launchctl bootstrap`. It refuses during a break.
-3. Grant Accessibility to Pomodoro (System Settings → Privacy & Security → Accessibility), then pick **Run self-test** from its menu. Allow Calendar access when Pomodoro asks.
-4. The password holder runs `pomo settings set-password` at your terminal. Leave the current password blank the first time.
-5. The holder sets up alerts (see [Tamper alerts](#tamper-alerts)), then runs `pomo settings set-alerts`. A test push arrives right away.
-6. Turn on Journal sync (see [Journal sync](#journal-sync)): the holder types the password into `pomo settings set-journal`.
+2. Install: `just install`, in a terminal where you can type. A wizard runs the install script with `sudo`, which copies `build/`, writes root-owned plists and runs `launchctl bootstrap`. It refuses during a break. The wizard then checks that Pomodoro is on in System Settings → Privacy & Security → Device Control and Data Access (Accessibility before macOS 27), and opens that pane if not. Last, it asks you to pick **Run self-test** from Pomodoro's menu and allow Calendar access.
+3. The password holder runs `pomo settings set-password` at your terminal. Leave the current password blank the first time.
+4. The holder sets up alerts (see [Tamper alerts](#tamper-alerts)), then runs `pomo settings set-alerts`. A test push arrives right away.
+5. Turn on Journal sync (see [Journal sync](#journal-sync)): the holder types the password into `pomo settings set-journal`.
 
 `just uninstall` asks the daemon first. It needs the settings password and refuses during a break. It keeps `/Library/Application Support/Pomodoro`, so a reinstall can't reset the password. If `config.json` is deleted or corrupted after a password was set, the daemon locks every settings change and logs tamper trigger 10. Only removing that whole folder by hand clears it, and the stopped health pings tell the holder.
 
@@ -54,7 +53,7 @@ Add `--json` to any command. Exit codes: 0 success, 1 refused, 2 bad usage. Ther
 
 ## Signing identity
 
-The lock's key event tap needs Accessibility. macOS ties that grant to the app's code signature. An ad-hoc signature changes on every build, so each rebuild silently drops the grant and the self-test fails with "tap is off".
+The lock's key event tap needs Device Control and Data Access (Accessibility before macOS 27). macOS ties that grant to the app's code signature. An ad-hoc signature changes on every build, so each rebuild silently drops the grant and the self-test fails with "tap is off".
 
 Use one stable local identity for every build. No paid Apple Developer account is needed. Pick one:
 

@@ -54,9 +54,9 @@ check:
     shellcheck scripts/*.sh
     plutil -lint launchd/*.plist App/Info.plist App/Pomodoro.entitlements
 
-# Copy build/ into place and load the launchd jobs. Only the script runs as root, so .build stays yours.
+# Install build/ and walk through the macOS permissions. Only the copy step runs as root, so .build stays yours.
 install:
-    sudo scripts/install.sh
+    scripts/install-wizard.sh
 
 # Remove Pomodoro after the daemon allows it (asks for the settings password)
 uninstall:
