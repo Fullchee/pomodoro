@@ -22,7 +22,7 @@ internal struct JournalSyncExtendTests {
     sync.extended(label: "Write", at: kMorning)
     sync.extended(label: "Write", at: minutes(30))
     #expect(sync.extensions(on: JournalDay.of(kMorning)) == 2)
-    #expect(sync.extensions(on: "2000-01-01") == 0)
+    #expect(sync.extensions(on: "2999-01-01") == 0)
     let event = try #require(uploads(sync.due(at: kMorning)).first?.events.first)
     #expect(event.type == "extended")
     #expect(event.detail == "Write +30 min")
@@ -35,5 +35,12 @@ internal struct JournalSyncExtendTests {
     let nextDay = kMorning.addingTimeInterval(86_400)
     sync.extended(label: "Write", at: nextDay)
     #expect(sync.extensions(on: JournalDay.of(nextDay)) == 1)
+  }
+
+  @Test
+  internal func movingTheClockBackLeavesNoExtensions() {
+    var sync = JournalSync()
+    sync.extended(label: "Write", at: kMorning.addingTimeInterval(86_400))
+    #expect(sync.extensions(on: JournalDay.of(kMorning)) == Rules.extensionsPerDay)
   }
 }

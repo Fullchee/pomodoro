@@ -178,7 +178,8 @@ public struct Timeline: Codable, Equatable, Sendable {
       return [.sectionExtended(label: active.section.label, minutes: active.minutes, at: now)]
 
     case .callHold(var active):
-      active.minutes += added
+      // The run's length includes the time held, so the Journal's end matches `endsAt`.
+      active.minutes = Display.wholeMinutes(now - active.startedAt) + added
       active.endsAt = now + .minutes(added)
       state = .working(active)
       return [

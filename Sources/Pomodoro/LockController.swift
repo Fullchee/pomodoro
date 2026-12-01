@@ -277,8 +277,6 @@ internal final class LockController {
 
   @objc
   private func extend(_: NSButton) {
-    // Hidden until the daemon answers, so a double-click can't spend two extensions.
-    showExtend(nil)
     onExtend()
   }
 

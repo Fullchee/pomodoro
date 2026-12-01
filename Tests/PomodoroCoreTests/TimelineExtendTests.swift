@@ -52,7 +52,7 @@ internal struct TimelineExtendTests {
     #expect(
       events == [
         .callHoldEnded(capReached: false, at: at(25)),
-        .sectionExtended(label: "Draft", minutes: 50, at: at(25)),
+        .sectionExtended(label: "Draft", minutes: 55, at: at(25)),
       ])
     #expect(timeline.phase(at: at(25)) == .working)
     #expect(timeline.remaining(at: at(25)) == .seconds(30 * 60))

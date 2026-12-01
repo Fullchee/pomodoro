@@ -27,6 +27,8 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
   private let calendar = LocalCalendar()
   private var statusItem: NSStatusItem?
   private var selfTestFailures: [SelfTestFailure] = []
+  /// A poll answered before the extension still shows the old break, so a second click would spend another one.
+  private var extendPending = false
 
   /// A refused request leaves the daemon reachable; only an unreachable one can't take the intention.
   private var daemonUnreachable: Bool {
@@ -38,7 +40,7 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
 
   /// nil when the daemon would refuse an extension now.
   private var extendTitle: String? {
-    guard let status, status.canExtend else {
+    guard !extendPending, let status, status.canExtend else {
       return nil
     }
     return Display.extendTitle(left: status.extensionsLeft)
@@ -319,7 +321,17 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
 
   @objc
   private func extend() {
-    send(.extend)
+    guard !extendPending else {
+      return
+    }
+    extendPending = true
+    render()
+    Task {
+      let response = await daemon.send(.extend)
+      extendPending = false
+      if case .failure(let error) = response { showRefusal(error) }
+      apply(response)
+    }
   }
 
   @objc
