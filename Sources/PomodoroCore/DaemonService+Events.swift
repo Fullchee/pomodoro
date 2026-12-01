@@ -32,23 +32,25 @@ extension DaemonService {
     return host.wallClock.addingTimeInterval(offset)
   }
 
+  private func breakMinutes(afterSectionMinutes minutes: Int, in state: State) -> Int {
+    Display.wholeMinutes(state.timeline.breakLength(afterSectionMinutes: minutes))
+  }
+
   private func journal(_ event: TimelineEvent, autoStarted: Bool, in state: inout State) {
     switch event {
     case .sectionStarted(let label, let minutes, let at):
-      let breakLength = state.timeline.breakLength(afterSectionMinutes: minutes)
       state.journal.sectionStarted(
         label: label,
         minutes: minutes,
-        breakMinutes: Display.wholeMinutes(breakLength),
+        breakMinutes: breakMinutes(afterSectionMinutes: minutes, in: state),
         autoStarted: autoStarted,
         at: wall(at)
       )
 
     case .sectionExtended(_, let minutes, _):
-      let breakLength = state.timeline.breakLength(afterSectionMinutes: minutes)
       state.journal.openSectionExtended(
         minutes: minutes,
-        breakMinutes: Display.wholeMinutes(breakLength)
+        breakMinutes: breakMinutes(afterSectionMinutes: minutes, in: state)
       )
 
     case .sectionEnded(_, let outcome, let at):

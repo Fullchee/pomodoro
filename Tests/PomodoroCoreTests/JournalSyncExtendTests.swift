@@ -32,7 +32,7 @@ internal struct JournalSyncExtendTests {
   internal func aNewDayStartsTheCountAgain() {
     var sync = JournalSync()
     sync.extended(label: "Write", at: kMorning)
-    let nextDay = kMorning.addingTimeInterval(86_400)
+    let nextDay = minutes(24 * 60, after: kMorning)
     sync.extended(label: "Write", at: nextDay)
     #expect(sync.extensions(on: JournalDay.of(nextDay)) == 1)
   }
@@ -40,7 +40,7 @@ internal struct JournalSyncExtendTests {
   @Test
   internal func movingTheClockBackLeavesNoExtensions() {
     var sync = JournalSync()
-    sync.extended(label: "Write", at: kMorning.addingTimeInterval(86_400))
+    sync.extended(label: "Write", at: minutes(24 * 60, after: kMorning))
     #expect(sync.extensions(on: JournalDay.of(kMorning)) == Rules.extensionsPerDay)
   }
 }

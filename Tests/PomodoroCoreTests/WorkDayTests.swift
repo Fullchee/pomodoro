@@ -17,8 +17,8 @@ internal struct WorkDayTests {
     ("2027-01-17T10:00:00", false),
     ("2027-01-18T10:00:00", true),
   ])
-  internal func workDayIsWeekdaysNineToFiveInToronto(time: String, isWorkDay: Bool) throws {
-    #expect(Rules().isWorkHours(at: try toronto(time)) == isWorkDay)
+  internal func workHoursAreWeekdaysNineToFiveInToronto(time: String, isWorkHours: Bool) throws {
+    #expect(Rules().isWorkHours(at: try toronto(time)) == isWorkHours)
   }
 
   @Test(arguments: [

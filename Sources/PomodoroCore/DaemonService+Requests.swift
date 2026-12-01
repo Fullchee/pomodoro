@@ -64,7 +64,7 @@ extension DaemonService {
     return .status(status(state))
   }
 
-  /// Refused outside the work day and past the daily limit, so extending stays the exception.
+  /// Limits extensions so extending stays the exception.
   internal func extensionRefusal(_ state: State) -> DaemonError? {
     let rules = state.config.rules
     if state.timeline.state == .idle {

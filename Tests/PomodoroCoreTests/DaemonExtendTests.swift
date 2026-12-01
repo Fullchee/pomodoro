@@ -6,8 +6,8 @@ private let kSecondsPerHour = 3_600.0
 
 internal struct DaemonExtendTests {
   /// The harness's wall clock starts Friday 03:00 in Toronto; this moves it to 10:00.
-  private static func workingHours() throws -> Harness {
-    let daemon = try Harness()
+  private static func workingHours(store: FileDaemonStore? = nil) throws -> Harness {
+    let daemon = try store.map(Harness.init(store:)) ?? Harness()
     daemon.host.moveWallClock(by: 7 * kSecondsPerHour)
     return daemon
   }
@@ -44,8 +44,7 @@ internal struct DaemonExtendTests {
     let daemon = try Self.workingHours()
     _ = await daemon.cli(.start(minutes: 25, label: nil))
     _ = await daemon.cli(.extend)
-    let restarted = try Harness(store: daemon.store)
-    restarted.host.moveWallClock(by: 7 * kSecondsPerHour)
+    let restarted = try Self.workingHours(store: daemon.store)
     #expect(await restarted.status()?.extensionsLeft == 2)
   }
 

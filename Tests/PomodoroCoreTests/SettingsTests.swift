@@ -47,6 +47,7 @@ internal struct SettingsTests {
     (.notPositive("a"), "a must be at least 1."),
     (.outOfSectionRange("a"), "a must be 10-45, the fixed section range."),
     (.outOfOrder(earlier: "a", later: "b"), "a must be less than b."),
+    (.pastMidnight("a"), "a must be at most 24, midnight."),
   ])
   internal func errorsNameTheRule(error: SettingsError, prefix: String) {
     #expect(error.description.hasPrefix(prefix))

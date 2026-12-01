@@ -80,13 +80,7 @@ internal struct DaemonStoreTests {
     let start = MonotonicInstant(nanoseconds: 0)
     var timeline = Timeline()
     _ = try timeline.start(.single(minutes: 20, label: "Draft"), at: start)
-    var working = try m2JSON(timeline)
-    let state = try #require(working["state"] as? [String: Any])
-    let workingState = try #require(state["working"] as? [String: Any])
-    var active = try #require(workingState["_0"] as? [String: Any])
-    active["autoStarted"] = nil
-    working["state"] = ["working": ["_0": active]]
-    #expect(try decodeTimeline(working).state == timeline.state)
+    #expect(try decodeTimeline(try m2JSON(timeline)).state == timeline.state)
 
     _ = timeline.advance(to: start + .seconds(20 * 60))
     let onBreak = try decodeTimeline(try m2JSON(timeline))
@@ -97,6 +91,11 @@ internal struct DaemonStoreTests {
   private func m2JSON(_ timeline: Timeline) throws -> [String: Any] {
     var json = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(timeline)) as? [String: Any])
     json["penalty"] = nil
+    let state = try #require(json["state"] as? [String: Any])
+    let (phase, wrapped) = try #require(state.first)
+    var payload = try #require((wrapped as? [String: Any])?["_0"] as? [String: Any])
+    for key in ["autoStarted", "minutes", "penalty"] { payload[key] = nil }
+    json["state"] = [phase: ["_0": payload]]
     return json
   }
 
