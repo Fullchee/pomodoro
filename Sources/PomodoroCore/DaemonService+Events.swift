@@ -32,16 +32,25 @@ extension DaemonService {
     return host.wallClock.addingTimeInterval(offset)
   }
 
+  private func breakMinutes(afterSectionMinutes minutes: Int, in state: State) -> Int {
+    Display.wholeMinutes(state.timeline.breakLength(afterSectionMinutes: minutes))
+  }
+
   private func journal(_ event: TimelineEvent, autoStarted: Bool, in state: inout State) {
     switch event {
     case .sectionStarted(let label, let minutes, let at):
-      let breakLength = state.timeline.breakLength(afterSectionMinutes: minutes)
       state.journal.sectionStarted(
         label: label,
         minutes: minutes,
-        breakMinutes: Display.wholeSeconds(breakLength) / TimeUnits.secondsPerMinute,
+        breakMinutes: breakMinutes(afterSectionMinutes: minutes, in: state),
         autoStarted: autoStarted,
         at: wall(at)
+      )
+
+    case .sectionExtended(_, let minutes, _):
+      state.journal.openSectionExtended(
+        minutes: minutes,
+        breakMinutes: breakMinutes(afterSectionMinutes: minutes, in: state)
       )
 
     case .sectionEnded(_, let outcome, let at):
@@ -50,6 +59,18 @@ extension DaemonService {
     case .autoStartReplaced(_, let at):
       state.journal.openSectionReplaced(at: wall(at))
 
+    case .relabeled(let from, let to, let at):
+      state.journal.relabelOpenSection(to)
+      state.journal.log("relabeled", detail: "\(from) → \(to)", at: wall(at))
+
+    default:
+      log(event, in: &state)
+    }
+  }
+
+  /// Events that only go up as a Journal event.
+  private func log(_ event: TimelineEvent, in state: inout State) {
+    switch event {
     case .callHoldStarted(let label, let at):
       let call = freshActivity(state)?.report.call
       let apps = call?.micApps.map { $0.isEmpty ? "none" : $0.joined(separator: ", ") } ?? "unknown"
@@ -60,20 +81,16 @@ extension DaemonService {
       state.journal.log("call-hold-ended", detail: capReached ? "cap reached" : "call ended", at: wall(at))
 
     case .breakStarted(let length, let at):
-      let minutes = Display.wholeSeconds(length) / TimeUnits.secondsPerMinute
+      let minutes = Display.wholeMinutes(length)
       state.journal.log("break", detail: "\(minutes) min", at: wall(at))
 
     case .intentionSet(let intention, let at):
       state.journal.log("intention", detail: intention, at: wall(at))
 
-    case .relabeled(let from, let to, let at):
-      state.journal.relabelOpenSection(to)
-      state.journal.log("relabeled", detail: "\(from) → \(to)", at: wall(at))
-
     case .reviewed(let label, let review, let at):
       state.journal.log("review", detail: "\(review.rawValue): \(label)", at: wall(at))
 
-    case .breakEnded:
+    default:
       break
     }
   }

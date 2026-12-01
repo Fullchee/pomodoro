@@ -4,7 +4,7 @@ Confirmed 2026-11-29 in an interview. Research behind it: [macos-break-blocker.m
 
 ## Core
 
-- **Outcome**: a macOS Swift Pomodoro app. When a work session ends, a full-screen lock blocks the computer for the whole break. Nothing ends a break early.
+- **Outcome**: a macOS Swift Pomodoro app. When a work session ends, a full-screen lock blocks the computer for the whole break. Only an extension ends a break early.
 - **User**: me, on my Mac and Android phone, with admin and `sudo` kept.
 - **Why**: I dismiss or ignore break reminders, forget to start a timer and work for hours.
 - **Success**: breaks happen every cycle, on both devices. Every way around a break either fails or alerts the password holder.
@@ -14,8 +14,9 @@ Confirmed 2026-11-29 in an interview. Research behind it: [macos-break-blocker.m
 - **Length**: 10–45 minutes. The 45-minute cap is a hard-coded constant; no setting or password raises it.
 - **Auto-start**: at any hour, a session starts on its own when I use the Mac with no session running and no calendar event now. The Mac reads the calendar through the Journal Worker and from its own Calendar app. Offline, it assumes no event and runs 25-minute sessions with 5-minute breaks.
 - **Install**: no paid Apple Developer account. `just install` places root-owned launchd plists; binaries use one stable local signing identity.
-- **Agent plans**: an agent splits a task into logical sections, checks my calendar to plan around meetings, and starts the plan through a CLI. It can't change settings, extend a section or touch a break.
-- **No extensions**: when a section runs out, the lock comes down on time and the section counts as missed. After the break, the agent re-plans the rest.
+- **Agent plans**: an agent splits a task into logical sections, checks my calendar to plan around meetings, and starts the plan through a CLI. It can't change settings. It extends a section only when I ask.
+- **Extensions**: +30 minutes to a section, or ending a break with 30 more minutes of its section, at most 3 times a day and only in the work day (Monday to Friday, work hours a setting). It may pass 45 minutes and works on Storm or Rain days, for impromptu meetings. Added 2026-11-30.
+- **Otherwise no extensions**: when a section runs out, the lock comes down on time and the section counts as missed. After the break, the agent re-plans the rest.
 - **Early finish**: finishing a section early starts its break early.
 - **Intention**: every break asks for the next session's intention, prefilled with the plan's next label. The break can't end until I enter one; past its time, the lock holds until I do. The intention labels the next session. I can change it mid-session from the menu bar.
 - **Review**: the break lock asks "Did you do it?" (Yes, Partly, No) about the section just ended. It's optional and goes to the Journal.

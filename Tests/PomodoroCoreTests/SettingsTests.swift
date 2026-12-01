@@ -4,7 +4,7 @@ import Testing
 internal struct SettingsTests {
   @Test
   internal func everySettingHasAName() {
-    #expect(Rules.settingNames.count == 12)
+    #expect(Rules.settingNames.count == 14)
     #expect(Rules.settingNames.allSatisfy { Rules().value(of: $0) != nil })
   }
 
@@ -46,7 +46,8 @@ internal struct SettingsTests {
     (SettingsError.unknown("x"), "No setting named x."),
     (.notPositive("a"), "a must be at least 1."),
     (.outOfSectionRange("a"), "a must be 10-45, the fixed section range."),
-    (.outOfOrder(earlier: "a", later: "b"), "a must come before b, so it must be shorter."),
+    (.outOfOrder(earlier: "a", later: "b"), "a must be less than b."),
+    (.pastMidnight("a"), "a must be at most 24, midnight."),
   ])
   internal func errorsNameTheRule(error: SettingsError, prefix: String) {
     #expect(error.description.hasPrefix(prefix))

@@ -5,7 +5,7 @@ description: Split a task into 10-45 minute Pomodoro sections around today's cal
 
 # Plan a Pomodoro
 
-`pomo` talks to the root daemon that owns the timer and the break lock. You can start a plan. You can't extend a section, skip or shorten a break, or change settings: `pomo` has no command for those, so never look for one.
+`pomo` talks to the root daemon that owns the timer and the break lock. You can start a plan. You can't skip or shorten a break, or change settings: `pomo` has no command for those, so never look for one. Run `pomo extend` only when the user asks for more time; see step 5.
 
 ## 1. Read the context
 
@@ -62,4 +62,4 @@ When `pomo status --json` shows `"outcome": "missed"` (the section ran out of ti
 2. Run `pomo context --json` again.
 3. Plan the remaining work from step 2, starting with what was left.
 
-Never offer to extend a section or end a break early: no command does either, by design.
+Never offer `pomo extend`: it adds 30 min, or ends a break with 30 more min, only 3 times a work day, so it's the user's call. When they ask, run it; exit 1 names why it was refused (outside work hours, none left). `status.canExtend` and `status.extensionsLeft` show whether it would work.

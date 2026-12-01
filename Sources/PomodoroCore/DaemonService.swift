@@ -173,6 +173,9 @@ public final class DaemonService: Sendable {
     case .done:
       return finish(in: &state)
 
+    case .extend:
+      return extend(in: &state)
+
     case .report(let report):
       tamper(Self.tamper(for: report), in: &state)
       return .ok
@@ -208,7 +211,8 @@ public final class DaemonService: Sendable {
     case .setJournal(let journal, let password):
       return setJournal(journal, password: password, in: &state)
 
-    case .status, .attachApp, .start, .plan, .done, .report, .checkIn, .skipCheckIn, .context, .setIntention, .review:
+    case .status, .attachApp, .start, .plan, .done, .extend, .report, .checkIn, .skipCheckIn, .context, .setIntention,
+      .review:
       preconditionFailure("answer(_:in:) handles every request that isn't about settings")
     }
   }
@@ -296,6 +300,8 @@ public final class DaemonService: Sendable {
   internal func status(_ state: State) -> Status {
     var status = Status(state.timeline, at: clock.now)
     status.checkInDue = checkInDue(state)
+    status.extensionsLeft = extensionsLeft(state)
+    status.canExtend = extensionRefusal(state) == nil
     return status
   }
 

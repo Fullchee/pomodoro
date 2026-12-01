@@ -1,9 +1,10 @@
 import PomodoroCore
 
-private let kRefusedCommands: Set<String> = ["extend", "skip", "stop", "pause"]
+private let kRefusedCommands: Set<String> = ["skip", "stop", "pause"]
 /// Commands that take no arguments.
 private let kBareCommands: [String: Command] = [
-  "status": .request(.status), "context": .request(.context), "done": .request(.done), "uninstall": .uninstall,
+  "status": .request(.status), "context": .request(.context), "done": .request(.done),
+  "extend": .request(.extend), "uninstall": .uninstall,
 ]
 /// `settings set` takes a name and a value.
 private let kSetArgumentCount = 2

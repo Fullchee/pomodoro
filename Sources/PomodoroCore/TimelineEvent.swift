@@ -12,5 +12,7 @@ public enum TimelineEvent: Equatable, Sendable {
   case relabeled(from: String, to: String, at: MonotonicInstant)
   case reviewed(label: String, review: SectionReview, at: MonotonicInstant)
   case sectionEnded(label: String, outcome: SectionOutcome, at: MonotonicInstant)
+  /// The running section got more time; `minutes` is its new length.
+  case sectionExtended(label: String, minutes: Int, at: MonotonicInstant)
   case sectionStarted(label: String, minutes: Int, at: MonotonicInstant)
 }

@@ -1,6 +1,6 @@
 # Pomodoro
 
-A macOS menu-bar Pomodoro timer that locks every screen for the whole break. Nothing ends a break early.
+A macOS menu-bar Pomodoro timer that locks every screen for the whole break. Only an extension, 3 a work day, ends a break early.
 
 - **Why and what**: [intent](docs/intent/pomodoro-lock.md), [spec and build plan](docs/spec/pomodoro-lock.md), [research](docs/research/macos-break-blocker.md).
 - **Status**: milestones M5 and M6. Sections, breaks and tamper events sync to the Journal, auto-start follows the calendar, the break lock asks for a Check-in, and an agent plans with `pomo context` and the [`plan-pomodoro`](.claude/skills/plan-pomodoro/SKILL.md) skill.
@@ -45,11 +45,12 @@ The app and `pomo` reach the daemon through the Mach service `local.pomodoro.dae
 | `pomo start [--minutes N] [--label "..."]` | One-section plan, 10-45 min |
 | `pomo plan <file\|->` | Starts `{"task": "...", "sections": [{"label": "...", "minutes": 20}]}`; rejects the whole plan and names the broken rule |
 | `pomo done` | Ends the section and starts its break now |
+| `pomo extend` | Adds 30 min to the section, or ends the break with 30 more min of the same section. 3 a day, Monday to Friday in work hours |
 | `pomo settings` | Lists settings; `pomo settings set <name> <value>` changes one with the password |
 | `pomo settings set-alerts` | Holder only: the ntfy topic URL and healthchecks.io ping URL, typed without echo |
 | `pomo settings set-journal` | The Journal URL, device name and Access service token, typed without echo. Needs the password; a blank URL turns sync off |
 
-Add `--json` to any command. Exit codes: 0 success, 1 refused, 2 bad usage. There is no `extend`, `skip`, `stop` or `pause`.
+Add `--json` to any command. Exit codes: 0 success, 1 refused, 2 bad usage. There is no `skip`, `stop` or `pause`.
 
 ## Signing identity
 
@@ -66,8 +67,9 @@ Then pass it on every build: `just sign_identity="Pomodoro Local Signing" app`.
 
 - **Start**: from the menu or `pomo`, 10–45 minutes, optionally with a label. The 45-minute cap is fixed in `Rules.swift`.
 - **Warnings**: a banner at 5 minutes left, a red banner and beep at 1 minute, then a 10-second countdown.
-- **Break**: borderless shield-level windows on every screen, kiosk options and a key tap that lets only volume and brightness through, plus plain typing while the lock asks for your next intention. The break ends only once its time is up and an intention is set. 5 minutes after sections up to 30 minutes, 10 after longer ones.
+- **Break**: borderless shield-level windows on every screen, kiosk options and a key tap that lets only volume and brightness through, plus plain typing while the lock asks for your next intention. The break ends only once its time is up and an intention is set, or early with **Add 30 min**. 5 minutes after sections up to 30 minutes, 10 after longer ones.
 - **Done, start break now**: ends the section early and starts its break.
+- **Add 30 min**: in the menu during a section, and on the break lock. A section, call hold or break gets 30 more minutes of the same section; past 45 minutes is fine, even on a Storm or Rain day. An extended section gets the long break; a break cut short carries its tamper penalty to the next break. Allowed 3 times a Journal Day, Monday to Friday, between the `workDayStartHour` and `workDayEndHour` settings (default 9-17, Toronto). The count survives restarts.
 - **Sleep**: all timing uses `mach_continuous_time`, so sleep counts as break time. The daemon spots sleep as the gap between `mach_continuous_time` and `mach_absolute_time`. Sleeping at least a break's length mid-section ends the section as `rested`. A break that ends during sleep starts the next section on wake, not while the lid is shut, if its intention was set; otherwise the lock waits for one on wake.
 - **Daemon restart**: the timeline is saved after every change and restored within the same boot. A reboot during a break is logged as trigger 5.
 - **Quit**: the menu has no Quit; the relauncher restarts the app. During a break the app refuses to quit, and the daemon logs a dropped app as trigger 1. Only the installed `/Applications/Pomodoro.app` can attach as the lock, so a copy run from `build/` shows an error in its menu.

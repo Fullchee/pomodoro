@@ -19,6 +19,16 @@ public enum Display {
   /// Seconds below this get a leading zero in `m:ss`.
   private static let smallestTwoDigitSeconds = 10
 
+  /// The extend button on the menu and the break lock, with how many are left today.
+  public static func extendTitle(left: Int) -> String {
+    "Add \(Rules.extensionMinutes) min (\(left) left today)"
+  }
+
+  /// Whole minutes, rounding down, for lengths that are whole minutes by rule.
+  public static func wholeMinutes(_ duration: Duration) -> Int {
+    wholeSeconds(duration) / TimeUnits.secondsPerMinute
+  }
+
   /// `m:ss`, rounding up so the countdown reads 0:00 only when time is up.
   public static func clock(_ duration: Duration) -> String {
     let seconds = wholeSeconds(duration)

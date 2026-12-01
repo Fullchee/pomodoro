@@ -1,13 +1,16 @@
 import AppKit
 import PomodoroCore
 
+private let kShieldRed: CGFloat = 0.08
+
+private let kShieldGreen: CGFloat = 0.1
+
+private let kShieldBlue: CGFloat = 0.14
+
 /// The break lock, built exactly as the `prototype/lock-probe` run proved:
 /// one shield-level window per screen, kiosk options, a key event tap and a front check.
 @MainActor
 internal final class LockController {
-  private static let shieldRed: CGFloat = 0.08
-  private static let shieldGreen: CGFloat = 0.1
-  private static let shieldBlue: CGFloat = 0.14
   private static let headingFontSize: CGFloat = 28
   private static let timerFontSize: CGFloat = 96
   private static let detailFontSize: CGFloat = 24
@@ -23,6 +26,7 @@ internal final class LockController {
   private let tap = KeyTap()
   private let picker = CheckInPicker()
   private let prompt = IntentionPrompt()
+  internal let extendButtons = ExtendButtons()
   private var selfTestRun = 0
   private var selfTestCompletions: [@MainActor ([SelfTestFailure]) -> Void] = []
   private var observers: [any NSObjectProtocol] = []
@@ -193,9 +197,9 @@ internal final class LockController {
       window.level = NSWindow.Level(rawValue: Int(CGShieldingWindowLevel()))
       window.collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]
       window.backgroundColor = NSColor(
-        calibratedRed: Self.shieldRed,
-        green: Self.shieldGreen,
-        blue: Self.shieldBlue,
+        calibratedRed: kShieldRed,
+        green: kShieldGreen,
+        blue: kShieldBlue,
         alpha: 1
       )
       window.isReleasedWhenClosed = false
@@ -222,6 +226,7 @@ internal final class LockController {
     windows = []
     lineFields = []
     checkInRows = []
+    extendButtons.removeAll()
   }
 
   private func addLines(to window: NSWindow, withPrompt: Bool) -> [NSTextField] {
@@ -239,7 +244,7 @@ internal final class LockController {
     checkIn.isHidden = !checkInShown
     checkInRows.append(checkIn)
     let prompts: [NSView] = withPrompt ? [prompt.reviewRow, prompt.intentionRow] : []
-    let stack = NSStackView(views: fields + [checkIn] + prompts)
+    let stack = NSStackView(views: fields + [checkIn] + prompts + [extendButtons.makeButton()])
     stack.orientation = .vertical
     stack.alignment = .centerX
     stack.spacing = Self.lineSpacing

@@ -10,10 +10,12 @@ public enum DaemonError: Error, Codable, Equatable, Sendable, CustomStringConver
   case invalidPlan(PlanError)
   case invalidScore(Int)
   case invalidSetting(SettingsError)
+  case noExtensionsLeft
   case notIdle
   case notLockApp
   case notWorking
   case onBreak
+  case outsideWorkHours(startHour: Int, endHour: Int)
   case passwordNotSet
   case reviewNotDue
   case unreachable(String)
@@ -45,7 +47,13 @@ public enum DaemonError: Error, Codable, Equatable, Sendable, CustomStringConver
       "The settings password can't be empty."
 
     case .onBreak:
-      "Not during a break. Nothing ends a break early."
+      "Not during a break."
+
+    case .noExtensionsLeft:
+      "All \(Rules.extensionsPerDay) extensions are used today."
+
+    case .outsideWorkHours(let start, let end):
+      "Extensions work only Monday to Friday, \(start):00-\(end):00 Toronto time."
 
     case .notLockApp:
       "Only the installed app at \(LockApp.executablePath) can attach as the lock."
