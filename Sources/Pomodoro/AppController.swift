@@ -69,7 +69,7 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
     }
     lock.onSelfTestFailed = { [weak self] failures in
       self?.selfTestFailures = failures
-      self?.log.error("tamper 7, self-test failed: \(failures.description, privacy: .public)")
+      self?.log.error("tamper 7, lock check failed: \(failures.description, privacy: .public)")
       self?.report(.selfTestFailed(failures.map(\.description)))
     }
     runLaunchSelfTest()

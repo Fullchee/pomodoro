@@ -97,7 +97,7 @@ Each event adds 5 minutes to the next break, up to 30. Repeats of one trigger wi
 | 4 | Clock or time zone changed | Daemon: wall clock vs. monotonic gap over 2 min, or `/etc/localtime` changes |
 | 5 | Restart during a break | Daemon at boot |
 | 6 | Lock escaped | App front check |
-| 7 | Self-test failed | App |
+| 7 | Lock check failed | App |
 | 8 | Wrong password 3 times | Daemon |
 | 9 | Network blocked | Daemon: 2 pings in a row fail while a network path exists. Also: missed pings |
 
