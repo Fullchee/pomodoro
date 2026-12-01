@@ -228,9 +228,9 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
     }
     menu.addItem(.separator())
     for failure in selfTestFailures {
-      menu.addItem(disabled("Self-test: \(failure)"))
+      menu.addItem(disabled("Lock check: \(failure)"))
     }
-    menu.addItem(item("Run self-test", #selector(selfTest)))
+    menu.addItem(item("Check lock", #selector(checkLock)))
   }
 
   /// Idle, or an auto-started section a plan may still replace.
@@ -299,10 +299,10 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
   }
 
   @objc
-  private func selfTest() {
+  private func checkLock() {
     lock.runSelfTest { failures in
       let alert = NSAlert()
-      alert.messageText = failures.isEmpty ? "Self-test passed" : "Self-test failed"
+      alert.messageText = failures.isEmpty ? "Lock check passed" : "Lock check failed"
       alert.informativeText = failures.map(\.description).joined(separator: "\n")
       NSApp.activate(ignoringOtherApps: true)
       alert.runModal()

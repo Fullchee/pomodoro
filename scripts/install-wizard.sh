@@ -268,13 +268,13 @@ run_wizard() {
     done
   fi
 
-  stage "Run the self-test"
+  stage "Check the lock"
   if ((${#SKIPPED[@]})); then
-    warn "The self-test fails with \"tap is off\" until Pomodoro is on."
+    warn "The lock check fails with \"tap is off\" until Pomodoro is on."
   fi
-  step "Click Pomodoro's menu bar icon, then Run self-test."
+  step "Click Pomodoro's menu bar icon, then Check lock."
   step "Allow Calendar access when Pomodoro asks."
-  pause "Press Enter once the self-test passes."
+  pause "Press Enter once the lock check passes."
 
   stage "Hand over to the password holder"
   say "The holder runs these at your terminal, in order:"
