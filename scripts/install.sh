@@ -4,7 +4,7 @@ set -euo pipefail
 
 die() { echo "install: $*" >&2; exit 1; }
 
-[[ $EUID -eq 0 ]] || die "run with sudo: just install"
+[[ $EUID -eq 0 ]] || die "run it through: just install (as yourself)"
 user_uid=${SUDO_UID:-}
 [[ -n $user_uid ]] || die "run through sudo from your own login, so the relauncher loads for you"
 for built in build/Pomodoro.app build/pomodorod build/pomo; do

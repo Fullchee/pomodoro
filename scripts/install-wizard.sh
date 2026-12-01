@@ -226,7 +226,7 @@ finish() {
 accessibility_granted() {
   local out answer
   out=$(mktemp)
-  open -n -W --stdout "${out}" -a /Applications/Pomodoro.app --args --check-accessibility || true
+  open -g -n -W --stdout "${out}" -a /Applications/Pomodoro.app --args --check-accessibility || true
   answer=$(cat "${out}")
   rm -f "${out}"
   [[ "${answer}" == granted ]]
@@ -235,6 +235,11 @@ accessibility_granted() {
 run_wizard() {
 
   TOTAL_STAGES=4
+  # Root would install the relauncher for uid 0 and check root's grant instead of yours.
+  [[ $EUID -ne 0 ]] || {
+    echo "install: run as yourself: just install" >&2
+    exit 1
+  }
 
   banner "Install Pomodoro"
 
@@ -252,9 +257,10 @@ run_wizard() {
     open_url "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_Accessibility"
     step "Find Pomodoro in the list and turn its switch on."
     step "Not listed? Click +, pick /Applications/Pomodoro.app, then turn it on."
+    step "Already on? A build with another signature left it. Select it, click −, then add it again with +."
     pause "Press Enter once the switch is on."
     while ! accessibility_granted; do
-      warn "Pomodoro still isn't on."
+      warn "macOS still says Pomodoro is off."
       if ! confirm "Check again?"; then
         SKIPPED+=("Turn on Pomodoro in Privacy & Security → Device Control and Data Access")
         break
@@ -263,6 +269,9 @@ run_wizard() {
   fi
 
   stage "Run the self-test"
+  if ((${#SKIPPED[@]})); then
+    warn "The self-test fails with \"tap is off\" until Pomodoro is on."
+  fi
   step "Click Pomodoro's menu bar icon, then Run self-test."
   step "Allow Calendar access when Pomodoro asks."
   pause "Press Enter once the self-test passes."
