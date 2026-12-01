@@ -83,10 +83,10 @@ public enum Display {
       nil
 
     case .notice:
-      "Break in \(clock(remaining)). Wrap up."
+      "Break in \(minutes(remaining)). Wrap up."
 
     case .urgent:
-      "Break in \(clock(remaining)). Save your work now."
+      "Break in \(minutes(remaining)). Save your work now."
 
     case .countdown:
       "Locking in \(clock(remaining))"
