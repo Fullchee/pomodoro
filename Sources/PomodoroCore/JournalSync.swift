@@ -163,8 +163,9 @@ public struct JournalSync: Codable, Equatable, Sendable {
     lastCheckInPrompt = at
   }
 
-  /// Extensions run on that Day. A Day before the newest counted one has none left,
-  /// so moving the clock back can't reset the count.
+  /// Extensions run on that Day.
+  ///
+  /// A Day before the newest counted one has none left, so moving the clock back can't reset the count.
   internal func extensions(on day: String) -> Int {
     guard let extensionsOnDay, extensionsOnDay.day >= day else {
       return 0

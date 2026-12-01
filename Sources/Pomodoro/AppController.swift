@@ -2,31 +2,27 @@ import AppKit
 import OSLog
 import PomodoroCore
 
-private let kLabelFieldWidth: CGFloat = 260
-
-private let kLabelFieldHeight: CGFloat = 24
-
 /// Menu-bar timer. `pomodorod` owns the timeline; the app polls it and draws the warning and the lock.
 @MainActor
 internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
   // swiftlint:disable:next no_magic_numbers
-  private static let startChoices = [10, 15, 20, 25, 30, 45]  // the menu's section lengths; the list is the constant
+  internal static let startChoices = [10, 15, 20, 25, 30, 45]  // the menu's section lengths; the list is the constant
   /// Four polls a second; the daemon reads a report older than 5 s as the app gone.
   private static let pollInterval = 0.25
 
-  private let clock = MachContinuousClock()
+  internal let clock = MachContinuousClock()
   private let log = Logger(subsystem: "local.pomodoro", category: "app")
   private let daemon = DaemonClient(transport: XPCTransport.daemon())
-  private var status: Status?
-  private var polledAt = MonotonicInstant(nanoseconds: 0)
+  internal private(set) var status: Status?
+  internal private(set) var polledAt = MonotonicInstant(nanoseconds: 0)
   private var polling = false
-  private var daemonError: DaemonError?
+  internal private(set) var daemonError: DaemonError?
   private var warnings = WarningTracker()
-  private let lock = LockController()
+  internal let lock = LockController()
   private let warningPanel = WarningPanel()
   private let calendar = LocalCalendar()
   private var statusItem: NSStatusItem?
-  private var selfTestFailures: [SelfTestFailure] = []
+  internal private(set) var selfTestFailures: [SelfTestFailure] = []
   /// A poll answered before the extension still shows the old break, so a second click would spend another one.
   private var extendPending = false
 
@@ -39,7 +35,7 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
   }
 
   /// nil when the daemon would refuse an extension now.
-  private var extendTitle: String? {
+  internal var extendTitle: String? {
     guard !extendPending, let status, status.canExtend else {
       return nil
     }
@@ -77,7 +73,7 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
       }
       Task { self.apply(await self.daemon.send(.review(review))) }
     }
-    lock.onExtend = { [weak self] in
+    lock.extendButtons.onExtend = { [weak self] in
       self?.extend()
     }
     lock.onSelfTestFailed = { [weak self] failures in
@@ -120,7 +116,7 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
     }
   }
 
-  private func send(_ request: DaemonRequest) {
+  internal func send(_ request: DaemonRequest) {
     Task {
       let response = await daemon.send(request)
       if case .failure(let error) = response { showRefusal(error) }
@@ -179,7 +175,7 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
         intentionDue: status?.intentionDue ?? false,
         prefill: status?.nextLabel
       )
-      lock.showExtend(extendTitle)
+      lock.extendButtons.show(extendTitle)
       return
     }
     lock.unlock()
@@ -208,119 +204,8 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
     }
   }
 
-  // MARK: Menu
-
-  internal func menuNeedsUpdate(_ menu: NSMenu) {
-    menu.removeAllItems()
-    if let daemonError {
-      menu.addItem(disabled(daemonError.description))
-    }
-    if status?.canStartPlan ?? true { addStartItems(to: menu) }
-    switch status?.phase {
-    case nil, .idle:
-      menu.addItem(item("Set intention for the next session…", #selector(setIntention)))
-
-    case .working, .warning:
-      if let section = status?.section, let left = status?.remaining(after: clock.now - polledAt) {
-        menu.addItem(disabled("\(section.label): \(Display.clock(left)) left"))
-      }
-      menu.addItem(item("Change intention…", #selector(setIntention)))
-      menu.addItem(item("Done, start break now", #selector(done)))
-
-    case .callHold:
-      if let left = status?.remaining(after: clock.now - polledAt) {
-        menu.addItem(disabled("In a call: the break starts when it ends, or in \(Display.clock(left))"))
-      }
-      menu.addItem(item("Change intention…", #selector(setIntention)))
-      menu.addItem(item("Done, start break now", #selector(done)))
-
-    case .onBreak:
-      menu.addItem(disabled("On break"))
-    }
-    addExtras(to: menu)
-    menu.addItem(.separator())
-    for failure in selfTestFailures {
-      menu.addItem(disabled("Self-test: \(failure)"))
-    }
-    menu.addItem(item("Run self-test", #selector(selfTest)))
-  }
-
-  private func addExtras(to menu: NSMenu) {
-    if let extendTitle {
-      menu.addItem(item(extendTitle, #selector(extend)))
-    }
-    if let penalty = status?.penaltyMinutes, penalty > 0 {
-      menu.addItem(disabled("Tamper penalty: next break +\(penalty) min"))
-    }
-  }
-
-  /// Idle, or an auto-started section a plan may still replace.
-  private func addStartItems(to menu: NSMenu) {
-    menu.addItem(item("Start \(Rules.defaultSectionMinutes) min", #selector(startDefault)))
-    let more = NSMenuItem(title: "Start for", action: nil, keyEquivalent: "")
-    let choices = NSMenu()
-    for minutes in Self.startChoices {
-      let choice = item("\(minutes) min", #selector(startMinutes(_:)))
-      choice.tag = minutes
-      choices.addItem(choice)
-    }
-    more.submenu = choices
-    menu.addItem(more)
-    menu.addItem(item("Start with label…", #selector(startWithLabel)))
-  }
-
-  private func item(_ title: String, _ action: Selector, target: AnyObject? = nil) -> NSMenuItem {
-    let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
-    item.target = target ?? self
-    return item
-  }
-
-  private func disabled(_ title: String) -> NSMenuItem {
-    let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
-    item.isEnabled = false
-    return item
-  }
-
   @objc
-  private func startDefault() {
-    start(.single())
-  }
-
-  @objc
-  private func startMinutes(_ sender: NSMenuItem) {
-    start(.single(minutes: sender.tag))
-  }
-
-  @objc
-  private func startWithLabel() {
-    guard let label = askForText("What are you working on?", button: "Start \(Rules.defaultSectionMinutes) min") else {
-      return
-    }
-    start(.single(label: label))
-  }
-
-  /// Working, it renames the running section; idle, it labels the next one.
-  @objc
-  private func setIntention() {
-    let label = status?.phase == .idle ? nil : status?.section?.label
-    let current = label == Plan.untitled ? "" : label ?? ""
-    guard let intention = askForText("What's your intention for this session?", button: "Set", text: current) else {
-      return
-    }
-    send(.setIntention(intention))
-  }
-
-  private func start(_ plan: Plan) {
-    send(.plan(plan))
-  }
-
-  @objc
-  private func done() {
-    send(.done)
-  }
-
-  @objc
-  private func extend() {
+  internal func extend() {
     guard !extendPending else {
       return
     }
@@ -334,33 +219,7 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
     }
   }
 
-  @objc
-  private func selfTest() {
-    lock.runSelfTest { failures in
-      let alert = NSAlert()
-      alert.messageText = failures.isEmpty ? "Self-test passed" : "Self-test failed"
-      alert.informativeText = failures.map(\.description).joined(separator: "\n")
-      NSApp.activate(ignoringOtherApps: true)
-      alert.runModal()
-    }
-  }
-
   deinit {
     // Lives as long as the app; nothing to release.
   }
-}
-
-/// The text typed, or nil on Cancel.
-@MainActor
-private func askForText(_ question: String, button: String, text: String = "") -> String? {
-  let alert = NSAlert()
-  alert.messageText = question
-  let field = NSTextField(frame: NSRect(x: 0, y: 0, width: kLabelFieldWidth, height: kLabelFieldHeight))
-  field.stringValue = text
-  alert.accessoryView = field
-  alert.addButton(withTitle: button)
-  alert.addButton(withTitle: "Cancel")
-  NSApp.activate(ignoringOtherApps: true)
-  alert.window.initialFirstResponder = field
-  return alert.runModal() == .alertFirstButtonReturn ? field.stringValue : nil
 }

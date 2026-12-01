@@ -211,7 +211,8 @@ public final class DaemonService: Sendable {
     case .setJournal(let journal, let password):
       return setJournal(journal, password: password, in: &state)
 
-    case .status, .attachApp, .start, .plan, .done, .extend, .report, .checkIn, .skipCheckIn, .context, .setIntention, .review:
+    case .status, .attachApp, .start, .plan, .done, .extend, .report, .checkIn, .skipCheckIn, .context, .setIntention,
+      .review:
       preconditionFailure("answer(_:in:) handles every request that isn't about settings")
     }
   }

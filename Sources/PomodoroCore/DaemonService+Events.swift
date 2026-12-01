@@ -59,6 +59,18 @@ extension DaemonService {
     case .autoStartReplaced(_, let at):
       state.journal.openSectionReplaced(at: wall(at))
 
+    case .relabeled(let from, let to, let at):
+      state.journal.relabelOpenSection(to)
+      state.journal.log("relabeled", detail: "\(from) → \(to)", at: wall(at))
+
+    default:
+      log(event, in: &state)
+    }
+  }
+
+  /// Events that only go up as a Journal event.
+  private func log(_ event: TimelineEvent, in state: inout State) {
+    switch event {
     case .callHoldStarted(let label, let at):
       let call = freshActivity(state)?.report.call
       let apps = call?.micApps.map { $0.isEmpty ? "none" : $0.joined(separator: ", ") } ?? "unknown"
@@ -75,14 +87,10 @@ extension DaemonService {
     case .intentionSet(let intention, let at):
       state.journal.log("intention", detail: intention, at: wall(at))
 
-    case .relabeled(let from, let to, let at):
-      state.journal.relabelOpenSection(to)
-      state.journal.log("relabeled", detail: "\(from) → \(to)", at: wall(at))
-
     case .reviewed(let label, let review, let at):
       state.journal.log("review", detail: "\(review.rawValue): \(label)", at: wall(at))
 
-    case .breakEnded:
+    default:
       break
     }
   }
