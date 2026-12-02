@@ -257,12 +257,6 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
     return item
   }
 
-  private func disabled(_ title: String) -> NSMenuItem {
-    let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
-    item.isEnabled = false
-    return item
-  }
-
   @objc
   private func startDefault() {
     start(.single())
@@ -330,4 +324,11 @@ private func askForText(_ question: String, button: String, text: String = "") -
   NSApp.activate(ignoringOtherApps: true)
   alert.window.initialFirstResponder = field
   return alert.runModal() == .alertFirstButtonReturn ? field.stringValue : nil
+}
+
+@MainActor
+private func disabled(_ title: String) -> NSMenuItem {
+  let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+  item.isEnabled = false
+  return item
 }
