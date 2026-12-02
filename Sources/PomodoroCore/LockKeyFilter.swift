@@ -25,8 +25,9 @@ public enum LockKeyFilter {
     case volumeUp = 0x48
   }
 
-  /// Forward Delete and the arrows, which macOS sends with fn.
+  /// Delete, Forward Delete and the arrows: Option makes them act on words, and macOS sends the arrows with fn.
   private enum EditingKey: Int64, CaseIterable {
+    case delete = 0x33
     case downArrow = 0x7D
     case forwardDelete = 0x75
     case leftArrow = 0x7B
@@ -43,7 +44,6 @@ public enum LockKeyFilter {
 
   /// `kVK_Delete`: codes from `kVK_ANSI_A` up to it are letters, digits, punctuation, Return, Tab, Space and Delete.
   private static let lastTypingKeyCode: Int64 = 0x33
-  private static let deleteKeyCode = lastTypingKeyCode
   /// `kVK_ANSI_KeypadEnter`.
   private static let keypadEnterKeyCode: Int64 = 0x4C
 
@@ -70,12 +70,9 @@ public enum LockKeyFilter {
   }
 
   private static func isTypingKey(code: Int64, modifiers: KeyModifiers) -> Bool {
-    if code == deleteKeyCode {
-      return KeyModifiers([.shift, .option]).isSuperset(of: modifiers)
+    if editingKeyCodes.contains(code) {
+      return KeyModifiers([.shift, .option, .function]).isSuperset(of: modifiers)
     }
-    if typingKeyCodes.contains(code) {
-      return KeyModifiers.shift.isSuperset(of: modifiers)
-    }
-    return editingKeyCodes.contains(code) && KeyModifiers([.shift, .option, .function]).isSuperset(of: modifiers)
+    return typingKeyCodes.contains(code) && KeyModifiers.shift.isSuperset(of: modifiers)
   }
 }
