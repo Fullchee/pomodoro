@@ -18,8 +18,8 @@ internal struct ParseTests {
     (["plan", "-"], .run(.plan(source: "-"), json: false)),
     (["settings"], .run(.request(.settings), json: false)),
     (
-      ["settings", "set", "shortBreakMinutes", "6"],
-      .run(.setSetting(name: "shortBreakMinutes", value: 6), json: false)
+      ["settings", "set", "calendarGapMinutes", "6"],
+      .run(.setSetting(name: "calendarGapMinutes", value: 6), json: false)
     ),
     (["settings", "set-password"], .run(.setPassword, json: false)),
     (["settings", "set-alerts"], .run(.setAlerts, json: false)),

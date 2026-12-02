@@ -97,14 +97,14 @@ internal struct TimelineTests {
   }
 
   @Test
-  internal func longSectionGetsATenMinuteBreakThenIdle() throws {
+  internal func longSectionGetsAFiveMinuteBreakThenIdle() throws {
     var timeline = try startedTimeline()
     _ = timeline.advance(to: instant(minutes: 20))
     _ = try timeline.setIntention("Edit", at: instant(minutes: 21))
     _ = timeline.advance(to: instant(minutes: 65))
     _ = try timeline.setIntention("Rest", at: instant(minutes: 66))
-    let events = timeline.advance(to: instant(minutes: 75))
-    #expect(events.last == .breakEnded(at: instant(minutes: 75)))
+    let events = timeline.advance(to: instant(minutes: 70))
+    #expect(events.last == .breakEnded(at: instant(minutes: 70)))
     #expect(timeline.state == .idle)
   }
 

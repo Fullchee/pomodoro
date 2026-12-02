@@ -8,8 +8,6 @@ public struct Status: Codable, Equatable, Sendable {
   public var section: SectionStatus?
   /// The current settings.
   public var rules: Rules
-  /// Tamper minutes the next break will add.
-  public var penaltyMinutes: Int
   /// `start` and `plan` would be accepted now: idle, or an auto-started section in its takeover window.
   public var canStartPlan: Bool
   /// The break lock shows the Storm to Sun picker.
@@ -26,19 +24,17 @@ public struct Status: Codable, Equatable, Sendable {
     phase = timeline.phase(at: now)
     rules = timeline.rules
     remainingSeconds = timeline.remaining(at: now).map(Display.wholeSeconds)
-    penaltyMinutes = timeline.penaltyMinutes
     canStartPlan = timeline.canStartPlan(at: now)
     switch timeline.state {
     case .idle:
       section = nil
 
     case .working(let active), .callHold(let active):
-      let length = timeline.breakLength(afterSectionMinutes: active.section.minutes)
       section = SectionStatus(
         active.plan,
         index: active.index,
         outcome: nil,
-        breakLength: length,
+        breakLength: Rules.breakLength,
         autoStarted: active.autoStarted
       )
 

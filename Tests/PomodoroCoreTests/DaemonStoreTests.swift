@@ -35,7 +35,7 @@ internal struct DaemonStoreTests {
   internal func configRoundTripsAndIsPrivate() throws {
     let store = FileDaemonStore(directory: try temporaryDirectory())
     var config = DaemonConfig()
-    config.rules.shortBreakMinutes = 6
+    config.rules.calendarGapMinutes = 6
     config.password = PasswordHash(password: "pw", iterations: 1_000)
     config.alerts = AlertConfig(ntfyURL: URL(string: "https://ntfy.sh/t"))
     config.journal = JournalConfig(
@@ -80,7 +80,7 @@ internal struct DaemonStoreTests {
     let start = MonotonicInstant(nanoseconds: 0)
     var timeline = Timeline()
     _ = try timeline.start(.single(minutes: 20, label: "Draft"), at: start)
-    var working = try m2JSON(timeline)
+    var working = try oldJSON(timeline)
     let state = try #require(working["state"] as? [String: Any])
     let workingState = try #require(state["working"] as? [String: Any])
     var active = try #require(workingState["_0"] as? [String: Any])
@@ -89,14 +89,15 @@ internal struct DaemonStoreTests {
     #expect(try decodeTimeline(working).state == timeline.state)
 
     _ = timeline.advance(to: start + .seconds(20 * 60))
-    let onBreak = try decodeTimeline(try m2JSON(timeline))
+    let onBreak = try decodeTimeline(try oldJSON(timeline))
     #expect(onBreak.state == timeline.state)
-    #expect(onBreak.penalty == .zero)
   }
 
-  private func m2JSON(_ timeline: Timeline) throws -> [String: Any] {
+  private func oldJSON(_ timeline: Timeline) throws -> [String: Any] {
     var json = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(timeline)) as? [String: Any])
-    json["penalty"] = nil
+    // A 0.1 save still carries the tamper penalty that breaks no longer have.
+    let penalty = try JSONEncoder().encode(Duration.seconds(600))
+    json["penalty"] = try JSONSerialization.jsonObject(with: penalty, options: .fragmentsAllowed)
     return json
   }
 

@@ -39,7 +39,8 @@ extension DaemonService {
   ///
   /// Logs every failure.
   private func fetch(_ request: URLRequest) async -> HTTPResponse? {
-    let target = "\(request.httpMethod ?? "GET") \(request.url?.host() ?? "?")\(request.url?.path() ?? "")"
+    // The path holds the ntfy topic and the healthchecks UUID, which are secrets.
+    let target = "\(request.httpMethod ?? "GET") \(request.url?.host() ?? "?")"
     do {
       let response = try await http.send(request)
       if !response.succeeded { log(.deliveryFailed("\(target) answered \(response.status)")) }

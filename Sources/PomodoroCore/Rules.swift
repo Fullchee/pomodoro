@@ -16,13 +16,10 @@ public struct Rules: Codable, Equatable, Sendable {
   /// Auto-start fires within a second of input, so `pomo plan` may replace an auto-started section this early.
   /// It stays below the shortest section, so a takeover never ends a section in the past.
   public static let autoStartTakeoverMinutes = 5
-
-  /// Minutes of the break after a short section.
-  public var shortBreakMinutes = 5
-  /// Minutes of the break after a long section.
-  public var longBreakMinutes = 10
-  /// Sections up to this length get the short break.
-  public var shortBreakMaxSectionMinutes = 30
+  /// Minutes of every break; fixed.
+  public static let breakMinutes = 5
+  /// `breakMinutes` as a duration.
+  public static let breakLength: Duration = .minutes(breakMinutes)
 
   /// Minutes left when the first warning shows.
   public var warningMinutes = 5
@@ -37,21 +34,12 @@ public struct Rules: Codable, Equatable, Sendable {
   public var checkInIntervalHours = 2
   /// The longest section allowed on a Storm or Rain Day, in minutes.
   public var stormOrRainCapMinutes = 25
-  /// Minutes each tamper event adds to the next break.
-  public var tamperPenaltyMinutes = 5
-  /// The most tamper minutes one break can carry.
-  public var tamperPenaltyCapMinutes = 30
   /// Minutes a section must end before a calendar event.
   public var calendarGapMinutes = 5
 
   /// Creates the default settings.
   public init() {
     // Every setting has its default.
-  }
-
-  /// The break after a section of the given length: short up to `shortBreakMaxSectionMinutes`, else long.
-  public func breakLength(afterSectionMinutes minutes: Int) -> Duration {
-    .minutes(minutes <= shortBreakMaxSectionMinutes ? shortBreakMinutes : longBreakMinutes)
   }
 
   /// Storm or Rain lowers the fixed cap to the Storm or Rain setting; it never raises it.

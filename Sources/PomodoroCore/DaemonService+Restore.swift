@@ -38,8 +38,8 @@ extension DaemonService {
         return nil
       }
       guard saved.bootSession == bootSession else {
-        // Monotonic instants reset at boot, so only the penalty carries over.
-        state.timeline = Timeline(rules: state.config.rules, penalty: saved.timeline.penalty)
+        // Monotonic instants reset at boot.
+        state.timeline = Timeline(rules: state.config.rules)
         return saved
       }
       state.timeline = saved.timeline

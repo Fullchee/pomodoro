@@ -7,17 +7,12 @@ extension Rules {
 
   private static var settingKeyPaths: [String: WritableKeyPath<Rules, Int>] {
     [
-      "shortBreakMinutes": \.shortBreakMinutes,
-      "longBreakMinutes": \.longBreakMinutes,
-      "shortBreakMaxSectionMinutes": \.shortBreakMaxSectionMinutes,
       "warningMinutes": \.warningMinutes,
       "strongWarningMinutes": \.strongWarningMinutes,
       "countdownSeconds": \.countdownSeconds,
       "callDelayCapMinutes": \.callDelayCapMinutes,
       "checkInIntervalHours": \.checkInIntervalHours,
       "stormOrRainCapMinutes": \.stormOrRainCapMinutes,
-      "tamperPenaltyMinutes": \.tamperPenaltyMinutes,
-      "tamperPenaltyCapMinutes": \.tamperPenaltyCapMinutes,
       "calendarGapMinutes": \.calendarGapMinutes,
     ]
   }
@@ -41,18 +36,14 @@ extension Rules {
     for name in Self.settingNames where knownValue(of: name) < 1 {
       throw .notPositive(name)
     }
-    for name in ["shortBreakMaxSectionMinutes", "stormOrRainCapMinutes"]
-    where !Self.sectionMinutes.contains(knownValue(of: name)) {
-      throw .outOfSectionRange(name)
+    if !Self.sectionMinutes.contains(stormOrRainCapMinutes) {
+      throw .outOfSectionRange("stormOrRainCapMinutes")
     }
     if strongWarningMinutes >= warningMinutes {
       throw .outOfOrder(earlier: "strongWarningMinutes", later: "warningMinutes")
     }
     if countdownSeconds >= strongWarningMinutes * TimeUnits.secondsPerMinute {
       throw .outOfOrder(earlier: "countdownSeconds", later: "strongWarningMinutes")
-    }
-    if tamperPenaltyMinutes > tamperPenaltyCapMinutes {
-      throw .outOfOrder(earlier: "tamperPenaltyMinutes", later: "tamperPenaltyCapMinutes")
     }
   }
 

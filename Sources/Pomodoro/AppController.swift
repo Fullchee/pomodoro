@@ -226,9 +226,6 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
     case .onBreak:
       menu.addItem(disabled("On break"))
     }
-    if let penalty = status?.penaltyMinutes, penalty > 0 {
-      menu.addItem(disabled("Tamper penalty: next break +\(penalty) min"))
-    }
     menu.addItem(.separator())
     for failure in selfTestFailures {
       menu.addItem(disabled("Lock check: \(failure)"))

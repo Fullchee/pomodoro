@@ -10,7 +10,7 @@ internal enum JournalCall: Equatable, Sendable {
   /// The Worker caps labels at 200 and details at 2000 characters.
   internal static let maxLabel = 200
   internal static let maxDetail = 2_000
-  /// The Worker's break range; a long break setting plus the full penalty can pass it.
+  /// The Worker's break range; a break restored from a pre-0.2 save can pass it, since its length was a setting.
   internal static let breakMinutes = 1...60
 
   internal static func encode(_ value: some Encodable) -> Data {
