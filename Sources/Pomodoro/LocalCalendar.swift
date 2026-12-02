@@ -8,10 +8,17 @@ import PomodoroCore
 @MainActor
 internal final class LocalCalendar {
   internal enum SaveError: Error, CustomStringConvertible {
+    case noAccess
     case noDefaultCalendar
 
     internal var description: String {
-      "No default calendar: pick one in Calendar > Settings > General"
+      switch self {
+      case .noAccess:
+        "Calendar access is off: turn it on in System Settings > Privacy & Security > Calendars"
+
+      case .noDefaultCalendar:
+        "No default calendar: pick one in Calendar > Settings > General"
+      }
     }
   }
 
@@ -64,6 +71,9 @@ internal final class LocalCalendar {
 
   /// Saves an event to the calendar Calendar.app puts new events in.
   internal func add(_ draft: EventDraft) throws {
+    guard accessProblem == nil else {
+      throw SaveError.noAccess
+    }
     guard let calendar = store.defaultCalendarForNewEvents else {
       throw SaveError.noDefaultCalendar
     }

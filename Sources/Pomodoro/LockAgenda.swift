@@ -23,6 +23,8 @@ internal final class LockAgenda: NSObject {
 
   internal init(calendar: LocalCalendar) {
     self.calendar = calendar
+    super.init()
+    fill([])
   }
 
   /// Rebuilds the list only when a line changed, since the lock calls this every tick.
@@ -73,7 +75,6 @@ internal final class LockAgenda: NSObject {
 
   private func makeView() -> NSStackView {
     list.alignment = .leading
-    fill([])
     titleField.placeholderString = "New event"
     titleField.target = self
     titleField.action = #selector(add(_:))
