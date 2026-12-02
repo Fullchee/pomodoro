@@ -14,6 +14,14 @@ internal struct LockFieldEditorTests {
   }
 
   @Test
+  internal func keepsLockSettings() {
+    let editor = LockFieldEditor()
+    #expect(editor.isFieldEditor)
+    #expect(!editor.isRichText)
+    #expect(!editor.isContinuousSpellCheckingEnabled)
+  }
+
+  @Test
   internal func hasNoContextMenu() {
     #expect(LockFieldEditor.defaultMenu == nil)
   }
