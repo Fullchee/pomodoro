@@ -35,7 +35,7 @@ internal struct DaemonStoreTests {
   internal func configRoundTripsAndIsPrivate() throws {
     let store = FileDaemonStore(directory: try temporaryDirectory())
     var config = DaemonConfig()
-    config.rules.shortBreakMinutes = 6
+    config.rules.calendarGapMinutes = 6
     config.password = PasswordHash(password: "pw", iterations: 1_000)
     config.alerts = AlertConfig(ntfyURL: URL(string: "https://ntfy.sh/t"))
     config.journal = JournalConfig(
@@ -91,7 +91,6 @@ internal struct DaemonStoreTests {
     _ = timeline.advance(to: start + .seconds(20 * 60))
     let onBreak = try decodeTimeline(try m2JSON(timeline))
     #expect(onBreak.state == timeline.state)
-    #expect(onBreak.penalty == .zero)
   }
 
   private func m2JSON(_ timeline: Timeline) throws -> [String: Any] {

@@ -35,11 +35,10 @@ extension DaemonService {
   private func journal(_ event: TimelineEvent, autoStarted: Bool, in state: inout State) {
     switch event {
     case .sectionStarted(let label, let minutes, let at):
-      let breakLength = state.timeline.breakLength(afterSectionMinutes: minutes)
       state.journal.sectionStarted(
         label: label,
         minutes: minutes,
-        breakMinutes: Display.wholeSeconds(breakLength) / TimeUnits.secondsPerMinute,
+        breakMinutes: Rules.breakMinutes,
         autoStarted: autoStarted,
         at: wall(at)
       )

@@ -8,30 +8,13 @@ public struct Timeline: Codable, Equatable, Sendable {
   public let rules: Rules
   /// What the timeline is doing now.
   public private(set) var state: TimelineState = .idle
-  /// Tamper penalty waiting for the next break, capped by the rules.
-  public private(set) var penalty: Duration
   /// An intention set after a plan's last section, waiting to label the next manual or auto-started section.
   public private(set) var pendingIntention: String?
 
-  /// The waiting tamper penalty in whole minutes.
-  public var penaltyMinutes: Int { Int(penalty.components.seconds) / TimeUnits.secondsPerMinute }
-
-  /// Creates an idle timeline with the given settings, penalty and waiting intention.
-  public init(rules: Rules = Rules(), penalty: Duration = .zero, pendingIntention: String? = nil) {
+  /// Creates an idle timeline with the given settings and waiting intention.
+  public init(rules: Rules = Rules(), pendingIntention: String? = nil) {
     self.rules = rules
-    self.penalty = penalty
     self.pendingIntention = pendingIntention
-  }
-
-  /// Decodes a timeline, including one saved before tamper penalties existed.
-  ///
-  /// A timeline saved before tamper penalties still loads, so an upgrade mid-break keeps the break.
-  public init(from decoder: any Decoder) throws {
-    let container = try decoder.container(keyedBy: CodingKeys.self)
-    rules = try container.decode(Rules.self, forKey: .rules)
-    state = try container.decode(TimelineState.self, forKey: .state)
-    penalty = try container.decodeIfPresent(Duration.self, forKey: .penalty) ?? .zero
-    pendingIntention = try container.decodeIfPresent(String.self, forKey: .pendingIntention)
   }
 
   /// Starts a plan when idle, or in place of an auto-started section still in its takeover window.
@@ -194,14 +177,14 @@ public struct Timeline: Codable, Equatable, Sendable {
     }
   }
 
-  /// A sleep at least as long as the section's break ends the section and counts as its break.
+  /// A sleep at least as long as a break ends the section and counts as its break.
   ///
   /// Sleep ends any call, so a call hold turns into the break when the Mac sleeps.
   /// A break that ends in sleep starts the next section on wake, so no work time passes with the lid shut.
   public mutating func systemSlept(from asleep: MonotonicInstant, to awake: MonotonicInstant) -> [TimelineEvent] {
     var events = advance(to: asleep)
     switch state {
-    case .working(let active) where awake - asleep >= breakLength(afterSectionMinutes: active.section.minutes):
+    case .working(let active) where awake - asleep >= Rules.breakLength:
       events += rest(active, at: asleep)
 
     case .onBreak(let rest) where rest.canEnd(at: awake):
@@ -213,7 +196,7 @@ public struct Timeline: Codable, Equatable, Sendable {
     return events + advance(to: awake)
   }
 
-  /// Idle at least as long as the section's break ends the section and counts as its break.
+  /// Idle at least as long as a break ends the section and counts as its break.
   ///
   /// Only idle inside the section counts, so idle through the previous break doesn't end the next section.
   public mutating func idle(since idleStart: MonotonicInstant, at now: MonotonicInstant) -> [TimelineEvent] {
@@ -221,20 +204,10 @@ public struct Timeline: Codable, Equatable, Sendable {
       return []
     }
     let from = max(idleStart, active.startedAt)
-    guard now - from >= breakLength(afterSectionMinutes: active.section.minutes) else {
+    guard now - from >= Rules.breakLength else {
       return []
     }
     return rest(active, at: from)
-  }
-
-  /// One tamper event: the next break gets longer, up to the cap.
-  public mutating func addTamperPenalty() {
-    penalty = min(penalty + .minutes(rules.tamperPenaltyMinutes), .minutes(rules.tamperPenaltyCapMinutes))
-  }
-
-  /// The break after a section of this length, with any tamper penalty.
-  public func breakLength(afterSectionMinutes minutes: Int) -> Duration {
-    rules.breakLength(afterSectionMinutes: minutes) + penalty
   }
 
   /// Time left in the current section or break; in a call hold, time until the cap.
@@ -291,24 +264,22 @@ public struct Timeline: Codable, Equatable, Sendable {
     return .sectionStarted(label: section.label, minutes: section.minutes, at: now)
   }
 
-  /// Resting serves the break, penalty included.
   private mutating func rest(_ active: ActiveSection, at now: MonotonicInstant) -> [TimelineEvent] {
     state = .idle
-    penalty = .zero
     return [.sectionEnded(label: active.section.label, outcome: .rested, at: now)]
   }
 
   private mutating func startBreak(
     after active: ActiveSection, outcome: SectionOutcome, at now: MonotonicInstant
   ) -> [TimelineEvent] {
-    let length = breakLength(afterSectionMinutes: active.section.minutes)
-    penalty = .zero
     state = .onBreak(
-      ActiveBreak(plan: active.plan, index: active.index, outcome: outcome, startedAt: now, endsAt: now + length)
+      ActiveBreak(
+        plan: active.plan, index: active.index, outcome: outcome, startedAt: now, endsAt: now + Rules.breakLength
+      )
     )
     return [
       .sectionEnded(label: active.section.label, outcome: outcome, at: now),
-      .breakStarted(length: length, at: now),
+      .breakStarted(length: Rules.breakLength, at: now),
     ]
   }
 

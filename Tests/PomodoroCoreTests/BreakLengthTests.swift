@@ -2,37 +2,18 @@ import PomodoroCore
 import Testing
 
 @Suite
-internal struct PenaltyTests {
-  @Test
-  internal func eachTamperAddsUpToTheCap() {
-    var timeline = Timeline()
-    timeline.addTamperPenalty()
-    #expect(timeline.penaltyMinutes == 5)
-    for _ in 1...10 { timeline.addTamperPenalty() }
-    #expect(timeline.penaltyMinutes == 30)
-  }
-
-  @Test
-  internal func theNextBreakTakesThePenalty() throws {
-    var timeline = try working()
-    timeline.addTamperPenalty()
-    #expect(timeline.breakLength(afterSectionMinutes: 20) == .seconds(10 * 60))
+internal struct BreakLengthTests {
+  @Test(arguments: [10, 30, 31, 45])
+  internal func everyBreakIsFiveMinutes(sectionMinutes: Int) throws {
+    var timeline = try working(minutes: sectionMinutes, autoStarted: false)
     _ = try timeline.finishSection(at: at(5))
-    #expect(breakOf(timeline)?.endsAt == at(15))
-    #expect(timeline.penalty == .zero)
+    #expect(breakOf(timeline)?.endsAt == at(10))
   }
 
   @Test
-  internal func restingNeedsThePenaltyTooAndServesIt() throws {
+  internal func restingTakesFiveMinutesOfIdle() throws {
     var timeline = try working()
-    timeline.addTamperPenalty()
-    #expect(timeline.idle(since: at(1), at: at(6)).isEmpty)
-    #expect(!timeline.idle(since: at(1), at: at(11)).isEmpty)
-    #expect(timeline.penalty == .zero)
-  }
-
-  @Test
-  internal func aPenaltyCarriesIntoANewTimeline() {
-    #expect(Timeline(penalty: .seconds(600)).penaltyMinutes == 10)
+    #expect(timeline.idle(since: at(1), at: at(5.9)).isEmpty)
+    #expect(!timeline.idle(since: at(1), at: at(6)).isEmpty)
   }
 }
