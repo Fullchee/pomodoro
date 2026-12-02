@@ -38,3 +38,13 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - run: swiftlint lint --strict --reporter github-actions-logging
+
+  betterleaks:
+    runs-on: ubuntu-latest
+    steps:
+      # full history: a secret pushed without the pre-commit hook still sits in older commits
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: jdx/mise-action@v5
+      - run: betterleaks git --no-banner --redact -c .betterleaks.toml .
