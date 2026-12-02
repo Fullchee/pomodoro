@@ -1,10 +1,20 @@
 import AppKit
+import EventKit
 
 // macOS answers for the app's own signature only when LaunchServices starts it, so the install wizard asks this way.
 if CommandLine.arguments.contains("--check-accessibility") {
   let granted = AXIsProcessTrusted()
   print(granted ? "granted" : "missing")
   exit(granted ? 0 : 1)
+}
+
+// Shows the Calendar prompt if the user has not answered it yet; a past "no" returns at once.
+if CommandLine.arguments.contains("--check-calendar") {
+  EKEventStore().requestFullAccessToEvents { granted, _ in
+    print(granted ? "granted" : "missing")
+    exit(granted ? 0 : 1)
+  }
+  dispatchMain()
 }
 
 MainActor.assumeIsolated {

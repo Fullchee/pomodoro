@@ -43,29 +43,9 @@ WRITTEN_ENV=()    # KEYs written to ENV_FILE this run
 WRITTEN_SECRET=() # secret NAMEs set this run
 SKIPPED=()        # things we couldn't do (e.g. gh missing)
 
-# _clear wipes the terminal so only the current step is on screen. No-op when
-# output isn't a terminal, so piped logs stay readable.
-_clear() {
-  [[ -t 1 ]] || return 0
-  if command -v tput >/dev/null 2>&1 && tput clear 2>/dev/null; then return 0; fi
-  printf '\033[2J\033[3J\033[H'
-}
-
-# banner "Title" shows the opening frame: what this wizard does.
-banner() {
-  _clear
-  printf '\n%s%s  %s%s\n' "${BOLD}" "${BLUE}" "$1" "${RESET}"
-  printf '%s  %s stages%s\n\n' "${DIM}" "${TOTAL_STAGES}" "${RESET}"
-  printf '%s  You drive the browser; this wizard tells you exactly what to do and\n' "${DIM}"
-  printf '  captures the values you copy back. Stop any time with Ctrl-C and re-run\n'
-  printf '  later, since it remembers values already saved.%s\n' "${RESET}"
-  pause "Ready to start?"
-}
-
-# stage "Name" clears the screen, then announces a stage and shows progress.
-# Clearing keeps only the current step on screen.
+# stage "Name" announces a stage and shows progress. Earlier stages stay on
+# screen so a failed install can be read back.
 stage() {
-  _clear
   _STAGE_INDEX=$((_STAGE_INDEX + 1))
   printf '\n%s%s▸ Stage %s/%s · %s%s\n' \
     "${BOLD}" "${BLUE}" "${_STAGE_INDEX}" "${TOTAL_STAGES}" "$1" "${RESET}"
@@ -201,9 +181,8 @@ set_var() {
   warn "skipped GitHub variable ${name}, gh not ready; set it later"
 }
 
-# finish clears, then shows a closing summary of everything configured.
+# finish shows a closing summary of everything configured.
 finish() {
-  _clear
   printf '\n%s%s  ✓ Setup complete%s\n' "${BOLD}" "${GREEN}" "${RESET}"
   ((${#WRITTEN_ENV[@]})) && note "wrote ${#WRITTEN_ENV[@]} value(s) to ${ENV_FILE}: ${WRITTEN_ENV[*]}"
   ((${#WRITTEN_SECRET[@]})) && note "set ${#WRITTEN_SECRET[@]} GitHub secret(s): ${WRITTEN_SECRET[*]}"
@@ -222,19 +201,41 @@ finish() {
 # the whole file before the first prompt, so an edit mid-run can't break it.
 # ──────────────────────────────────────────────────────────────────────────
 
-# accessibility_granted asks the installed app itself: macOS ties the grant to its signature.
-accessibility_granted() {
+# app_granted --check-FLAG asks the installed app itself: macOS ties each grant to its signature.
+app_granted() {
   local out answer
   out=$(mktemp)
-  open -g -n -W --stdout "${out}" -a /Applications/Pomodoro.app --args --check-accessibility || true
+  open -g -n -W --stdout "${out}" -a /Applications/Pomodoro.app --args "$1" || true
   answer=$(cat "${out}")
   rm -f "${out}"
   [[ "${answer}" == granted ]]
 }
 
+# grant_stage --check-FLAG PANE "Pane name" "step"... opens the pane only when the grant is off,
+# then waits until it is on.
+grant_stage() {
+  local flag="$1" pane="$2" name="$3"
+  shift 3
+  if app_granted "${flag}"; then
+    say "${GREEN}✓ Pomodoro is already on.${RESET}"
+    return
+  fi
+  open_url "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?${pane}"
+  for s in "$@"; do step "${s}"; done
+  pause "Press Enter once the switch is on."
+  while ! app_granted "${flag}"; do
+    warn "macOS still says Pomodoro is off."
+    if ! confirm "Check again?"; then
+      SKIPPED+=("Turn on Pomodoro in Privacy & Security → ${name}")
+      return
+    fi
+  done
+  say "${GREEN}✓ Pomodoro is on.${RESET}"
+}
+
 run_wizard() {
 
-  TOTAL_STAGES=4
+  TOTAL_STAGES=5
   # Root would install the relauncher for uid 0 and check root's grant instead of yours.
   [[ $EUID -ne 0 ]] || {
     echo "install: run as yourself: just install" >&2
@@ -248,30 +249,22 @@ run_wizard() {
   stage "Device Control and Data Access"
   say "The lock's key tap needs Pomodoro turned on here."
   note "macOS 26 and earlier call this pane Accessibility."
-  if accessibility_granted; then
-    say "${GREEN}✓ Pomodoro is already on.${RESET}"
-    pause
-  else
-    open_url "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_Accessibility"
-    step "Find Pomodoro in the list and turn its switch on."
-    step "Not listed? Click +, pick /Applications/Pomodoro.app, then turn it on."
-    step "Already on? A build with another signature left it. Select it, click −, then add it again with +."
-    pause "Press Enter once the switch is on."
-    while ! accessibility_granted; do
-      warn "macOS still says Pomodoro is off."
-      if ! confirm "Check again?"; then
-        SKIPPED+=("Turn on Pomodoro in Privacy & Security → Device Control and Data Access")
-        break
-      fi
-    done
-  fi
-
-  stage "Check the lock"
+  grant_stage --check-accessibility Privacy_Accessibility "Device Control and Data Access" \
+    "Find Pomodoro in the list and turn its switch on." \
+    "Not listed? Click +, pick /Applications/Pomodoro.app, then turn it on." \
+    "Already on? A build with another signature left it. Select it, click −, then add it again with +."
   if ((${#SKIPPED[@]})); then
     warn "The lock check fails with \"tap is off\" until Pomodoro is on."
   fi
+
+  stage "Calendars"
+  say "Busy times come from the Mac's Calendar."
+  note "If macOS asks whether Pomodoro can use your calendars, click Allow Full Access."
+  grant_stage --check-calendar Privacy_Calendars "Calendars" \
+    "Find Pomodoro in the list and turn its switch on."
+
+  stage "Check the lock"
   step "Click Pomodoro's menu bar icon, then Check lock."
-  step "Allow Calendar access when Pomodoro asks."
   pause "Press Enter once the lock check passes."
 
   stage "Hand over to the password holder"
