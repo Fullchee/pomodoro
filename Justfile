@@ -1,5 +1,4 @@
-# Build as yourself, then install (see README):
-#   just build
+# Build and install (see README):
 #   just install
 
 # local: the self-signed "Pomodoro Local Signing" certificate. apple: your Personal Team's "Apple Development" identity.
@@ -63,8 +62,8 @@ check:
     shellcheck scripts/*.sh
     plutil -lint launchd/*.plist App/Info.plist App/Pomodoro.entitlements
 
-# Install build/ and walk through the macOS permissions. Only the copy step runs as root, so .build stays yours.
-install:
+# Build, install build/ and walk through the macOS permissions. Only the copy step runs as root, so .build stays yours.
+install: build
     scripts/install-wizard.sh
 
 # Remove Pomodoro after the daemon allows it (asks for the settings password)
