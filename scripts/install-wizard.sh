@@ -241,8 +241,6 @@ run_wizard() {
     exit 1
   }
 
-  banner "Install Pomodoro"
-
   stage "Copy the app, daemon and CLI into place"
   say "This needs your Mac password once, for sudo."
   sudo scripts/install.sh
