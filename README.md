@@ -13,7 +13,7 @@ just check   # shellcheck the install scripts, lint the plists
 just build   # build/Pomodoro.app, build/pomodorod, build/pomo
 ```
 
-`just build` needs a signing identity; see [Signing identity](#signing-identity).
+`just build` and `just install` need a signing identity; see [Signing identity](#signing-identity).
 
 ## Parts
 
@@ -28,11 +28,10 @@ The app and `pomo` reach the daemon through the Mach service `local.pomodoro.dae
 
 ## Install
 
-1. Build as yourself: `just build`.
-2. Install: `just install`, in a terminal where you can type. A wizard runs the install script with `sudo`, which copies `build/`, writes root-owned plists and runs `launchctl bootstrap`. It refuses during a break. The wizard then checks that Pomodoro is on in System Settings → Privacy & Security → Device Control and Data Access (Accessibility before macOS 27), and opens that pane if not. Last, it asks you to pick **Check lock** from Pomodoro's menu and allow Calendar access.
-3. The password holder runs `pomo settings set-password` at your terminal. Leave the current password blank the first time.
-4. The holder sets up alerts (see [Tamper alerts](#tamper-alerts)), then runs `pomo settings set-alerts`. A test push arrives right away.
-5. Turn on Journal sync (see [Journal sync](#journal-sync)): the holder types the password into `pomo settings set-journal`.
+1. Build and install: `just install`, as yourself, in a terminal where you can type. It runs `just build` first. A wizard runs the install script with `sudo`, which copies `build/`, writes root-owned plists and runs `launchctl bootstrap`. It refuses during a break. The wizard then checks that Pomodoro is on in System Settings → Privacy & Security → Device Control and Data Access (Accessibility before macOS 27), and opens that pane if not. Last, it asks you to pick **Check lock** from Pomodoro's menu and allow Calendar access.
+2. The password holder runs `pomo settings set-password` at your terminal. Leave the current password blank the first time.
+3. The holder sets up alerts (see [Tamper alerts](#tamper-alerts)), then runs `pomo settings set-alerts`. A test push arrives right away.
+4. Turn on Journal sync (see [Journal sync](#journal-sync)): the holder types the password into `pomo settings set-journal`.
 
 `just uninstall` asks the daemon first. It needs the settings password and refuses during a break. It keeps `/Library/Application Support/Pomodoro`, so a reinstall can't reset the password. If `config.json` is deleted or corrupted after a password was set, the daemon locks every settings change and logs tamper trigger 10. Only removing that whole folder by hand clears it, and the stopped health pings tell the holder.
 
@@ -60,7 +59,7 @@ Use one stable local identity for every build. No paid Apple Developer account i
 1. **Self-signed certificate**: Keychain Access → Certificate Assistant → Create a Certificate. Name it `Pomodoro Local Signing`, type Self Signed Root, certificate type Code Signing. Then `security find-identity -v -p codesigning` lists it.
 2. **Free Personal Team**: sign in with your Apple ID in Xcode → Settings → Accounts. Use the `Apple Development: …` identity it creates.
 
-`just build` signs with `Pomodoro Local Signing`. For the Personal Team identity, run `just signing=apple build`.
+`just build` signs with `Pomodoro Local Signing`. For the Personal Team identity, run `just signing=apple install` (or `build`).
 
 ## How it behaves
 
