@@ -222,58 +222,74 @@ finish() {
 # the whole file before the first prompt, so an edit mid-run can't break it.
 # ──────────────────────────────────────────────────────────────────────────
 
-# accessibility_granted asks the installed app itself: macOS ties the grant to its signature.
-accessibility_granted() {
+# app_granted --check-FLAG asks the installed app itself: macOS ties each grant to its signature.
+app_granted() {
   local out answer
   out=$(mktemp)
-  open -g -n -W --stdout "${out}" -a /Applications/Pomodoro.app --args --check-accessibility || true
+  open -g -n -W --stdout "${out}" -a /Applications/Pomodoro.app --args "$1" || true
   answer=$(cat "${out}")
   rm -f "${out}"
   [[ "${answer}" == granted ]]
 }
 
+# grant_stage --check-FLAG PANE "Pane name" "step"... opens the pane only when the grant is off,
+# then waits until it is on.
+grant_stage() {
+  local flag="$1" pane="$2" name="$3"
+  shift 3
+  if app_granted "${flag}"; then
+    say "${GREEN}✓ Pomodoro is already on.${RESET}"
+    return
+  fi
+  open_url "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?${pane}"
+  for s in "$@"; do step "${s}"; done
+  pause "Press Enter once the switch is on."
+  while ! app_granted "${flag}"; do
+    warn "macOS still says Pomodoro is off."
+    if ! confirm "Check again?"; then
+      SKIPPED+=("Turn on Pomodoro in Privacy & Security → ${name}")
+      return
+    fi
+  done
+  say "${GREEN}✓ Pomodoro is on.${RESET}"
+}
+
+# Earlier stages stay on screen so a failed install can be read back.
+_clear() { :; }
+
 run_wizard() {
 
-  TOTAL_STAGES=4
+  TOTAL_STAGES=5
   # Root would install the relauncher for uid 0 and check root's grant instead of yours.
   [[ $EUID -ne 0 ]] || {
     echo "install: run as yourself: just install" >&2
     exit 1
   }
 
-  banner "Install Pomodoro"
-
   stage "Copy the app, daemon and CLI into place"
   say "This needs your Mac password once, for sudo."
   sudo scripts/install.sh
+  # The app asks for Calendar access as soon as launchd starts it.
+  note "If macOS asks whether Pomodoro can use your calendars, click Allow Full Access."
 
   stage "Device Control and Data Access"
   say "The lock's key tap needs Pomodoro turned on here."
   note "macOS 26 and earlier call this pane Accessibility."
-  if accessibility_granted; then
-    say "${GREEN}✓ Pomodoro is already on.${RESET}"
-    pause
-  else
-    open_url "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_Accessibility"
-    step "Find Pomodoro in the list and turn its switch on."
-    step "Not listed? Click +, pick /Applications/Pomodoro.app, then turn it on."
-    step "Already on? A build with another signature left it. Select it, click −, then add it again with +."
-    pause "Press Enter once the switch is on."
-    while ! accessibility_granted; do
-      warn "macOS still says Pomodoro is off."
-      if ! confirm "Check again?"; then
-        SKIPPED+=("Turn on Pomodoro in Privacy & Security → Device Control and Data Access")
-        break
-      fi
-    done
-  fi
+  grant_stage --check-accessibility Privacy_Accessibility "Device Control and Data Access" \
+    "Find Pomodoro in the list and turn its switch on." \
+    "Not listed? Click +, pick /Applications/Pomodoro.app, then turn it on." \
+    "Already on? A build with another signature left it. Select it, click −, then add it again with +."
+
+  stage "Calendars"
+  say "Busy times come from the Mac's Calendar."
+  grant_stage --check-calendar Privacy_Calendars "Calendars" \
+    "Find Pomodoro in the list and turn its switch on."
 
   stage "Check the lock"
-  if ((${#SKIPPED[@]})); then
+  if [[ " ${SKIPPED[*]} " == *"Device Control and Data Access"* ]]; then
     warn "The lock check fails with \"tap is off\" until Pomodoro is on."
   fi
   step "Click Pomodoro's menu bar icon, then Check lock."
-  step "Allow Calendar access when Pomodoro asks."
   pause "Press Enter once the lock check passes."
 
   stage "Hand over to the password holder"
