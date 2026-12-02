@@ -1,0 +1,11 @@
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Test fixtures use made-up settings passwords"
+paths = ['''^Tests/''']
+
+[[allowlists]]
+description = "Error codes and messages named after a password, not password values"
+regexTarget = "match"
+regexes = ['''Password: "(wrong-password|Wrong settings password\.|The settings password can't be empty\.)"''']

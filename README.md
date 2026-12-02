@@ -15,6 +15,8 @@ just build   # build/Pomodoro.app, build/pomodorod, build/pomo
 
 `just build` and `just install` need a signing identity; see [Signing identity](#signing-identity).
 
+Run `lefthook install` once per clone. The pre-commit hook lints staged Swift files and scans staged changes for secrets with betterleaks (`mise install` gets the pinned version). If betterleaks flags a made-up value, add it to `.betterleaks.toml`.
+
 ## Parts
 
 | Part | Installed at | Runs as |
