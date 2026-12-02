@@ -17,6 +17,7 @@ internal final class LockController {
   private let tap = KeyTap()
   private let picker = CheckInPicker()
   private let prompt = IntentionPrompt()
+  private let agenda: LockAgenda
   private var selfTestRun = 0
   private var selfTestCompletions: [@MainActor ([SelfTestFailure]) -> Void] = []
   private var observers: [any NSObjectProtocol] = []
@@ -48,7 +49,8 @@ internal final class LockController {
     set { prompt.onReview = newValue }
   }
 
-  internal init() {
+  internal init(calendar: LocalCalendar) {
+    agenda = LockAgenda(calendar: calendar)
     observeEscapes()
   }
 
@@ -56,9 +58,9 @@ internal final class LockController {
   ///
   /// Activation is async, so the front check starts on the tick after the lock.
   internal func lock(lines: [String]) {
-    self.lines = lines
+    update(lines: lines)
+    agenda.refresh(now: Date())
     guard !isLocked else {
-      update(lines: lines)
       checkFront()
       return
     }
@@ -66,7 +68,8 @@ internal final class LockController {
     NSApp.setActivationPolicy(.regular)
     applyKiosk()
     buildShields(visible: true)
-    if !tap.start() { onSelfTestFailed([.tapOff]) }
+    // The event form shows for the whole break, and the filter still drops every shortcut.
+    if !tap.start(allowsTyping: true) { onSelfTestFailed([.tapOff]) }
     NSApp.activate(ignoringOtherApps: true)
   }
 
@@ -91,7 +94,6 @@ internal final class LockController {
   internal func showPrompts(review: String?, intentionDue: Bool, prefill: String?) {
     let wasAsking = prompt.isAskingForIntention
     prompt.show(review: review, intentionDue: intentionDue, prefill: prefill)
-    unsafe KeyTap.allowsTyping = prompt.isAskingForIntention
     if prompt.isAskingForIntention, !wasAsking { focusPrompt() }
   }
 
@@ -100,7 +102,6 @@ internal final class LockController {
       return
     }
     isLocked = false
-    unsafe KeyTap.allowsTyping = false
     prompt.show(review: nil, intentionDue: false, prefill: nil)
     tap.stop()
     removeShields()
@@ -120,7 +121,7 @@ internal final class LockController {
     selfTestRun += 1
     let run = selfTestRun
     buildShields(visible: false)
-    tap.start()
+    tap.start(allowsTyping: false)
     Task { @MainActor in
       try? await Task.sleep(for: .seconds(1))
       guard run == self.selfTestRun else {
@@ -247,6 +248,7 @@ internal final class LockController {
       stack.centerXAnchor.constraint(equalTo: content.centerXAnchor),
       stack.centerYAnchor.constraint(equalTo: content.centerYAnchor),
     ])
+    if withPrompt { agenda.attach(to: content) }
     return fields
   }
 

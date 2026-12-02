@@ -8,7 +8,7 @@ import PomodoroCore
 internal final class KeyTap {
   /// The C callback can't capture context; it reads the live port from here to re-enable it.
   nonisolated(unsafe) internal static var active: CFMachPort?
-  /// The lock sets it while the intention field shows; the callback reads it from here for the same reason.
+  /// The lock sets it while it is down; the callback reads it from here for the same reason.
   nonisolated(unsafe) internal static var allowsTyping = false
 
   private var port: CFMachPort?
@@ -21,9 +21,10 @@ internal final class KeyTap {
     return CGEvent.tapIsEnabled(tap: port)
   }
 
-  /// Returns false when Accessibility is not granted.
+  /// Returns false when Accessibility is not granted; `allowsTyping` holds until `stop()`.
   @discardableResult
-  internal func start() -> Bool {
+  internal func start(allowsTyping: Bool) -> Bool {
+    unsafe Self.allowsTyping = allowsTyping
     if port != nil {
       return isEnabled
     }
@@ -52,6 +53,7 @@ internal final class KeyTap {
   }
 
   internal func stop() {
+    unsafe Self.allowsTyping = false
     guard let port else {
       return
     }

@@ -22,9 +22,9 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
   private var polling = false
   private var daemonError: DaemonError?
   private var warnings = WarningTracker()
-  private let lock = LockController()
-  private let warningPanel = WarningPanel()
   private let calendar = LocalCalendar()
+  private lazy var lock = LockController(calendar: calendar)
+  private let warningPanel = WarningPanel()
   private var statusItem: NSStatusItem?
   private var selfTestFailures: [SelfTestFailure] = []
 

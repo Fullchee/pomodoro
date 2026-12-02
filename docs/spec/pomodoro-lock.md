@@ -80,11 +80,11 @@ Proven by the [lock prototype](../research/macos-break-blocker.md#prototype-resu
 
 - **Windows**: one borderless window per screen at `CGShieldingWindowLevel()`, `[.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]`, rebuilt on screen changes.
 - **Kiosk options**: `hideDock`, `hideMenuBar`, `disableProcessSwitching`, `disableForceQuit`, `disableSessionTermination`, `disableAppleMenu`, `disableHideApplication`.
-- **Event tap**: drops every key event except volume and brightness. While the intention field shows, plain typing keys pass too, with Shift at most (arrows may carry fn). Escape, function keys and every Command, Control or Option shortcut stay dropped. Needs Accessibility for the lock app.
+- **Event tap**: drops every key event except volume and brightness. While the lock is down, plain typing keys pass too, with Shift at most (arrows may carry fn). Escape, function keys and every Command, Control or Option shortcut stay dropped. Needs Accessibility for the lock app.
 - **Intention field**: only on the menu-bar screen. Its field editor has no context menu or text services, since Look Up, Services and web search open other apps.
 - **Front check**: re-activates on `didResignActive` or another app's activation, and logs each one as trigger 6.
 - **Self-test**: on launch, after an OS update and after a screen change, the app shows a 1-second invisible lock and checks every screen is covered and the tap is on. Failure is trigger 7.
-- **Lock screen content**: countdown, the section label, "Section ran out of time" when missed, the Check-in picker when due, "Did you do it?" until answered, and the intention field until set.
+- **Lock screen content**: countdown, the section label, "Section ran out of time" when missed, the Check-in picker when due, "Did you do it?" until answered, the intention field until set, and today's calendar with a form that adds an event to the Mac's default calendar.
 
 ## Call detection
 

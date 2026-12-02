@@ -1,6 +1,6 @@
 /// Decides which keys pass the lock.
 ///
-/// Volume and brightness always pass. While the lock asks for an intention, plain typing keys pass too, with Shift at
+/// Volume and brightness always pass. While the lock is down, plain typing keys pass too, with Shift at
 /// most: any shortcut could open an app, and an activated app ends kiosk mode.
 public enum LockKeyFilter {
   /// `NX_KEYTYPE_*` in IOKit's `ev_keymap.h`: sound, brightness, mute and keyboard backlight.
@@ -53,7 +53,7 @@ public enum LockKeyFilter {
   private static let auxKeyMask = 0xFFFF_0000
   private static let auxKeyShift = 16
 
-  /// Whether a key event may pass the lock; `allowsTyping` is true while the intention field is shown.
+  /// Whether a key event may pass the lock; `allowsTyping` is true while the lock is down.
   public static func allows(_ event: LockKeyEvent, allowsTyping: Bool = false) -> Bool {
     switch event {
     case .key(let code, let modifiers):

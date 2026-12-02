@@ -1,0 +1,118 @@
+import AppKit
+import PomodoroCore
+
+/// Today's calendar and a form to add an event, beside the break lock's prompts.
+///
+/// Only the menu-bar screen shows it, so typing has one target.
+@MainActor
+internal final class LockAgenda: NSObject {
+  private static let width: CGFloat = 360
+  private static let lineFontSize: CGFloat = 16
+  private static let pastAlpha: CGFloat = 0.45
+  private static let defaultMinutes = 30
+  private static let inset: CGFloat = 48
+
+  private let calendar: LocalCalendar
+  private let titleField = NSTextField()
+  private let startPicker = NSDatePicker()
+  private let lengthPopUp = NSPopUpButton()
+  private let status = NSTextField(labelWithString: "")
+  private let list = LockRows.column([])
+  private var shown: [AgendaLine] = []
+  private lazy var view = makeView()
+
+  internal init(calendar: LocalCalendar) {
+    self.calendar = calendar
+  }
+
+  /// Rebuilds the list only when a line changed, since the lock calls this every tick.
+  internal func refresh(now: Date) {
+    let lines = Agenda.lines(events: calendar.events, now: now)
+    guard lines != shown else {
+      return
+    }
+    shown = lines
+    fill(lines)
+  }
+
+  private func fill(_ lines: [AgendaLine]) {
+    for old in list.arrangedSubviews {
+      old.removeFromSuperview()
+    }
+    let labels =
+      lines.isEmpty ? [label("No events today", isPast: true)] : lines.map { label($0.text, isPast: $0.isPast) }
+    for line in labels {
+      list.addArrangedSubview(line)
+    }
+  }
+
+  /// Pins the agenda to the left edge of the menu-bar screen's shield and seeds the start time.
+  internal func attach(to content: NSView) {
+    reset(now: Date())
+    view.translatesAutoresizingMaskIntoConstraints = false
+    content.addSubview(view)
+    NSLayoutConstraint.activate([
+      view.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: Self.inset),
+      view.centerYAnchor.constraint(equalTo: content.centerYAnchor),
+    ])
+  }
+
+  private func reset(now: Date) {
+    startPicker.dateValue = EventDraft.defaultStart(after: now)
+    status.stringValue = ""
+  }
+
+  private func label(_ text: String, isPast: Bool) -> NSTextField {
+    let line = LockRows.prompt(text)
+    line.font = .systemFont(ofSize: Self.lineFontSize)
+    line.alphaValue = isPast ? Self.pastAlpha : 1
+    line.lineBreakMode = .byTruncatingTail
+    line.widthAnchor.constraint(lessThanOrEqualToConstant: Self.width).isActive = true
+    return line
+  }
+
+  private func makeView() -> NSStackView {
+    list.alignment = .leading
+    fill([])
+    titleField.placeholderString = "New event"
+    titleField.target = self
+    titleField.action = #selector(add(_:))
+    titleField.widthAnchor.constraint(equalToConstant: Self.width).isActive = true
+    startPicker.datePickerStyle = .textFieldAndStepper
+    startPicker.datePickerElements = [.yearMonthDay, .hourMinute]
+    startPicker.timeZone = JournalDay.timeZone
+    for minutes in EventDraft.minuteChoices {
+      lengthPopUp.addItem(withTitle: "\(minutes) min")
+      lengthPopUp.lastItem?.tag = minutes
+    }
+    lengthPopUp.selectItem(withTag: Self.defaultMinutes)
+    let addButton = NSButton(title: "Add", target: self, action: #selector(add(_:)))
+    status.textColor = .white
+    status.isSelectable = false
+    let column = LockRows.column([
+      LockRows.prompt("Today"), list, titleField, LockRows.row([startPicker, lengthPopUp, addButton]), status,
+    ])
+    column.alignment = .leading
+    return column
+  }
+
+  @objc
+  private func add(_: Any) {
+    let title = titleField.stringValue
+    guard let draft = EventDraft(title: title, start: startPicker.dateValue, minutes: lengthPopUp.selectedTag()) else {
+      status.stringValue = "Type a title first"
+      return
+    }
+    do {
+      try calendar.add(draft)
+      titleField.stringValue = ""
+      status.stringValue = "Added \(draft.title)"
+    } catch {
+      status.stringValue = "Not added: \(error)"
+    }
+  }
+
+  deinit {
+    // Holds only views that AppKit releases.
+  }
+}
