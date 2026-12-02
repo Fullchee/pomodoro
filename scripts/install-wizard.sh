@@ -43,9 +43,29 @@ WRITTEN_ENV=()    # KEYs written to ENV_FILE this run
 WRITTEN_SECRET=() # secret NAMEs set this run
 SKIPPED=()        # things we couldn't do (e.g. gh missing)
 
-# stage "Name" announces a stage and shows progress. Earlier stages stay on
-# screen so a failed install can be read back.
+# _clear wipes the terminal so only the current step is on screen. No-op when
+# output isn't a terminal, so piped logs stay readable.
+_clear() {
+  [[ -t 1 ]] || return 0
+  if command -v tput >/dev/null 2>&1 && tput clear 2>/dev/null; then return 0; fi
+  printf '\033[2J\033[3J\033[H'
+}
+
+# banner "Title" shows the opening frame: what this wizard does.
+banner() {
+  _clear
+  printf '\n%s%s  %s%s\n' "${BOLD}" "${BLUE}" "$1" "${RESET}"
+  printf '%s  %s stages%s\n\n' "${DIM}" "${TOTAL_STAGES}" "${RESET}"
+  printf '%s  You drive the browser; this wizard tells you exactly what to do and\n' "${DIM}"
+  printf '  captures the values you copy back. Stop any time with Ctrl-C and re-run\n'
+  printf '  later, since it remembers values already saved.%s\n' "${RESET}"
+  pause "Ready to start?"
+}
+
+# stage "Name" clears the screen, then announces a stage and shows progress.
+# Clearing keeps only the current step on screen.
 stage() {
+  _clear
   _STAGE_INDEX=$((_STAGE_INDEX + 1))
   printf '\n%s%s▸ Stage %s/%s · %s%s\n' \
     "${BOLD}" "${BLUE}" "${_STAGE_INDEX}" "${TOTAL_STAGES}" "$1" "${RESET}"
@@ -181,8 +201,9 @@ set_var() {
   warn "skipped GitHub variable ${name}, gh not ready; set it later"
 }
 
-# finish shows a closing summary of everything configured.
+# finish clears, then shows a closing summary of everything configured.
 finish() {
+  _clear
   printf '\n%s%s  ✓ Setup complete%s\n' "${BOLD}" "${GREEN}" "${RESET}"
   ((${#WRITTEN_ENV[@]})) && note "wrote ${#WRITTEN_ENV[@]} value(s) to ${ENV_FILE}: ${WRITTEN_ENV[*]}"
   ((${#WRITTEN_SECRET[@]})) && note "set ${#WRITTEN_SECRET[@]} GitHub secret(s): ${WRITTEN_SECRET[*]}"
@@ -233,6 +254,9 @@ grant_stage() {
   say "${GREEN}✓ Pomodoro is on.${RESET}"
 }
 
+# Earlier stages stay on screen so a failed install can be read back.
+_clear() { :; }
+
 run_wizard() {
 
   TOTAL_STAGES=5
@@ -245,6 +269,8 @@ run_wizard() {
   stage "Copy the app, daemon and CLI into place"
   say "This needs your Mac password once, for sudo."
   sudo scripts/install.sh
+  # The app asks for Calendar access as soon as launchd starts it.
+  note "If macOS asks whether Pomodoro can use your calendars, click Allow Full Access."
 
   stage "Device Control and Data Access"
   say "The lock's key tap needs Pomodoro turned on here."
@@ -260,13 +286,14 @@ run_wizard() {
     "Find Pomodoro in the list and turn its switch on."
 
   stage "Check the lock"
+  if [[ " ${SKIPPED[*]} " == *"Device Control and Data Access"* ]]; then
+    warn "The lock check fails with \"tap is off\" until Pomodoro is on."
+  fi
   step "Click Pomodoro's menu bar icon, then Check lock."
   pause "Press Enter once the lock check passes."
 
   stage "Hand over to the password holder"
   say "The holder runs these at your terminal, in order:"
-  # The app asks for Calendar access as soon as launchd starts it.
-  note "If macOS asks whether Pomodoro can use your calendars, click Allow Full Access."
   step "pomo settings set-password  (leave the current password blank the first time)"
   step "pomo settings set-alerts    (see README → Tamper alerts)"
   step "pomo settings set-journal   (see README → Journal sync)"
@@ -277,6 +304,3 @@ run_wizard() {
 
 run_wizard "$@"
 exit
-  if [[ " ${SKIPPED[*]} " == *"Device Control and Data Access"* ]]; then
-    warn "The lock check fails with \"tap is off\" until Pomodoro is on."
-  fi
