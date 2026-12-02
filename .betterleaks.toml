@@ -3,6 +3,7 @@ useDefault = true
 
 [[allowlists]]
 description = "Test fixtures use made-up settings passwords"
+targetRules = ["generic-password"]
 paths = ['''^Tests/''']
 
 [[allowlists]]
