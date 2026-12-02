@@ -13,3 +13,9 @@ Default five-role vocabulary: `needs-triage`, `needs-info`, `ready-for-agent`, `
 ### Domain docs
 
 Single-context: one root `GLOSSARY.md` plus `docs/adr/`. See `docs/agents/domain.md`.
+
+## Failure log
+
+### GitHub
+
+- Merge PRs with `gh pr merge --squash`: the repo blocks merge commits, and a plain `gh pr merge --merge` hung for 30 minutes on #26.
