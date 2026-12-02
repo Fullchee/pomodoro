@@ -7,3 +7,5 @@ pre-commit:
     swiftlint:
       glob: "*.swift"
       run: swiftlint lint --strict --quiet --force-exclude {staged_files}
+    betterleaks:
+      run: mise x -- betterleaks git --staged --no-banner --redact -c .betterleaks.toml .
