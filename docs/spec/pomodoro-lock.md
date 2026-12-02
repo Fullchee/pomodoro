@@ -26,7 +26,7 @@ All of these are constants in one Swift file, `Rules.swift`. Constants marked **
 | Break length | 5 min after every section | **fixed** |
 | Warning | 5 min, stronger at 1 min, 10 s countdown | setting |
 | Call delay cap | 30 min, then lock anyway | setting |
-| Idle that counts as a break | ≥ the break length with no input | setting |
+| Idle that counts as a break | ≥ the break length with no input | **fixed** |
 | Check-in prompt | at most once every 2 hours, skippable | setting |
 | Storm or Rain cap | sections ≤ 25 min while the Day's newest Check-in is Rain or Storm | setting |
 | Calendar gap | sections end ≥ 5 min before an event | setting |

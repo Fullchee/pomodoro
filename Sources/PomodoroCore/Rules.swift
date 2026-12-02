@@ -16,7 +16,7 @@ public struct Rules: Codable, Equatable, Sendable {
   /// Auto-start fires within a second of input, so `pomo plan` may replace an auto-started section this early.
   /// It stays below the shortest section, so a takeover never ends a section in the past.
   public static let autoStartTakeoverMinutes = 5
-  /// Every break runs this long, whatever the section length or tamper events; fixed.
+  /// Minutes of every break; fixed.
   public static let breakMinutes = 5
   /// `breakMinutes` as a duration.
   public static let breakLength: Duration = .minutes(breakMinutes)

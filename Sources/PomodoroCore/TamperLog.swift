@@ -49,6 +49,8 @@ public final class TamperLog: Sendable {
 
   /// Bytes print as two hex digits.
   private static let hexRadix: UInt8 = 16
+  /// New rows store and hash this; the column stays so rows written before breaks became fixed still verify.
+  private static let retiredPenaltyMinutes = 0
 
   private let connection: Mutex<Connection>
 
@@ -107,7 +109,7 @@ public final class TamperLog: Sendable {
   public func append(_ record: TamperRecord) throws(TamperLogError) {
     let previous = try rows().last?.hash ?? ""
     let at = Self.timestamp(record.at)
-    let hash = Self.hash(previous: previous, at: at, record: record, penaltyMinutes: 0)
+    let hash = Self.hash(previous: previous, at: at, record: record, penaltyMinutes: Self.retiredPenaltyMinutes)
     try unsafe withStatement(
       """
       INSERT INTO tamper_events (at, trigger, detail, counted, penalty_minutes, prev_hash, hash) \
@@ -118,7 +120,7 @@ public final class TamperLog: Sendable {
       unsafe sqlite3_bind_int(statement, Column.trigger.parameter, Int32(record.trigger))
       unsafe sqlite3_bind_text(statement, Column.detail.parameter, record.detail, -1, Self.transient)
       unsafe sqlite3_bind_int(statement, Column.counted.parameter, record.counted ? 1 : 0)
-      unsafe sqlite3_bind_int(statement, Column.penaltyMinutes.parameter, 0)
+      unsafe sqlite3_bind_int(statement, Column.penaltyMinutes.parameter, Int32(Self.retiredPenaltyMinutes))
       unsafe sqlite3_bind_text(statement, Column.previousHash.parameter, previous, -1, Self.transient)
       unsafe sqlite3_bind_text(statement, Column.hash.parameter, hash, -1, Self.transient)
       return unsafe sqlite3_step(statement) == SQLITE_DONE

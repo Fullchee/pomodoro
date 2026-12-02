@@ -51,7 +51,7 @@ extension DaemonService {
 
     case .callHoldStarted(let label, let at):
       let call = freshActivity(state)?.report.call
-      let apps = call?.micApps.map { $0.isEmpty ? "none" : $0.joined(separator: ", ") } ?? "unknown"
+      let apps = call?.micAppsText ?? "unknown"
       let camera = call?.cameraInUse == true ? ", camera on" : ""
       state.journal.log("call-hold", detail: "\(label). Mic apps: \(apps)\(camera)", at: wall(at))
 
@@ -59,8 +59,7 @@ extension DaemonService {
       state.journal.log("call-hold-ended", detail: capReached ? "cap reached" : "call ended", at: wall(at))
 
     case .breakStarted(let length, let at):
-      let minutes = Display.wholeSeconds(length) / TimeUnits.secondsPerMinute
-      state.journal.log("break", detail: "\(minutes) min", at: wall(at))
+      state.journal.log("break", detail: "\(Display.wholeMinutes(length)) min", at: wall(at))
 
     case .intentionSet(let intention, let at):
       state.journal.log("intention", detail: intention, at: wall(at))

@@ -1,6 +1,6 @@
 public import Foundation
 
-/// A plain-text log of what the daemon did, one line per entry, readable by me.
+/// A plain-text log of what the daemon did, one line per entry, readable without sudo.
 ///
 /// It answers "what happened today?" with `cat`, unlike the unified log, which needs `log show` and a predicate.
 public struct ActivityLog: Sendable {
@@ -16,7 +16,6 @@ public struct ActivityLog: Sendable {
     self.url = url
   }
 
-  /// The local time, then what happened.
   private static func line(_ entry: DaemonLogEntry, at date: Date) -> String {
     "\(date.formatted(format))  \(text(entry))\n"
   }
@@ -24,7 +23,7 @@ public struct ActivityLog: Sendable {
   private static func text(_ entry: DaemonLogEntry) -> String {
     switch entry {
     case .callHeld(let reading):
-      "Break held for a call. Mic apps: \(reading.micApps?.joined(separator: ", ") ?? "unknown")."
+      "Break held for a call. Mic apps: \(reading.micAppsText)."
 
     case .deliveryFailed(let detail):
       "Alert not delivered: \(detail)."
@@ -58,7 +57,7 @@ public struct ActivityLog: Sendable {
       "Break ended."
 
     case .breakStarted(let length, _):
-      "Break started: \(Display.wholeSeconds(length) / TimeUnits.secondsPerMinute) min."
+      "Break started: \(Display.wholeMinutes(length)) min."
 
     case .callHoldEnded(let capReached, _):
       capReached ? "Call hold reached its cap." : "Call ended."
@@ -88,7 +87,7 @@ public struct ActivityLog: Sendable {
     let data = Data(Self.line(entry, at: date).utf8)
     let manager = FileManager.default
     if !manager.fileExists(atPath: url.path) {
-      // Readable by me, so I can read it without sudo.
+      // The daemon runs as root; 0o644 lets the logged-in user read it.
       manager.createFile(atPath: url.path, contents: nil, attributes: [.posixPermissions: 0o644])
     }
     let handle = try FileHandle(forWritingTo: url)

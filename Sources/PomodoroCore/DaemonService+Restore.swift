@@ -38,7 +38,7 @@ extension DaemonService {
         return nil
       }
       guard saved.bootSession == bootSession else {
-        // Monotonic instants reset at boot, so nothing from the saved timeline carries over.
+        // Monotonic instants reset at boot.
         state.timeline = Timeline(rules: state.config.rules)
         return saved
       }
