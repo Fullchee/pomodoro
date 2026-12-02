@@ -253,13 +253,9 @@ run_wizard() {
     "Find Pomodoro in the list and turn its switch on." \
     "Not listed? Click +, pick /Applications/Pomodoro.app, then turn it on." \
     "Already on? A build with another signature left it. Select it, click −, then add it again with +."
-  if ((${#SKIPPED[@]})); then
-    warn "The lock check fails with \"tap is off\" until Pomodoro is on."
-  fi
 
   stage "Calendars"
   say "Busy times come from the Mac's Calendar."
-  note "If macOS asks whether Pomodoro can use your calendars, click Allow Full Access."
   grant_stage --check-calendar Privacy_Calendars "Calendars" \
     "Find Pomodoro in the list and turn its switch on."
 
@@ -269,6 +265,8 @@ run_wizard() {
 
   stage "Hand over to the password holder"
   say "The holder runs these at your terminal, in order:"
+  # The app asks for Calendar access as soon as launchd starts it.
+  note "If macOS asks whether Pomodoro can use your calendars, click Allow Full Access."
   step "pomo settings set-password  (leave the current password blank the first time)"
   step "pomo settings set-alerts    (see README → Tamper alerts)"
   step "pomo settings set-journal   (see README → Journal sync)"
@@ -279,3 +277,6 @@ run_wizard() {
 
 run_wizard "$@"
 exit
+  if [[ " ${SKIPPED[*]} " == *"Device Control and Data Access"* ]]; then
+    warn "The lock check fails with \"tap is off\" until Pomodoro is on."
+  fi

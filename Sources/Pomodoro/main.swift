@@ -14,6 +14,12 @@ if CommandLine.arguments.contains("--check-calendar") {
     print(granted ? "granted" : "missing")
     exit(granted ? 0 : 1)
   }
+  // An unanswered or hidden prompt never calls back, and the wizard waits on this process.
+  let promptTimeout: TimeInterval = 120
+  DispatchQueue.main.asyncAfter(deadline: .now() + promptTimeout) {
+    print("missing")
+    exit(1)
+  }
   dispatchMain()
 }
 
