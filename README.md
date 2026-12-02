@@ -28,10 +28,26 @@ The app and `pomo` reach the daemon through the Mach service `local.pomodoro.dae
 
 ## Install
 
-1. Build and install: `just install`, as yourself, in a terminal where you can type. It runs `just build` first. A wizard runs the install script with `sudo`, which copies `build/`, writes root-owned plists and runs `launchctl bootstrap`. It refuses during a break. The wizard then checks that Pomodoro is on in System Settings → Privacy & Security → Device Control and Data Access (Accessibility before macOS 27), and opens that pane if not. Last, it asks you to pick **Check lock** from Pomodoro's menu and allow Calendar access.
+1. Build and install: `just install`, as yourself, in a terminal where you can type. It runs `just build` first. A wizard runs the install script with `sudo`, which copies `build/`, writes root-owned plists and runs `launchctl bootstrap`. It refuses during a break. The wizard then checks that Pomodoro is on in System Settings → Privacy & Security → Device Control and Data Access (Accessibility before macOS 27), and the same for Calendars. It opens a pane only when Pomodoro is off there. Last, it asks you to pick **Check lock** from Pomodoro's menu.
 2. The password holder runs `pomo settings set-password` at your terminal. Leave the current password blank the first time.
 3. The holder sets up alerts (see [Tamper alerts](#tamper-alerts)), then runs `pomo settings set-alerts`. A test push arrives right away.
 4. Turn on Journal sync (see [Journal sync](#journal-sync)): the holder types the password into `pomo settings set-journal`.
+
+### From a GitHub release
+
+Each release has `Pomodoro-vX.Y.Z-macos-arm64.zip` and `SHA256SUMS`. CI builds them from the tag and signs them with the "Pomodoro Release Signing" certificate. The Device Control grant then carries over between releases.
+
+```sh
+gh release download vX.Y.Z -R Fullchee/pomodoro
+shasum -a 256 -c SHA256SUMS
+gh attestation verify Pomodoro-vX.Y.Z-macos-arm64.zip --repo Fullchee/pomodoro
+ditto -x -k Pomodoro-vX.Y.Z-macos-arm64.zip .
+cd Pomodoro-vX.Y.Z-macos-arm64 && scripts/install-wizard.sh
+```
+
+The app is not notarized. If you download the zip in a browser instead, macOS blocks the first launch. Open System Settings → Privacy & Security and click Open Anyway.
+
+To cut a release, bump `App/Info.plist`, merge, then push a tag that matches it: `git tag v0.2.0 && git push origin v0.2.0`. `just package v0.2.0` builds the same zip locally.
 
 `just uninstall` asks the daemon first. It needs the settings password and refuses during a break. It keeps `/Library/Application Support/Pomodoro`, so a reinstall can't reset the password. If `config.json` is deleted or corrupted after a password was set, the daemon locks every settings change and logs tamper trigger 10. Only removing that whole folder by hand clears it, and the stopped health pings tell the holder.
 

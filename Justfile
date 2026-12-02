@@ -2,13 +2,16 @@
 #   just install
 
 # local: the self-signed "Pomodoro Local Signing" certificate. apple: your Personal Team's "Apple Development" identity.
+# release: the self-signed certificate that signs GitHub releases, kept in CI secrets.
 signing := "local"
 sign_identity := if signing == "local" {
     "Pomodoro Local Signing"
 } else if signing == "apple" {
     "Apple Development"
+} else if signing == "release" {
+    "Pomodoro Release Signing"
 } else {
-    error("signing must be local or apple, not " + signing)
+    error("signing must be local, apple or release, not " + signing)
 }
 app := "build/Pomodoro.app"
 sign := 'codesign --force --options runtime --timestamp=none --sign "' + sign_identity + '"'
@@ -70,6 +73,10 @@ install: build
 uninstall:
     sudo scripts/uninstall.sh
 
+# Zip build/ into dist/ with SHA256SUMS for a GitHub release; the tag must match App/Info.plist
+package tag: build
+    scripts/package-release.sh {{ tag }}
+
 # Delete build output
 clean:
-    rm -rf build .build
+    rm -rf build .build dist

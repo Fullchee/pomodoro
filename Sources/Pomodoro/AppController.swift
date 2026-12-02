@@ -13,6 +13,8 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
   private static let startChoices = [10, 15, 20, 25, 30, 45]  // the menu's section lengths; the list is the constant
   /// Four polls a second; the daemon reads a report older than 5 s as the app gone.
   private static let pollInterval = 0.25
+  /// Lets macOS batch the poll's wakeups with other timers; a lock up to 50 ms late is unnoticeable.
+  private static let pollTolerance = 0.05
 
   private let clock = MachContinuousClock()
   private let log = Logger(subsystem: "local.pomodoro", category: "app")
@@ -78,6 +80,7 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
     let timer = Timer(timeInterval: Self.pollInterval, repeats: true) { _ in
       MainActor.assumeIsolated { self.tick() }
     }
+    timer.tolerance = Self.pollTolerance
     RunLoop.main.add(timer, forMode: .common)
     tick()
   }
@@ -254,12 +257,6 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
     return item
   }
 
-  private func disabled(_ title: String) -> NSMenuItem {
-    let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
-    item.isEnabled = false
-    return item
-  }
-
   @objc
   private func startDefault() {
     start(.single())
@@ -327,4 +324,11 @@ private func askForText(_ question: String, button: String, text: String = "") -
   NSApp.activate(ignoringOtherApps: true)
   alert.window.initialFirstResponder = field
   return alert.runModal() == .alertFirstButtonReturn ? field.stringValue : nil
+}
+
+@MainActor
+private func disabled(_ title: String) -> NSMenuItem {
+  let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+  item.isEnabled = false
+  return item
 }
