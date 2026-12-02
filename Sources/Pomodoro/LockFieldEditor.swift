@@ -14,8 +14,13 @@ internal final class LockFieldEditor: NSTextView {
     writingToolsBehavior = .none
   }
 
+  /// Builds the text storage and container, then runs the init above; a nil container leaves nothing to type into.
+  override internal init(frame: NSRect) {
+    super.init(frame: frame)
+  }
+
   internal convenience init() {
-    self.init(frame: .zero, textContainer: nil)
+    self.init(frame: .zero)
   }
 
   @available(*, unavailable)

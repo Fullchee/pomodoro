@@ -28,6 +28,7 @@ let package = Package(
     .executableTarget(name: "pomodorod", dependencies: ["PomodoroCore"], swiftSettings: strictSettings),
     .executableTarget(name: "pomo", dependencies: ["PomoCLI", "PomodoroCore"], swiftSettings: strictSettings),
     .testTarget(name: "PomodoroCoreTests", dependencies: ["PomodoroCore"], swiftSettings: strictSettings),
+    .testTarget(name: "PomodoroTests", dependencies: ["Pomodoro"], swiftSettings: strictSettings),
     .testTarget(name: "PomoCLITests", dependencies: ["PomoCLI", "PomodoroCore"], swiftSettings: strictSettings),
   ]
 )
