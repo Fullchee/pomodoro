@@ -53,7 +53,7 @@ public enum LockKeyFilter {
   private static let auxKeyMask = 0xFFFF_0000
   private static let auxKeyShift = 16
 
-  /// Whether a key event may pass the lock; `allowsTyping` is true while the lock is down.
+  /// Whether a key event may pass the lock; `allowsTyping` lets plain typing keys through.
   public static func allows(_ event: LockKeyEvent, allowsTyping: Bool = false) -> Bool {
     switch event {
     case .key(let code, let modifiers):

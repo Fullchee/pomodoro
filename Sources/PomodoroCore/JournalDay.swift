@@ -10,6 +10,13 @@ public enum JournalDay {
     return toronto
   }()
 
+  /// A Gregorian calendar in Toronto time, for Day boundaries and clock hours.
+  public static let calendar: Calendar = {
+    var gregorian = Calendar(identifier: .gregorian)
+    gregorian.timeZone = timeZone
+    return gregorian
+  }()
+
   private static let format = Date.ISO8601FormatStyle(timeZone: timeZone).year().month().day()
 
   /// The Toronto Day a date falls on, as `yyyy-MM-dd`.

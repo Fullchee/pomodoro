@@ -8,7 +8,7 @@ import PomodoroCore
 internal final class KeyTap {
   /// The C callback can't capture context; it reads the live port from here to re-enable it.
   nonisolated(unsafe) internal static var active: CFMachPort?
-  /// The lock sets it while it is down; the callback reads it from here for the same reason.
+  /// `start(allowsTyping:)` sets it; the callback reads it from here for the same reason.
   nonisolated(unsafe) internal static var allowsTyping = false
 
   private var port: CFMachPort?

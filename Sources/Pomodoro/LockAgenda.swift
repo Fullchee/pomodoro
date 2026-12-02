@@ -9,7 +9,6 @@ internal final class LockAgenda: NSObject {
   private static let width: CGFloat = 360
   private static let lineFontSize: CGFloat = 16
   private static let pastAlpha: CGFloat = 0.45
-  private static let defaultMinutes = 30
   private static let inset: CGFloat = 48
 
   private let calendar: LocalCalendar
@@ -86,7 +85,7 @@ internal final class LockAgenda: NSObject {
       lengthPopUp.addItem(withTitle: "\(minutes) min")
       lengthPopUp.lastItem?.tag = minutes
     }
-    lengthPopUp.selectItem(withTag: Self.defaultMinutes)
+    lengthPopUp.selectItem(withTag: EventDraft.defaultMinutes)
     let addButton = NSButton(title: "Add", target: self, action: #selector(add(_:)))
     status.textColor = .white
     status.isSelectable = false
@@ -109,11 +108,11 @@ internal final class LockAgenda: NSObject {
       titleField.stringValue = ""
       status.stringValue = "Added \(draft.title)"
     } catch {
-      status.stringValue = "Not added: \(error)"
+      status.stringValue = "Not added: \(error.localizedDescription)"
     }
   }
 
   deinit {
-    // Holds only views that AppKit releases.
+    // Holds views that AppKit releases and a calendar the app owns.
   }
 }

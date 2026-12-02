@@ -5,19 +5,13 @@ public enum Agenda {
   /// What an event with no title shows.
   public static let untitled = "(No title)"
 
-  private static let hourFormat: Date.FormatStyle = {
-    var style = Date.FormatStyle(locale: Locale(identifier: "en_US_POSIX"), timeZone: JournalDay.timeZone)
-    style = style.hour(.defaultDigits(amPM: .omitted)).minute(.twoDigits)
-    return style
-  }()
+  private static let hourFormat = Date.FormatStyle(
+    locale: Locale(identifier: "en_US_POSIX"), timeZone: JournalDay.timeZone
+  )
+  .hour(.defaultDigits(amPM: .omitted))
+  .minute(.twoDigits)
 
   private static let noonHour = 12
-
-  private static let torontoCalendar: Calendar = {
-    var calendar = Calendar(identifier: .gregorian)
-    calendar.timeZone = JournalDay.timeZone
-    return calendar
-  }()
 
   /// All-day events first, then by start; declined and canceled events are left out.
   public static func lines(events: [CalendarEvent], now: Date) -> [AgendaLine] {
@@ -43,6 +37,6 @@ public enum Agenda {
   }
 
   private static func meridiem(_ date: Date) -> String {
-    torontoCalendar.component(.hour, from: date) < noonHour ? "AM" : "PM"
+    JournalDay.calendar.component(.hour, from: date) < noonHour ? "AM" : "PM"
   }
 }

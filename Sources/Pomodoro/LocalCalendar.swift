@@ -7,11 +7,11 @@ import PomodoroCore
 /// Needs Calendar full access; the first launch asks. The root daemon can't read it, so the app does.
 @MainActor
 internal final class LocalCalendar {
-  internal enum SaveError: Error, CustomStringConvertible {
+  internal enum SaveError: LocalizedError {
     case noAccess
     case noDefaultCalendar
 
-    internal var description: String {
+    internal var errorDescription: String? {
       switch self {
       case .noAccess:
         "Calendar access is off: turn it on in System Settings > Privacy & Security > Calendars"
@@ -62,8 +62,13 @@ internal final class LocalCalendar {
     let day = JournalDay.of(now)
     let refresh = TimeInterval(DaemonService.busyRefresh.components.seconds)
     if today.day != day || readAt.map({ now.timeIntervalSince($0) >= refresh }) ?? true {
-      events = accessProblem == nil ? read(now: now) : []
-      today = accessProblem.map { BusyTimes(day: day, source: $0) } ?? BusyTimes(day: day, events: events)
+      if let problem = accessProblem {
+        events = []
+        today = BusyTimes(day: day, source: problem)
+      } else {
+        events = read(now: now)
+        today = BusyTimes(day: day, events: events)
+      }
       readAt = now
     }
     return today
@@ -87,10 +92,8 @@ internal final class LocalCalendar {
   }
 
   private func read(now: Date) -> [CalendarEvent] {
-    var calendar = Calendar(identifier: .gregorian)
-    calendar.timeZone = JournalDay.timeZone
-    let start = calendar.startOfDay(for: now)
-    guard let end = calendar.date(byAdding: .day, value: 1, to: start) else {
+    let start = JournalDay.calendar.startOfDay(for: now)
+    guard let end = JournalDay.calendar.date(byAdding: .day, value: 1, to: start) else {
       preconditionFailure("every Toronto day has a next day")
     }
     return store.events(matching: store.predicateForEvents(withStart: start, end: end, calendars: nil)).map { event in

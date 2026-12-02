@@ -6,6 +6,8 @@ public struct EventDraft: Equatable, Sendable {
   /// The lengths the lock offers, in minutes.
   public static let minuteChoices = [15, 30, 45, 60, 90, 120]
   // swiftlint:enable no_magic_numbers
+  /// The length the lock picks first; one of `minuteChoices`.
+  public static let defaultMinutes = 30
   /// New events start on a quarter hour.
   private static let startStepMinutes = 15
   private static let startStep = TimeInterval(startStepMinutes * TimeUnits.secondsPerMinute)

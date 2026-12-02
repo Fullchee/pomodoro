@@ -50,9 +50,13 @@ internal struct AgendaTests {
   }
 
   @Test
-  internal func dimsEventsThatEnded() {
-    let events = [Self.event("Standup", from: 360, to: 390), Self.event("Lunch", from: 510, to: 570)]
-    #expect(Agenda.lines(events: events, now: minutes(400)).map(\.isPast) == [true, false])
+  internal func dimsTimedEventsThatEnded() {
+    let events = [
+      Self.event("Standup", from: 360, to: 390),
+      Self.event("Lunch", from: 510, to: 570),
+      Self.event("Holiday", from: -180, to: 300) { $0.isAllDay = true },
+    ]
+    #expect(Agenda.lines(events: events, now: minutes(400)).map(\.isPast) == [false, true, false])
   }
 
   @Test

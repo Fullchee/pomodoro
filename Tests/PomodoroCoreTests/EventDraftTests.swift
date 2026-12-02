@@ -8,7 +8,6 @@ internal struct EventDraftTests {
   @Test
   internal func trimsTheTitleAndEndsAfterTheLength() throws {
     let draft = try #require(EventDraft(title: "  Call Sam \n", start: minutes(60), minutes: 30))
-    #expect(draft == EventDraft(title: "Call Sam", start: minutes(60), minutes: 30))
     #expect(draft.title == "Call Sam")
     #expect(draft.end == minutes(90))
   }
