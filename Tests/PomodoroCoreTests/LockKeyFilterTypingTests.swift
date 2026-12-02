@@ -31,4 +31,16 @@ internal struct LockKeyFilterTypingTests {
     #expect(!LockKeyFilter.allows(.modifiersChanged(.function), allowsTyping: true))
     #expect(!LockKeyFilter.allows(.modifiersChanged(.command), allowsTyping: true))
   }
+
+  @Test(arguments: [Int64(0x33), 0x75, 0x7B, 0x7C])
+  internal func optionPassesWithDeleteAndArrowsForWordEdits(code: Int64) {
+    #expect(LockKeyFilter.allows(.key(code: code, modifiers: .option), allowsTyping: true))
+    #expect(LockKeyFilter.allows(.key(code: code, modifiers: [.option, .shift]), allowsTyping: true))
+    #expect(!LockKeyFilter.allows(.key(code: code, modifiers: .option), allowsTyping: false))
+  }
+
+  @Test(arguments: [Int64(0x31), 0x00, 0x24])
+  internal func optionStaysDroppedWithSpaceAndLetters(code: Int64) {
+    #expect(!LockKeyFilter.allows(.key(code: code, modifiers: .option), allowsTyping: true))
+  }
 }
