@@ -47,6 +47,7 @@ internal struct ActivityLogTests {
       "Section \"Draft\" ran out during a call; the break waits."
     ),
     (.timeline(.intentionSet("Ship it", at: kStart)), "Intention set: \"Ship it\"."),
+    (.timeline(.intentionSet("Ship\nit", at: kStart)), "Intention set: \"Ship / it\"."),
     (.timeline(.relabeled(from: "A", to: "B", at: kStart)), "Section renamed from \"A\" to \"B\"."),
     (.timeline(.reviewed(label: "Draft", review: .partly, at: kStart)), "Did you do \"Draft\"? Partly."),
     (.timeline(.sectionEnded(label: "Draft", outcome: .missed, at: kStart)), "Section \"Draft\" ended: missed."),

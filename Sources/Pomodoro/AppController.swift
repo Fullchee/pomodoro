@@ -4,8 +4,6 @@ import PomodoroCore
 
 private let kLabelFieldWidth: CGFloat = 260
 
-private let kLabelFieldHeight: CGFloat = 24
-
 /// Menu-bar timer. `pomodorod` owns the timeline; the app polls it and draws the warning and the lock.
 @MainActor
 internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
@@ -311,8 +309,10 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
 private func askForText(_ question: String, button: String, text: String = "") -> String? {
   let alert = NSAlert()
   alert.messageText = question
-  let field = NSTextField(frame: NSRect(x: 0, y: 0, width: kLabelFieldWidth, height: kLabelFieldHeight))
+  let field = IntentionField(width: kLabelFieldWidth)
   field.stringValue = text
+  // NSAlert sizes its accessory view from the frame, so the field shows every line it starts with.
+  field.frame.size = NSSize(width: kLabelFieldWidth, height: field.intrinsicContentSize.height)
   alert.accessoryView = field
   alert.addButton(withTitle: button)
   alert.addButton(withTitle: "Cancel")

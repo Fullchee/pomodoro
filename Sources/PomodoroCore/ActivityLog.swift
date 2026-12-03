@@ -16,8 +16,9 @@ public struct ActivityLog: Sendable {
     self.url = url
   }
 
+  /// Intentions can hold line breaks, but each entry must stay on one line.
   private static func line(_ entry: DaemonLogEntry, at date: Date) -> String {
-    "\(date.formatted(format))  \(text(entry))\n"
+    "\(date.formatted(format))  \(text(entry).replacing("\n", with: " / "))\n"
   }
 
   private static func text(_ entry: DaemonLogEntry) -> String {
