@@ -2,7 +2,10 @@
 # Packages build/ into dist/ as a release zip plus SHA256SUMS. Run after: just signing=release build
 set -euo pipefail
 
-die() { echo "package-release: $*" >&2; exit 1; }
+die() {
+  echo "package-release: $*" >&2
+  exit 1
+}
 
 tag=${1:-}
 [[ $tag =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "usage: $0 vX.Y.Z"
@@ -24,6 +27,6 @@ cp -R launchd "$stage/launchd"
 cp scripts/install.sh scripts/install-wizard.sh scripts/uninstall.sh "$stage/scripts/"
 
 # Signatures live inside the binaries and _CodeSignature, so local xattrs (._ files) stay out of the zip.
-(cd dist && ditto -c -k --norsrc --noextattr --keepParent "$name" "$name.zip" && shasum -a 256 "$name.zip" > SHA256SUMS)
+(cd dist && ditto -c -k --norsrc --noextattr --keepParent "$name" "$name.zip" && shasum -a 256 "$name.zip" >SHA256SUMS)
 rm -rf "$stage"
 cat dist/SHA256SUMS
