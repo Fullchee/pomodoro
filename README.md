@@ -15,7 +15,7 @@ just build   # build/Pomodoro.app, build/pomodorod, build/pomo
 
 `just build` and `just install` need a signing identity; see [Signing identity](#signing-identity).
 
-Run `lefthook install` once per clone. The pre-commit hook lints staged Swift files and scans staged changes for secrets with betterleaks (`mise install` gets the pinned version). If betterleaks flags a made-up value, add it to `.betterleaks.toml`.
+Run `scripts/setup.sh` once per clone. It installs the tools with Homebrew and mise, then the lefthook git hooks. The pre-commit hook lints staged Swift and shell files and scans staged changes for secrets with betterleaks. If betterleaks flags a made-up value, add it to `.betterleaks.toml`.
 
 ## Parts
 
@@ -74,7 +74,7 @@ The lock's key event tap needs Device Control and Data Access (Accessibility bef
 
 Use one stable local identity for every build. No paid Apple Developer account is needed. Pick one:
 
-1. **Self-signed certificate**: Keychain Access → Certificate Assistant → Create a Certificate. Name it `Pomodoro Local Signing`, type Self Signed Root, certificate type Code Signing. Then `security find-identity -v -p codesigning` lists it.
+1. **Self-signed certificate**: `scripts/setup.sh` creates `Pomodoro Local Signing` in your login keychain. Then `security find-identity -p codesigning` lists it. macOS marks it not trusted, but `codesign` uses it, and the signature names its hash.
 2. **Free Personal Team**: sign in with your Apple ID in Xcode → Settings → Accounts. Use the `Apple Development: …` identity it creates.
 
 `just build` signs with `Pomodoro Local Signing`. For the Personal Team identity, run `just signing=apple install` (or `build`).

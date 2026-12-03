@@ -2,7 +2,10 @@
 # Installs Pomodoro from build/. Run as: just install, which builds first.
 set -euo pipefail
 
-die() { echo "install: $*" >&2; exit 1; }
+die() {
+  echo "install: $*" >&2
+  exit 1
+}
 
 [[ $EUID -eq 0 ]] || die "run it through: just install (as yourself)"
 user_uid=${SUDO_UID:-}

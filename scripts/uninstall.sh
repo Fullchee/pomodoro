@@ -2,7 +2,10 @@
 # Removes Pomodoro after the daemon allows it. Run as: just uninstall.
 set -euo pipefail
 
-die() { echo "uninstall: $*" >&2; exit 1; }
+die() {
+  echo "uninstall: $*" >&2
+  exit 1
+}
 
 [[ $EUID -eq 0 ]] || die "run with sudo: just uninstall"
 user_uid=${SUDO_UID:-}
