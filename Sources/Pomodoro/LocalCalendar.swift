@@ -10,6 +10,7 @@ internal final class LocalCalendar {
   internal enum SaveError: LocalizedError {
     case noAccess
     case noDefaultCalendar
+    case eventGone
 
     internal var errorDescription: String? {
       switch self {
@@ -18,6 +19,9 @@ internal final class LocalCalendar {
 
       case .noDefaultCalendar:
         "No default calendar: pick one in Calendar > Settings > General"
+
+      case .eventGone:
+        "The event is already gone"
       }
     }
   }
@@ -91,12 +95,30 @@ internal final class LocalCalendar {
     readAt = nil
   }
 
-  private func read(now: Date) -> [CalendarEvent] {
+  /// Deletes one event; a recurring event loses only today's occurrence.
+  ///
+  /// `event(withIdentifier:)` returns a recurring event's first occurrence, so the lookup scans today's events.
+  internal func remove(id: String, now: Date) throws {
+    guard accessProblem == nil else {
+      throw SaveError.noAccess
+    }
+    guard let event = todaysEvents(now: now).first(where: { $0.eventIdentifier == id }) else {
+      throw SaveError.eventGone
+    }
+    try store.remove(event, span: .thisEvent)
+    readAt = nil
+  }
+
+  private func todaysEvents(now: Date) -> [EKEvent] {
     let start = JournalDay.calendar.startOfDay(for: now)
     guard let end = JournalDay.calendar.date(byAdding: .day, value: 1, to: start) else {
       preconditionFailure("every Toronto day has a next day")
     }
-    return store.events(matching: store.predicateForEvents(withStart: start, end: end, calendars: nil)).map { event in
+    return store.events(matching: store.predicateForEvents(withStart: start, end: end, calendars: nil))
+  }
+
+  private func read(now: Date) -> [CalendarEvent] {
+    todaysEvents(now: now).map { event in
       CalendarEvent(
         title: event.title ?? "",
         start: event.startDate,
@@ -104,7 +126,8 @@ internal final class LocalCalendar {
         isAllDay: event.isAllDay,
         showsAsFree: event.availability == .free,
         isDeclined: event.attendees?.first(where: \.isCurrentUser)?.participantStatus == .declined,
-        isCanceled: event.status == .canceled
+        isCanceled: event.status == .canceled,
+        id: event.eventIdentifier ?? ""
       )
     }
   }
