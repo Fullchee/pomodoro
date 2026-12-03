@@ -5,13 +5,8 @@ public enum Agenda {
   /// What an event with no title shows.
   public static let untitled = "(No title)"
 
-  private static let hourFormat = Date.FormatStyle(
-    locale: Locale(identifier: "en_US_POSIX"), timeZone: JournalDay.timeZone
-  )
-  .hour(.defaultDigits(amPM: .omitted))
-  .minute(.twoDigits)
-
   private static let noonHour = 12
+  private static let minuteDigits = 2
 
   /// All-day events first, then by start; declined and canceled events are left out.
   public static func lines(events: [CalendarEvent], now: Date) -> [AgendaLine] {
@@ -31,9 +26,18 @@ public enum Agenda {
     }
     let startMeridiem = meridiem(event.start)
     let endMeridiem = meridiem(event.end)
-    let start = event.start.formatted(hourFormat)
-    let end = "\(event.end.formatted(hourFormat)) \(endMeridiem)"
+    let start = clockTime(event.start)
+    let end = "\(clockTime(event.end)) \(endMeridiem)"
     return startMeridiem == endMeridiem ? "\(start)–\(end)" : "\(start) \(startMeridiem)–\(end)"
+  }
+
+  /// "9:00", never "09:00": `Date.FormatStyle` pads the hour on some ICU versions.
+  private static func clockTime(_ date: Date) -> String {
+    let parts = JournalDay.calendar.dateComponents([.hour, .minute], from: date)
+    let hour = (parts.hour ?? 0) % noonHour
+    let minute = String(parts.minute ?? 0)
+    let paddedMinute = String(repeating: "0", count: minuteDigits - minute.count) + minute
+    return "\(hour == 0 ? noonHour : hour):\(paddedMinute)"
   }
 
   private static func meridiem(_ date: Date) -> String {
