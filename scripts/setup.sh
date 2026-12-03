@@ -18,7 +18,6 @@ fi
 # librsvg gives rsvg-convert for `just icon`
 brew install just mise lefthook swiftlint librsvg
 
-# mise.toml pins shellcheck, shfmt and betterleaks
 mise trust --yes
 mise install
 
