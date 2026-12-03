@@ -20,6 +20,10 @@ sign := 'codesign --force --options runtime --timestamp=none --sign "' + sign_id
 default:
     @just --list
 
+# Install the dev tools and git hooks (first time: run scripts/setup.sh, since it installs just)
+setup:
+    scripts/setup.sh
+
 # Build and sign the app bundle and both helpers into build/
 build: app helpers
 
