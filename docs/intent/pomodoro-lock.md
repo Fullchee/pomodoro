@@ -19,7 +19,7 @@ Confirmed 2026-11-29 in an interview. Research behind it: [macos-break-blocker.m
 - **Early finish**: finishing a section early starts its break early.
 - **Intention**: every break asks for the next session's intention, prefilled with the plan's next label. The break can't end until I enter one; past its time, the lock holds until I do. The intention labels the next session. I can change it mid-session from the menu bar.
 - **Review**: the break lock asks "Did you do it?" (Yes, Partly, No) about the section just ended. It's optional and goes to the Journal.
-- **Breaks**: 5 minutes after sections up to 30 minutes, 10 minutes after longer ones. Sleep counts as break time (monotonic `mach_continuous_time`), and closing the lid sends no alert.
+- **Breaks**: always 5 minutes. Sleep counts as break time (monotonic `mach_continuous_time`), and closing the lid sends no alert.
 - **Storm or Rain**: when the Day's newest Check-in is Rain or Storm, the agent caps sections at 25 minutes.
 - **Warning**: 5 minutes before each lock, getting stronger at 1 minute and ending in a 10-second countdown.
 - **Calls**: the break waits while the mic or camera is in use, up to a cap. Dictation apps don't count.
@@ -32,7 +32,6 @@ Confirmed 2026-11-29 in an interview. Research behind it: [macos-break-blocker.m
   - **Relauncher**: a user-level KeepAlive agent restarts the app if it's killed.
   - **Root helper**: a daemon owns the schedule, the tamper log and the uploads.
 - **Settings password**: someone else holds it. It guards settings, disabling and uninstalling. It never ends a break.
-- **Tamper penalty**: each tamper event makes the next break longer.
 - **Tamper alerts**: go to the password holder by phone push (ntfy, Pushover or Telegram) and by missed check-ins (healthchecks.io). They fire on:
   1. **App killed** during a break
   2. **Helper unloaded** or deleted

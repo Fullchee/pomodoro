@@ -15,6 +15,8 @@ just build   # build/Pomodoro.app, build/pomodorod, build/pomo
 
 `just build` and `just install` need a signing identity; see [Signing identity](#signing-identity).
 
+Run `lefthook install` once per clone. The pre-commit hook lints staged Swift files and scans staged changes for secrets with betterleaks (`mise install` gets the pinned version). If betterleaks flags a made-up value, add it to `.betterleaks.toml`.
+
 ## Parts
 
 | Part | Installed at | Runs as |
@@ -81,7 +83,7 @@ Use one stable local identity for every build. No paid Apple Developer account i
 
 - **Start**: from the menu or `pomo`, 10–45 minutes, optionally with a label. The 45-minute cap is fixed in `Rules.swift`.
 - **Warnings**: a banner at 5 minutes left, a red banner and beep at 1 minute, then a 10-second countdown.
-- **Break**: borderless shield-level windows on every screen, kiosk options and a key tap that lets only volume and brightness through, plus plain typing while the lock asks for your next intention. The break ends only once its time is up and an intention is set. 5 minutes after sections up to 30 minutes, 10 after longer ones.
+- **Break**: borderless shield-level windows on every screen, kiosk options and a key tap that lets only volume and brightness through, plus plain typing while the lock asks for your next intention. The break ends only once its time is up and an intention is set. Every break is 5 minutes, fixed in `Rules.swift`.
 - **Done, start break now**: ends the section early and starts its break.
 - **Sleep**: all timing uses `mach_continuous_time`, so sleep counts as break time. The daemon spots sleep as the gap between `mach_continuous_time` and `mach_absolute_time`. Sleeping at least a break's length mid-section ends the section as `rested`. A break that ends during sleep starts the next section on wake, not while the lid is shut, if its intention was set; otherwise the lock waits for one on wake.
 - **Daemon restart**: the timeline is saved after every change and restored within the same boot. A reboot during a break is logged as trigger 5.
@@ -94,15 +96,23 @@ Use one stable local identity for every build. No paid Apple Developer account i
 - **Calls**: when a section runs out while the mic or camera is in use, the break waits (menu bar shows `Call 2m`, in whole minutes). It starts when the call ends, or after 30 minutes. Dictation apps (Wispr Flow, macOS Dictation, Hex) don't count. Each hold logs the apps holding the mic.
 - **Walking away**: idle at least as long as the break ends the section as `rested`. Idle during a call never counts.
 
+## Activity log
+
+The daemon writes one line per event to a plain-text log you can read without `sudo`: sections, breaks, intentions, call holds, setting changes and tamper events.
+
+```sh
+tail -f "/Library/Application Support/Pomodoro/activity.log"
+```
+
 ## Tamper alerts
 
 Every tamper event goes to the unified log (subsystem `local.pomodoro`) and to an append-only SQLite log you can read:
 
 ```sh
-sqlite3 "/Library/Application Support/Pomodoro/tamper.sqlite" 'SELECT at, trigger, detail, counted, penalty_minutes FROM tamper_events'
+sqlite3 "/Library/Application Support/Pomodoro/tamper.sqlite" 'SELECT at, trigger, detail, counted FROM tamper_events'
 ```
 
-Each event adds 5 minutes to the next break, up to 30. Repeats of one trigger within a minute are logged but count once.
+Tamper events never make a break longer. Repeats of one trigger within a minute are logged but push once.
 
 | # | Trigger | Caught by |
 |---|---|---|

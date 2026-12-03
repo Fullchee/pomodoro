@@ -13,11 +13,7 @@ extension DaemonService {
   internal func begin(_ plan: Plan, autoStarted: Bool, in state: inout State) -> DaemonError? {
     // Settings changed mid-section apply from the next start.
     if state.timeline.state == .idle {
-      state.timeline = Timeline(
-        rules: state.config.rules,
-        penalty: state.timeline.penalty,
-        pendingIntention: state.timeline.pendingIntention
-      )
+      state.timeline = Timeline(rules: state.config.rules, pendingIntention: state.timeline.pendingIntention)
     }
     // Only a plan that could start otherwise hears about the cap, so "not idle" and fixed rules come first.
     let cap = state.config.rules.maxSectionMinutes(zone: zone(state))

@@ -22,7 +22,6 @@ Use these fields:
 | `busy` | Today's calendar events, ISO 8601 UTC. Empty when `calendar` isn't `ok`: then plan as if there are no events. |
 | `minSectionMinutes`, `maxSectionMinutes` | The section range. `maxSectionMinutes` is 25 on a Storm or Rain day. |
 | `calendarGapMinutes` | Each section must end at least this long before an event. |
-| `rules.shortBreakMinutes`, `rules.longBreakMinutes`, `rules.shortBreakMaxSectionMinutes` | The break after each section: short after sections up to `shortBreakMaxSectionMinutes`, long after longer ones. |
 | `history` | The last 30 days of sections, `plannedMinutes` against `actualMinutes`. |
 
 If `status.canStartPlan` is `false`, say when the current section or break ends (`status.remainingSeconds`) and stop. Offer to plan then.
@@ -33,7 +32,7 @@ If `status.canStartPlan` is `false`, say when the current section or break ends 
 2. Cut the task into logical sections: each ends at a natural stopping point and has a short label (under 60 characters), such as "Write the migration".
 3. Size each section from `history`. When similar sections ran over, plan more time or more sections.
 4. Keep each section between `minSectionMinutes` and `maxSectionMinutes`.
-5. Lay the sections out from now: each section, then its break, then the next. When a section would end within `calendarGapMinutes` of an event, or overlap one, stop the plan before it. The rest becomes a second plan after the event.
+5. Lay the sections out from now: each section, then its 5-minute break, then the next. When a section would end within `calendarGapMinutes` of an event, or overlap one, stop the plan before it. The rest becomes a second plan after the event.
 
 A plan runs back to back with no pauses, so never span a meeting with one plan.
 

@@ -1,0 +1,65 @@
+import Foundation
+import PomodoroCore
+import Testing
+
+private let kStart = MonotonicInstant(nanoseconds: 0)
+
+internal struct ActivityLogTests {
+  @Test
+  internal func appendsReadableLinesAndIsReadableByMe() throws {
+    let url = try temporaryDirectory().appending(path: ActivityLog.fileName)
+    let log = ActivityLog(url: url)
+    let date = Date(timeIntervalSince1970: 1_800_000_000)
+    try log.append(.timeline(.sectionStarted(label: "Draft", minutes: 25, at: kStart)), at: date)
+    try log.append(.timeline(.breakStarted(length: Rules.breakLength, at: kStart)), at: date)
+    try log.append(.tamper(.lockEscaped(reason: "app activated: x")), at: date)
+
+    let lines = try String(contentsOf: url, encoding: .utf8).split(separator: "\n").map(String.init)
+    #expect(lines.count == 3)
+    #expect(lines[0].hasSuffix("  Section \"Draft\" started: 25 min."))
+    #expect(lines[1].hasSuffix("  Break started: 5 min."))
+    #expect(lines[2].hasSuffix("  Tamper 6: The lock was escaped: app activated: x."))
+    #expect(lines[0].hasPrefix(date.formatted(Date.ISO8601FormatStyle(timeZone: .current))))
+    let mode = try FileManager.default.attributesOfItem(atPath: url.path)[.posixPermissions] as? Int
+    #expect(mode == 0o644)
+  }
+
+  @Test(arguments: [
+    (DaemonLogEntry.callHeld(.noCall), "Break held for a call. Mic apps: none."),
+    (
+      .callHeld(CallReading(micInUse: true, cameraInUse: false, micApps: nil)),
+      "Break held for a call. Mic apps: unknown."
+    ),
+    (.deliveryFailed("POST ntfy.sh: offline"), "Alert not delivered: POST ntfy.sh: offline."),
+    (.journalRefused("400"), "Journal refused: 400."),
+    (.settingChanged(name: "warningMinutes", value: 3), "Setting warningMinutes = 3."),
+    (.storeFailed("disk full"), "Store failed: disk full."),
+    (.passwordSet, "Holder action: passwordSet."),
+    (
+      .timeline(.autoStartReplaced(label: "Auto", at: kStart)),
+      "Plan replaced the auto-started section \"Auto\"."
+    ),
+    (.timeline(.breakEnded(at: kStart)), "Break ended."),
+    (.timeline(.callHoldEnded(capReached: true, at: kStart)), "Call hold reached its cap."),
+    (.timeline(.callHoldEnded(capReached: false, at: kStart)), "Call ended."),
+    (
+      .timeline(.callHoldStarted(label: "Draft", at: kStart)),
+      "Section \"Draft\" ran out during a call; the break waits."
+    ),
+    (.timeline(.intentionSet("Ship it", at: kStart)), "Intention set: \"Ship it\"."),
+    (.timeline(.relabeled(from: "A", to: "B", at: kStart)), "Section renamed from \"A\" to \"B\"."),
+    (.timeline(.reviewed(label: "Draft", review: .partly, at: kStart)), "Did you do \"Draft\"? Partly."),
+    (.timeline(.sectionEnded(label: "Draft", outcome: .missed, at: kStart)), "Section \"Draft\" ended: missed."),
+  ])
+  internal func writesEachEntryAsPlainText(entry: DaemonLogEntry, text: String) throws {
+    let url = try temporaryDirectory().appending(path: ActivityLog.fileName)
+    try ActivityLog(url: url).append(entry, at: Date())
+    #expect(try String(contentsOf: url, encoding: .utf8).hasSuffix("  \(text)\n"))
+  }
+
+  @Test
+  internal func aMissingFolderThrows() throws {
+    let url = try temporaryDirectory().appending(path: "missing/\(ActivityLog.fileName)")
+    #expect(throws: (any Error).self) { try ActivityLog(url: url).append(.alertsSet, at: Date()) }
+  }
+}

@@ -4,7 +4,7 @@ import Testing
 internal struct SettingsTests {
   @Test
   internal func everySettingHasAName() {
-    #expect(Rules.settingNames.count == 12)
+    #expect(Rules.settingNames.count == 7)
     #expect(Rules.settingNames.allSatisfy { Rules().value(of: $0) != nil })
   }
 
@@ -15,9 +15,9 @@ internal struct SettingsTests {
 
   @Test
   internal func changesOneSetting() throws {
-    let changed = try Rules().setting("shortBreakMinutes", to: 7)
-    #expect(changed.shortBreakMinutes == 7)
-    #expect(changed.value(of: "shortBreakMinutes") == 7)
+    let changed = try Rules().setting("calendarGapMinutes", to: 7)
+    #expect(changed.calendarGapMinutes == 7)
+    #expect(changed.value(of: "calendarGapMinutes") == 7)
   }
 
   @Test
@@ -31,12 +31,10 @@ internal struct SettingsTests {
   }
 
   @Test(arguments: [
-    ("longBreakMinutes", 0, SettingsError.notPositive("longBreakMinutes")),
-    ("shortBreakMaxSectionMinutes", 50, .outOfSectionRange("shortBreakMaxSectionMinutes")),
+    ("calendarGapMinutes", 0, SettingsError.notPositive("calendarGapMinutes")),
     ("stormOrRainCapMinutes", 5, .outOfSectionRange("stormOrRainCapMinutes")),
     ("strongWarningMinutes", 5, .outOfOrder(earlier: "strongWarningMinutes", later: "warningMinutes")),
     ("countdownSeconds", 60, .outOfOrder(earlier: "countdownSeconds", later: "strongWarningMinutes")),
-    ("tamperPenaltyMinutes", 31, .outOfOrder(earlier: "tamperPenaltyMinutes", later: "tamperPenaltyCapMinutes")),
   ])
   internal func refusesABrokenRule(name: String, value: Int, error: SettingsError) {
     #expect(throws: error) { try Rules().setting(name, to: value) }

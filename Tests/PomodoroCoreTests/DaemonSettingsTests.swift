@@ -21,7 +21,7 @@ internal struct DaemonSettingsTests {
   internal func changesNeedAPasswordToExist() async throws {
     let daemon = try Harness()
     #expect(
-      await daemon.cli(.changeSetting(name: "shortBreakMinutes", value: 6, password: "")) == .failure(.passwordNotSet)
+      await daemon.cli(.changeSetting(name: "calendarGapMinutes", value: 6, password: "")) == .failure(.passwordNotSet)
     )
   }
 
@@ -30,22 +30,22 @@ internal struct DaemonSettingsTests {
     let daemon = try await withPassword()
     guard
       case .settings(let rules) = await daemon.cli(
-        .changeSetting(name: "shortBreakMinutes", value: 6, password: "holder")
+        .changeSetting(name: "calendarGapMinutes", value: 6, password: "holder")
       )
     else {
       Issue.record("expected settings")
       return
     }
-    #expect(rules.shortBreakMinutes == 6)
-    #expect(try daemon.store.loadConfig()?.rules.shortBreakMinutes == 6)
-    #expect(daemon.log.all.contains(.settingChanged(name: "shortBreakMinutes", value: 6)))
+    #expect(rules.calendarGapMinutes == 6)
+    #expect(try daemon.store.loadConfig()?.rules.calendarGapMinutes == 6)
+    #expect(daemon.log.all.contains(.settingChanged(name: "calendarGapMinutes", value: 6)))
   }
 
   @Test
   internal func changeWithTheWrongPasswordIsRefused() async throws {
     let daemon = try await withPassword()
     #expect(
-      await daemon.cli(.changeSetting(name: "shortBreakMinutes", value: 6, password: "guess"))
+      await daemon.cli(.changeSetting(name: "calendarGapMinutes", value: 6, password: "guess"))
         == .failure(.wrongPassword))
     #expect(await daemon.cli(.settings) == .settings(Rules()))
   }
@@ -61,16 +61,16 @@ internal struct DaemonSettingsTests {
   @Test
   internal func everyThirdWrongPasswordIsTrigger8() async throws {
     let daemon = try await withPassword()
-    for _ in 1...6 { _ = await daemon.cli(.changeSetting(name: "shortBreakMinutes", value: 6, password: "guess")) }
+    for _ in 1...6 { _ = await daemon.cli(.changeSetting(name: "calendarGapMinutes", value: 6, password: "guess")) }
     #expect(daemon.log.tampers == [.wrongPassword(times: 3), .wrongPassword(times: 6)])
   }
 
   @Test
   internal func aRightPasswordResetsTheCount() async throws {
     let daemon = try await withPassword()
-    for _ in 1...2 { _ = await daemon.cli(.changeSetting(name: "shortBreakMinutes", value: 6, password: "guess")) }
-    _ = await daemon.cli(.changeSetting(name: "shortBreakMinutes", value: 6, password: "holder"))
-    _ = await daemon.cli(.changeSetting(name: "shortBreakMinutes", value: 6, password: "guess"))
+    for _ in 1...2 { _ = await daemon.cli(.changeSetting(name: "calendarGapMinutes", value: 6, password: "guess")) }
+    _ = await daemon.cli(.changeSetting(name: "calendarGapMinutes", value: 6, password: "holder"))
+    _ = await daemon.cli(.changeSetting(name: "calendarGapMinutes", value: 6, password: "guess"))
     #expect(daemon.log.tampers.isEmpty)
   }
 
@@ -94,13 +94,14 @@ internal struct DaemonSettingsTests {
     let daemon = try await withPassword()
     _ = await daemon.app(.attachApp(.quiet))
     _ = await daemon.cli(.start(minutes: 10, label: nil))
-    _ = await daemon.cli(.changeSetting(name: "shortBreakMinutes", value: 7, password: "holder"))
+    _ = await daemon.cli(.changeSetting(name: "warningMinutes", value: 7, password: "holder"))
+    daemon.fakeClock.advance(by: .seconds(4 * 60))
+    #expect(await daemon.status()?.phase == .working)
     _ = await daemon.cli(.done)
-    #expect(await daemon.status()?.section?.breakMinutes == 5)
     _ = await daemon.app(.setIntention("Next"))
     daemon.fakeClock.advance(by: .seconds(300))
     _ = await daemon.cli(.start(minutes: 10, label: nil))
-    _ = await daemon.cli(.done)
-    #expect(await daemon.status()?.section?.breakMinutes == 7)
+    daemon.fakeClock.advance(by: .seconds(4 * 60))
+    #expect(await daemon.status()?.phase == .warning)
   }
 }

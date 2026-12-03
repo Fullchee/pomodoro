@@ -52,6 +52,11 @@ public enum Display {
     }
   }
 
+  /// Whole minutes in the rounded-up seconds.
+  public static func wholeMinutes(_ duration: Duration) -> Int {
+    wholeSeconds(duration) / TimeUnits.secondsPerMinute
+  }
+
   /// Seconds left, rounded up and never negative.
   public static func wholeSeconds(_ duration: Duration) -> Int {
     let perSecond = TimeUnits.nanosecondsPerSecond

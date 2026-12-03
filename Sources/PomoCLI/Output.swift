@@ -60,7 +60,7 @@ internal enum Output {
 
   internal static func text(_ status: Status) -> String {
     guard let section = status.section, let seconds = status.remainingSeconds else {
-      return status.penaltyMinutes > 0 ? "Idle. Tamper penalty: next break +\(status.penaltyMinutes) min." : "Idle."
+      return "Idle."
     }
     let left = Display.clock(.seconds(seconds))
     let place = "\(section.number) of \(section.count), task \(section.task)"
