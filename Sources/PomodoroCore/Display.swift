@@ -68,17 +68,10 @@ public enum Display {
     "Did you do it? \(label)"
   }
 
-  /// The lines the break lock shows: "Break", the minutes left, the label and how the section ended.
-  public static func lockLines(
-    label: String, outcome: SectionOutcome?, remaining: Duration, holdsForIntention: Bool
-  ) -> [String] {
-    var lines = ["Break", minutes(remaining), label]
-    if holdsForIntention {
-      lines.append("Set your intention to end the break")
-    } else if outcome == .missed {
-      lines.append("Section ran out of time")
-    }
-    return lines
+  /// The lines the break lock shows: "Break", the minutes left, the label and, once time is up, the intention ask.
+  public static func lockLines(label: String, remaining: Duration, holdsForIntention: Bool) -> [String] {
+    let lines = ["Break", minutes(remaining), label]
+    return holdsForIntention ? lines + ["Set your intention to end the break"] : lines
   }
 
   /// The warning panel's text for a level, or nil when quiet.

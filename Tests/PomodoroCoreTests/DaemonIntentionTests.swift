@@ -42,6 +42,14 @@ internal struct DaemonIntentionTests {
   }
 
   @Test
+  internal func anUntitledSectionIsNotReviewed() async throws {
+    let daemon = try Harness()
+    await onBreak(daemon, label: Plan.untitled)
+    #expect(await daemon.status()?.reviewDue == false)
+    #expect(await daemon.app(.review(.yes)) == .failure(.reviewNotDue))
+  }
+
+  @Test
   internal func intentionsAndReviewsGoToTheJournal() async throws {
     let daemon = try await syncing()
     await onBreak(daemon, label: "Code")

@@ -100,7 +100,7 @@ public struct Timeline: Codable, Equatable, Sendable {
   public mutating func review(
     _ review: SectionReview, at now: MonotonicInstant
   ) throws(TimelineError) -> [TimelineEvent] {
-    guard case .onBreak(var rest) = state, rest.review == nil else {
+    guard case .onBreak(var rest) = state, rest.reviewDue else {
       throw .reviewNotDue
     }
     rest.review = review
