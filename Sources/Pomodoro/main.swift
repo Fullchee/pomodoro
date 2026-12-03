@@ -1,5 +1,6 @@
 import AppKit
 import EventKit
+import PomodoroCore
 
 // macOS answers for the app's own signature only when LaunchServices starts it, so the install wizard asks this way.
 if CommandLine.arguments.contains("--check-accessibility") {
@@ -21,6 +22,20 @@ if CommandLine.arguments.contains("--check-calendar") {
     exit(1)
   }
   dispatchMain()
+}
+
+// Runs the menu's Check lock without an AppController, so a failure here logs no tamper event.
+if CommandLine.arguments.contains("--check-lock") {
+  MainActor.assumeIsolated {
+    let app = NSApplication.shared
+    app.setActivationPolicy(.accessory)
+    let lock = LockController(calendar: LocalCalendar())
+    lock.runSelfTest { failures in
+      print(failures.isEmpty ? "passed" : failures.map(\.description).joined(separator: "\n"))
+      exit(failures.isEmpty ? 0 : 1)
+    }
+    app.run()
+  }
 }
 
 MainActor.assumeIsolated {
