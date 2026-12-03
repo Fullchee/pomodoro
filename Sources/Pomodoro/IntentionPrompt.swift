@@ -23,6 +23,11 @@ internal final class IntentionPrompt: NSObject, NSTextFieldDelegate {
 
   internal var isAskingForIntention: Bool { !intentionRow.isHidden }
 
+  /// Return submits; Shift-Return starts a new line, since the lock blocks Option.
+  internal static func insertsLineBreak(_ selector: Selector, modifiers: NSEvent.ModifierFlags) -> Bool {
+    selector == #selector(NSResponder.insertNewline(_:)) && modifiers.contains(.shift)
+  }
+
   /// `review` is the label to ask about, or nil once answered; `prefill` seeds the field each time it appears.
   internal func show(review: String?, intentionDue: Bool, prefill: String?) {
     reviewPrompt.stringValue = review.map(Display.reviewPrompt(label:)) ?? ""
@@ -52,10 +57,8 @@ internal final class IntentionPrompt: NSObject, NSTextFieldDelegate {
     return row
   }
 
-  /// Return submits; Shift-Return starts a new line, since the lock blocks Option.
   internal func control(_: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
-    let isShiftReturn = NSApp.currentEvent?.modifierFlags.contains(.shift) == true
-    guard selector == #selector(NSResponder.insertNewline(_:)), isShiftReturn else {
+    guard Self.insertsLineBreak(selector, modifiers: NSApp.currentEvent?.modifierFlags ?? []) else {
       return false
     }
     textView.insertNewlineIgnoringFieldEditor(nil)

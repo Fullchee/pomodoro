@@ -6,16 +6,23 @@ internal final class IntentionField: NSTextField {
 
   override internal var intrinsicContentSize: NSSize {
     let unbounded = NSRect(x: 0, y: 0, width: width, height: .greatestFiniteMagnitude)
-    let height = cell?.cellSize(forBounds: unbounded).height ?? super.intrinsicContentSize.height
-    return NSSize(width: NSView.noIntrinsicMetric, height: height)
+    return NSSize(width: NSView.noIntrinsicMetric, height: textCell.cellSize(forBounds: unbounded).height)
+  }
+
+  /// `init(frame:)` always gives an `NSTextField` its text cell.
+  private var textCell: NSCell {
+    guard let cell else {
+      preconditionFailure("an NSTextField always has a cell")
+    }
+    return cell
   }
 
   internal init(width: CGFloat) {
     self.width = width
     super.init(frame: .zero)
     usesSingleLineMode = false
-    cell?.wraps = true
-    cell?.isScrollable = false
+    textCell.wraps = true
+    textCell.isScrollable = false
     lineBreakMode = .byWordWrapping
     widthAnchor.constraint(equalToConstant: width).isActive = true
   }
