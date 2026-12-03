@@ -126,9 +126,10 @@ internal final class LockAgenda: NSObject {
       return
     }
     do {
-      try calendar.remove(id: id)
+      let now = Date()
+      try calendar.remove(id: id, now: now)
       status.stringValue = "Deleted"
-      refresh(now: Date())
+      refresh(now: now)
     } catch {
       status.stringValue = "Not deleted: \(error.localizedDescription)"
     }

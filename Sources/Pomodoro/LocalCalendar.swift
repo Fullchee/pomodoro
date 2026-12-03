@@ -96,23 +96,29 @@ internal final class LocalCalendar {
   }
 
   /// Deletes one event; a recurring event loses only today's occurrence.
-  internal func remove(id: String) throws {
+  ///
+  /// `event(withIdentifier:)` returns a recurring event's first occurrence, so the lookup scans today's events.
+  internal func remove(id: String, now: Date) throws {
     guard accessProblem == nil else {
       throw SaveError.noAccess
     }
-    guard let event = store.event(withIdentifier: id) else {
+    guard let event = todaysEvents(now: now).first(where: { $0.eventIdentifier == id }) else {
       throw SaveError.eventGone
     }
     try store.remove(event, span: .thisEvent)
     readAt = nil
   }
 
-  private func read(now: Date) -> [CalendarEvent] {
+  private func todaysEvents(now: Date) -> [EKEvent] {
     let start = JournalDay.calendar.startOfDay(for: now)
     guard let end = JournalDay.calendar.date(byAdding: .day, value: 1, to: start) else {
       preconditionFailure("every Toronto day has a next day")
     }
-    return store.events(matching: store.predicateForEvents(withStart: start, end: end, calendars: nil)).map { event in
+    return store.events(matching: store.predicateForEvents(withStart: start, end: end, calendars: nil))
+  }
+
+  private func read(now: Date) -> [CalendarEvent] {
+    todaysEvents(now: now).map { event in
       CalendarEvent(
         title: event.title ?? "",
         start: event.startDate,
