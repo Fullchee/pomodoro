@@ -5,7 +5,7 @@ import PomodoroCore
 ///
 /// Only the menu-bar screen shows them, so typing has one target.
 @MainActor
-internal final class IntentionPrompt: NSObject {
+internal final class IntentionPrompt: NSObject, NSTextFieldDelegate {
   private static let fieldFontSize: CGFloat = 18
   private static let fieldWidth: CGFloat = 420
 
@@ -16,12 +16,17 @@ internal final class IntentionPrompt: NSObject {
     // Intentions before the lock sets a handler go nowhere.
   }
 
-  internal let field = NSTextField()
+  internal let field = IntentionField(width: fieldWidth)
   private let reviewPrompt = LockRows.prompt("")
   internal private(set) lazy var reviewRow = makeReviewRow()
   internal private(set) lazy var intentionRow = makeIntentionRow()
 
   internal var isAskingForIntention: Bool { !intentionRow.isHidden }
+
+  /// Return submits; Shift-Return starts a new line, since the lock blocks Option.
+  internal static func insertsLineBreak(_ selector: Selector, modifiers: NSEvent.ModifierFlags) -> Bool {
+    selector == #selector(NSResponder.insertNewline(_:)) && modifiers.contains(.shift)
+  }
 
   /// `review` is the label to ask about, or nil once answered; `prefill` seeds the field each time it appears.
   internal func show(review: String?, intentionDue: Bool, prefill: String?) {
@@ -44,12 +49,20 @@ internal final class IntentionPrompt: NSObject {
     field.font = .systemFont(ofSize: Self.fieldFontSize)
     field.placeholderString = "One thing this session is for"
     field.target = self
+    field.delegate = self
     field.action = #selector(submit(_:))
-    field.widthAnchor.constraint(equalToConstant: Self.fieldWidth).isActive = true
     let start = NSButton(title: "Set intention", target: self, action: #selector(submit(_:)))
     let row = LockRows.column([LockRows.prompt(Display.intentionPrompt), LockRows.row([field, start])])
     row.isHidden = true
     return row
+  }
+
+  internal func control(_: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
+    guard Self.insertsLineBreak(selector, modifiers: NSApp.currentEvent?.modifierFlags ?? []) else {
+      return false
+    }
+    textView.insertNewlineIgnoringFieldEditor(nil)
+    return true
   }
 
   @objc
