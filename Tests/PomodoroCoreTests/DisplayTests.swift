@@ -26,20 +26,6 @@ internal struct DisplayTests {
     #expect(Display.menuTitle(phase: phase, remaining: remaining) == title)
   }
 
-  @Test
-  internal func lockShowsMissedSections() {
-    #expect(
-      Display.lockLines(label: "Email", outcome: .missed, remaining: .seconds(300), holdsForIntention: false)
-        == ["Break", "5m", "Email", "Section ran out of time"])
-  }
-
-  @Test
-  internal func lockOmitsTheMissedLineForADoneSection() {
-    #expect(
-      Display.lockLines(label: "Email", outcome: .done, remaining: .seconds(300), holdsForIntention: false)
-        == ["Break", "5m", "Email"])
-  }
-
   @Test(arguments: [(Duration.milliseconds(1), 1), (.seconds(60), 60), (.zero, 0), (.seconds(-5), 0)])
   internal func wholeSecondsRoundsUp(duration: Duration, seconds: Int) {
     #expect(Display.wholeSeconds(duration) == seconds)

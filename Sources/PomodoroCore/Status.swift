@@ -47,7 +47,7 @@ public struct Status: Codable, Equatable, Sendable {
         autoStarted: false
       )
       intentionDue = rest.intention == nil
-      reviewDue = rest.review == nil
+      reviewDue = rest.reviewDue
       nextLabel = rest.nextSection?.label
     }
   }

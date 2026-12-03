@@ -159,9 +159,7 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
       // An app-modal dialog blocks clicks on the shields, so the intention field and buttons couldn't be reached.
       if NSApp.modalWindow != nil { NSApp.abortModal() }
       lock.lock(
-        lines: Display.lockLines(
-          label: section.label, outcome: section.outcome, remaining: remaining, holdsForIntention: holdsForIntention
-        )
+        lines: Display.lockLines(label: section.label, remaining: remaining, holdsForIntention: holdsForIntention)
       )
       lock.showCheckIn(status?.checkInDue ?? false)
       lock.showPrompts(
