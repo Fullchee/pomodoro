@@ -5,17 +5,22 @@ public enum Agenda {
   /// What an event with no title shows.
   public static let untitled = "(No title)"
 
+  /// A timed event stays listed this long after it ends.
+  public static let pastKeep: TimeInterval = 3_600
+
   private static let noonHour = 12
   private static let minuteDigits = 2
 
-  /// All-day events first, then by start; declined and canceled events are left out.
+  /// All-day events first, then by start; declined, canceled and over-an-hour-old events are left out.
   public static func lines(events: [CalendarEvent], now: Date) -> [AgendaLine] {
     events
       .filter { !$0.isDeclined && !$0.isCanceled }
+      .filter { $0.isAllDay || $0.end > now - pastKeep }
       .sorted { ($0.isAllDay ? 0 : 1, $0.start) < ($1.isAllDay ? 0 : 1, $1.start) }
       .map { event in
         let title = event.title.isEmpty ? untitled : event.title
-        return AgendaLine(text: "\(time(of: event)) \(title)", isPast: !event.isAllDay && event.end <= now)
+        let isPast = !event.isAllDay && event.end <= now
+        return AgendaLine(id: event.id, text: "\(time(of: event)) \(title)", isPast: isPast)
       }
   }
 

@@ -40,10 +40,17 @@ internal final class LockAgenda: NSObject {
     for old in list.arrangedSubviews {
       old.removeFromSuperview()
     }
-    let labels =
-      lines.isEmpty ? [label("No events today", isPast: true)] : lines.map { label($0.text, isPast: $0.isPast) }
-    for line in labels {
-      list.addArrangedSubview(line)
+    guard !lines.isEmpty else {
+      list.addArrangedSubview(label("No events today", isPast: true))
+      return
+    }
+    for line in lines {
+      let delete = NSButton(title: "✕", target: self, action: #selector(remove(_:)))
+      delete.identifier = NSUserInterfaceItemIdentifier(line.id)
+      delete.isBordered = false
+      delete.contentTintColor = .white
+      delete.toolTip = "Delete this event"
+      list.addArrangedSubview(LockRows.row([label(line.text, isPast: line.isPast), delete]))
     }
   }
 
@@ -109,6 +116,21 @@ internal final class LockAgenda: NSObject {
       status.stringValue = "Added \(draft.title)"
     } catch {
       status.stringValue = "Not added: \(error.localizedDescription)"
+    }
+  }
+
+  @objc
+  private func remove(_ sender: NSButton) {
+    guard let id = sender.identifier?.rawValue, !id.isEmpty else {
+      status.stringValue = "Not deleted: the event has no identifier"
+      return
+    }
+    do {
+      try calendar.remove(id: id)
+      status.stringValue = "Deleted"
+      refresh(now: Date())
+    } catch {
+      status.stringValue = "Not deleted: \(error.localizedDescription)"
     }
   }
 

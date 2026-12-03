@@ -10,6 +10,7 @@ internal final class LocalCalendar {
   internal enum SaveError: LocalizedError {
     case noAccess
     case noDefaultCalendar
+    case eventGone
 
     internal var errorDescription: String? {
       switch self {
@@ -18,6 +19,9 @@ internal final class LocalCalendar {
 
       case .noDefaultCalendar:
         "No default calendar: pick one in Calendar > Settings > General"
+
+      case .eventGone:
+        "The event is already gone"
       }
     }
   }
@@ -91,6 +95,18 @@ internal final class LocalCalendar {
     readAt = nil
   }
 
+  /// Deletes one event; a recurring event loses only today's occurrence.
+  internal func remove(id: String) throws {
+    guard accessProblem == nil else {
+      throw SaveError.noAccess
+    }
+    guard let event = store.event(withIdentifier: id) else {
+      throw SaveError.eventGone
+    }
+    try store.remove(event, span: .thisEvent)
+    readAt = nil
+  }
+
   private func read(now: Date) -> [CalendarEvent] {
     let start = JournalDay.calendar.startOfDay(for: now)
     guard let end = JournalDay.calendar.date(byAdding: .day, value: 1, to: start) else {
@@ -104,7 +120,8 @@ internal final class LocalCalendar {
         isAllDay: event.isAllDay,
         showsAsFree: event.availability == .free,
         isDeclined: event.attendees?.first(where: \.isCurrentUser)?.participantStatus == .declined,
-        isCanceled: event.status == .canceled
+        isCanceled: event.status == .canceled,
+        id: event.eventIdentifier ?? ""
       )
     }
   }

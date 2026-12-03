@@ -60,6 +60,24 @@ internal struct AgendaTests {
   }
 
   @Test
+  internal func hidesTimedEventsThatEndedAnHourAgo() {
+    let events = [
+      Self.event("Old", from: 360, to: 390),
+      Self.event("Recent", from: 360, to: 391),
+      Self.event("Holiday", from: -180, to: 300) { $0.isAllDay = true },
+    ]
+    #expect(
+      Agenda.lines(events: events, now: minutes(450)).map(\.text)
+        == ["All day Holiday", "9:00–9:31 AM Recent"])
+  }
+
+  @Test
+  internal func carriesTheEventIdForDeleting() {
+    let events = [Self.event("Standup", from: 360, to: 390) { $0.id = "abc" }]
+    #expect(Agenda.lines(events: events, now: minutes(0)).map(\.id) == ["abc"])
+  }
+
+  @Test
   internal func namesUntitledEvents() {
     #expect(
       Agenda.lines(events: [Self.event("", from: 360, to: 390)], now: minutes(0)).map(\.text) == [
