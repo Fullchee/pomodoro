@@ -74,7 +74,7 @@ The lock's key event tap needs Device Control and Data Access (Accessibility bef
 
 Use one stable local identity for every build. No paid Apple Developer account is needed. Pick one:
 
-1. **Self-signed certificate**: Keychain Access → Certificate Assistant → Create a Certificate. Name it `Pomodoro Local Signing`, type Self Signed Root, certificate type Code Signing. Then `security find-identity -v -p codesigning` lists it.
+1. **Self-signed certificate**: `scripts/setup.sh` creates `Pomodoro Local Signing` in your login keychain. Then `security find-identity -p codesigning` lists it. macOS marks it not trusted, but `codesign` uses it, and the signature names its hash.
 2. **Free Personal Team**: sign in with your Apple ID in Xcode → Settings → Accounts. Use the `Apple Development: …` identity it creates.
 
 `just build` signs with `Pomodoro Local Signing`. For the Personal Team identity, run `just signing=apple install` (or `build`).

@@ -24,8 +24,18 @@ mise install
 
 lefthook install
 
-if ! security find-identity -v -p codesigning | grep -qE '"(Pomodoro Local Signing|Apple Development)'; then
-  echo "No signing identity yet. \`just build\` needs one: see README.md#signing-identity." >&2
+# no -v: the self-signed certificate is untrusted, which codesign accepts
+if ! security find-identity -p codesigning | grep -qE '"(Pomodoro Local Signing|Apple Development)'; then
+  certdir=$(mktemp -d)
+  trap 'rm -rf "$certdir"' EXIT
+  /usr/bin/openssl req -x509 -newkey rsa:2048 -nodes -days 3650 \
+    -subj "/CN=Pomodoro Local Signing" \
+    -addext "keyUsage=critical,digitalSignature" \
+    -addext "extendedKeyUsage=critical,codeSigning" \
+    -keyout "$certdir/key.pem" -out "$certdir/cert.pem" 2>/dev/null
+  security import "$certdir/key.pem" -k login.keychain-db -T /usr/bin/codesign
+  security import "$certdir/cert.pem" -k login.keychain-db
+  echo "Created the \"Pomodoro Local Signing\" certificate in your login keychain."
 fi
 
 echo "Setup done. Try: just test"
