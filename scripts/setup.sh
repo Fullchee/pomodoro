@@ -25,7 +25,7 @@ mise install
 lefthook install
 
 # no -v: the self-signed certificate is untrusted, which codesign accepts
-if ! security find-identity -p codesigning | grep -qE '"(Pomodoro Local Signing|Apple Development)'; then
+if ! security find-identity -p codesigning | grep -q '"Pomodoro Local Signing"'; then
   certdir=$(mktemp -d)
   trap 'rm -rf "$certdir"' EXIT
   /usr/bin/openssl req -x509 -newkey rsa:2048 -nodes -days 3650 \

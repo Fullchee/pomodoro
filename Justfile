@@ -66,8 +66,8 @@ test:
 
 # Lint the install scripts and launchd plists without running them
 check:
-    shellcheck scripts/*.sh
-    shfmt -d scripts
+    mise x -- shellcheck scripts/*.sh
+    mise x -- shfmt -d scripts
     plutil -lint launchd/*.plist App/Info.plist App/Pomodoro.entitlements
 
 # Build, install build/ and walk through the macOS permissions. Only the copy step runs as root, so .build stays yours.
