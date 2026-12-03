@@ -7,10 +7,42 @@ import PomodoroCore
 /// Needs Calendar full access; the first launch asks. The root daemon can't read it, so the app does.
 @MainActor
 internal final class LocalCalendar {
+  internal enum SaveError: LocalizedError {
+    case noAccess
+    case noDefaultCalendar
+
+    internal var errorDescription: String? {
+      switch self {
+      case .noAccess:
+        "Calendar access is off: turn it on in System Settings > Privacy & Security > Calendars"
+
+      case .noDefaultCalendar:
+        "No default calendar: pick one in Calendar > Settings > General"
+      }
+    }
+  }
+
   private let store = EKEventStore()
   private var today = BusyTimes.unread
   private var readAt: Date?
   private var observer: (any NSObjectProtocol)?
+
+  /// Today's events as of the last read, for the break lock's list.
+  internal private(set) var events: [CalendarEvent] = []
+
+  /// Why the calendar can't be read, or nil when it can.
+  private var accessProblem: BusyTimes.Source? {
+    switch EKEventStore.authorizationStatus(for: .event) {
+    case .fullAccess:
+      nil
+
+    case .notDetermined:
+      .unknown
+
+    default:
+      .notAllowed
+    }
+  }
 
   /// Asks for access once and re-reads whenever an event changes.
   internal func start() {
@@ -30,43 +62,51 @@ internal final class LocalCalendar {
     let day = JournalDay.of(now)
     let refresh = TimeInterval(DaemonService.busyRefresh.components.seconds)
     if today.day != day || readAt.map({ now.timeIntervalSince($0) >= refresh }) ?? true {
-      today = read(day: day, now: now)
+      if let problem = accessProblem {
+        events = []
+        today = BusyTimes(day: day, source: problem)
+      } else {
+        events = read(now: now)
+        today = BusyTimes(day: day, events: events)
+      }
       readAt = now
     }
     return today
   }
 
-  private func read(day: String, now: Date) -> BusyTimes {
-    switch EKEventStore.authorizationStatus(for: .event) {
-    case .fullAccess:
-      break
-
-    case .notDetermined:
-      return BusyTimes(day: day, source: .unknown)
-
-    default:
-      return BusyTimes(day: day, source: .notAllowed)
+  /// Saves an event to the calendar Calendar.app puts new events in.
+  internal func add(_ draft: EventDraft) throws {
+    guard accessProblem == nil else {
+      throw SaveError.noAccess
     }
-    var calendar = Calendar(identifier: .gregorian)
-    calendar.timeZone = JournalDay.timeZone
-    let start = calendar.startOfDay(for: now)
-    guard let end = calendar.date(byAdding: .day, value: 1, to: start) else {
+    guard let calendar = store.defaultCalendarForNewEvents else {
+      throw SaveError.noDefaultCalendar
+    }
+    let event = EKEvent(eventStore: store)
+    event.calendar = calendar
+    event.title = draft.title
+    event.startDate = draft.start
+    event.endDate = draft.end
+    try store.save(event, span: .thisEvent)
+    readAt = nil
+  }
+
+  private func read(now: Date) -> [CalendarEvent] {
+    let start = JournalDay.calendar.startOfDay(for: now)
+    guard let end = JournalDay.calendar.date(byAdding: .day, value: 1, to: start) else {
       preconditionFailure("every Toronto day has a next day")
     }
-    let events = store.events(matching: store.predicateForEvents(withStart: start, end: end, calendars: nil))
-    return BusyTimes(
-      day: day,
-      events: events.map { event in
-        CalendarEvent(
-          start: event.startDate,
-          end: event.endDate,
-          isAllDay: event.isAllDay,
-          showsAsFree: event.availability == .free,
-          isDeclined: event.attendees?.first(where: \.isCurrentUser)?.participantStatus == .declined,
-          isCanceled: event.status == .canceled
-        )
-      }
-    )
+    return store.events(matching: store.predicateForEvents(withStart: start, end: end, calendars: nil)).map { event in
+      CalendarEvent(
+        title: event.title ?? "",
+        start: event.startDate,
+        end: event.endDate,
+        isAllDay: event.isAllDay,
+        showsAsFree: event.availability == .free,
+        isDeclined: event.attendees?.first(where: \.isCurrentUser)?.participantStatus == .declined,
+        isCanceled: event.status == .canceled
+      )
+    }
   }
 
   isolated deinit {

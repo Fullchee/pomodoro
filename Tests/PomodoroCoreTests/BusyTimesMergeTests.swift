@@ -12,7 +12,13 @@ internal struct BusyTimesMergeTests {
   @Test
   internal func keepsOnlyBusyEvents() {
     let meeting = CalendarEvent(
-      start: minutes(60), end: minutes(90), isAllDay: false, showsAsFree: false, isDeclined: false, isCanceled: false
+      title: "Standup",
+      start: minutes(60),
+      end: minutes(90),
+      isAllDay: false,
+      showsAsFree: false,
+      isDeclined: false,
+      isCanceled: false,
     )
     var holiday = meeting
     holiday.isAllDay = true
