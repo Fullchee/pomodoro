@@ -254,6 +254,22 @@ grant_stage() {
   say "${GREEN}✓ Pomodoro is on.${RESET}"
 }
 
+# lock_check runs the menu's Check lock in the installed app and prints what failed.
+lock_check() {
+  local out answer
+  out=$(mktemp)
+  open -g -n -W --stdout "${out}" -a /Applications/Pomodoro.app --args --check-lock || true
+  answer=$(cat "${out}")
+  rm -f "${out}"
+  if [[ "${answer}" == passed ]]; then
+    say "${GREEN}✓ Lock check passed.${RESET}"
+    return
+  fi
+  warn "Lock check failed:"
+  while IFS= read -r line; do note "  ${line}"; done <<<"${answer:-no answer from the app}"
+  return 1
+}
+
 # Earlier stages stay on screen so a failed install can be read back.
 _clear() { :; }
 
@@ -289,8 +305,12 @@ run_wizard() {
   if [[ " ${SKIPPED[*]} " == *"Device Control and Data Access"* ]]; then
     warn "The lock check fails with \"tap is off\" until Pomodoro is on."
   fi
-  step "Click Pomodoro's menu bar icon, then Check lock."
-  pause "Press Enter once the lock check passes."
+  until lock_check; do
+    if ! confirm "Fix the above, then check again?"; then
+      SKIPPED+=("Pick Check lock from Pomodoro's menu until it passes")
+      break
+    fi
+  done
 
   stage "Hand over to the password holder"
   say "The holder runs these at your terminal, in order:"

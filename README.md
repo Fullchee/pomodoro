@@ -30,7 +30,7 @@ The app and `pomo` reach the daemon through the Mach service `local.pomodoro.dae
 
 ## Install
 
-1. Build and install: `just install`, as yourself, in a terminal where you can type. It runs `just build` first. A wizard runs the install script with `sudo`, which copies `build/`, writes root-owned plists and runs `launchctl bootstrap`. It refuses during a break. The wizard then checks that Pomodoro is on in System Settings → Privacy & Security → Device Control and Data Access (Accessibility before macOS 27), and the same for Calendars. It opens a pane only when Pomodoro is off there. Last, it asks you to pick **Check lock** from Pomodoro's menu.
+1. Build and install: `just install`, as yourself, in a terminal where you can type. It runs `just build` first. A wizard runs the install script with `sudo`, which copies `build/`, writes root-owned plists and runs `launchctl bootstrap`. It refuses during a break. The wizard then checks that Pomodoro is on in System Settings → Privacy & Security → Device Control and Data Access (Accessibility before macOS 27), and the same for Calendars. It opens a pane only when Pomodoro is off there. Last, it runs the menu's **Check lock** itself and shows any failure.
 2. The password holder runs `pomo settings set-password` at your terminal. Leave the current password blank the first time.
 3. The holder sets up alerts (see [Tamper alerts](#tamper-alerts)), then runs `pomo settings set-alerts`. A test push arrives right away.
 4. Turn on Journal sync (see [Journal sync](#journal-sync)): the holder types the password into `pomo settings set-journal`.
