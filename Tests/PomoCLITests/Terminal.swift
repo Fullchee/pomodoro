@@ -16,6 +16,8 @@ internal final class Terminal: Sendable {
 
   /// Far below the real count, so tests that set a password stay fast.
   private static let passwordIterations = 1_000
+  /// The app's connection, apart from the CLI's.
+  private static let appConnection: DaemonService.ConnectionID = 7
 
   private let state = Mutex(State())
 
@@ -27,7 +29,12 @@ internal final class Terminal: Sendable {
 
   internal var err: String { state.withLock { $0.err.joined(separator: "\n") } }
 
-  internal init() throws {
+  /// A Mac with Calendar access: the app reports today's Mac Calendar as read.
+  internal convenience init() throws {
+    try self.init(macCalendarRead: true)
+  }
+
+  internal init(macCalendarRead: Bool) throws {
     let directory = FileManager.default.temporaryDirectory.appending(path: "pomo-cli-\(UUID().uuidString)")
     try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
     service = DaemonService(
@@ -39,6 +46,10 @@ internal final class Terminal: Sendable {
       passwordIterations: Self.passwordIterations
     ) { _ in
       // The CLI tests check what pomo prints, not the daemon log.
+    }
+    if macCalendarRead {
+      let busy = BusyTimes(day: JournalDay.of(StillHost().wallClock), events: [])
+      _ = service.handle(.attachApp(Activity(idleSeconds: 0, call: .noCall, busy: busy)), from: Self.appConnection)
     }
   }
 

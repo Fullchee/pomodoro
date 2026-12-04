@@ -200,6 +200,9 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
     if let daemonError {
       menu.addItem(disabled(daemonError.description))
     }
+    if let line = status.flatMap({ Display.calendarLine($0.calendar) }) {
+      menu.addItem(disabled(line))
+    }
     if status?.canStartPlan ?? true { addStartItems(to: menu) }
     switch status?.phase {
     case nil, .idle:

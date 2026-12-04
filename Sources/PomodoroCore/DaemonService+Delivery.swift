@@ -123,11 +123,11 @@ extension DaemonService {
     switch result {
     case .sent:
       state.busy =
-        response.flatMap { JournalCall.decodeBusy($0.body, day: day) } ?? BusyTimes(day: day, source: .unknown)
+        response.flatMap { JournalCall.decodeBusy($0.body, day: day) } ?? BusyTimes(day: day, source: .unreachable)
 
     case .rejected, .retry:
       // The offline default: no event. Keep busy times read earlier today.
-      if state.busy.day != day { state.busy = BusyTimes(day: day, source: .unknown) }
+      if state.busy.day != day { state.busy = BusyTimes(day: day, source: .unreachable) }
     }
   }
 }

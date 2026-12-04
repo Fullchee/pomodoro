@@ -9,7 +9,9 @@ public struct BusyTimes: Codable, Equatable, Sendable {
     case unreachable
     /// Calendar access for the app is off in System Settings > Privacy & Security.
     case notAllowed = "not-allowed"
-    /// Never fetched, or the Journal isn't set up.
+    /// No Journal sync configured, so the daemon never asks for busy times.
+    case notSetUp = "not-set-up"
+    /// Not fetched yet.
     case unknown
   }
 

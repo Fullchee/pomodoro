@@ -264,8 +264,10 @@ public final class DaemonService: Sendable {
   /// The app's last read stays after it quits, as the Journal's does after a failed refresh. The Mac's reason comes
   /// first: only the user can turn Calendar access back on, while a Journal outage passes.
   internal func busy(_ state: State) -> BusyTimes {
+    let today = JournalDay.of(host.wallClock)
     let local = state.activity?.report.busy ?? .unread
-    return local.merged(with: state.busy, on: JournalDay.of(host.wallClock))
+    let journal = state.config.journal == nil ? BusyTimes(day: today, source: .notSetUp) : state.busy
+    return local.merged(with: journal, on: today)
   }
 
   internal func zone(_ state: State) -> CheckInZone? {
@@ -296,6 +298,7 @@ public final class DaemonService: Sendable {
   internal func status(_ state: State) -> Status {
     var status = Status(state.timeline, at: clock.now)
     status.checkInDue = checkInDue(state)
+    status.calendar = busy(state).source
     return status
   }
 
