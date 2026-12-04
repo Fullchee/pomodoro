@@ -236,7 +236,8 @@ public final class DaemonService: Sendable {
     if let activity, !inCall {
       events += state.timeline.idle(since: activity.at - .seconds(activity.report.idleSeconds), at: now)
     }
-    if let activity, events.contains(where: { if case .callHoldStarted(_, .call, _) = $0 { true } else { false } }) {
+    // A call inside a Held meeting makes a Meeting hold, and its mic apps still go in the log.
+    if let activity, inCall, events.contains(where: { if case .callHoldStarted = $0 { true } else { false } }) {
       log(.callHeld(activity.report.call))
     }
     record(events, autoStarted: false, in: &state)

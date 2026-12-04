@@ -32,12 +32,12 @@ extension DaemonService {
     return host.wallClock.addingTimeInterval(offset)
   }
 
-  /// A call hold names the apps on the mic; a Meeting hold has only the section's label.
+  /// A hold during a call names the apps on the mic; a Meeting hold with no call has only the section's label.
   private func holdDetail(_ label: String, reason: HoldReason, in state: State) -> String {
-    guard reason == .call else {
+    let call = freshActivity(state)?.report.call
+    guard reason == .call || call?.isCall == true else {
       return label
     }
-    let call = freshActivity(state)?.report.call
     let apps = call?.micAppsText ?? "unknown"
     let camera = call?.cameraInUse == true ? ", camera on" : ""
     return "\(label). Mic apps: \(apps)\(camera)"

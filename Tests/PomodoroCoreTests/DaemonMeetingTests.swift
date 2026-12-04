@@ -169,6 +169,17 @@ internal struct DaemonMeetingTests {
   }
 
   @Test
+  internal func aCallInAHeldMeetingLogsTheMicApps() async throws {
+    let daemon = try await syncing()
+    _ = await daemon.cli(.setMeetingPatterns(["Sprint planning"], password: "holder"))
+    await runOut(daemon)
+    #expect(await daemon.poll(inEvent(daemon, title: "Sprint planning", call: .zoom))?.phase == .meetingHold)
+    #expect(daemon.log.all.contains(.callHeld(.zoom)))
+    let hold = try daemon.store.loadJournal()?.events.first { $0.type == "meeting-hold" }
+    #expect(hold?.detail.contains("Mic apps: us.zoom.xos") == true)
+  }
+
+  @Test
   internal func contextShowsThePatternsAndTheMeetingHold() async throws {
     let daemon = try await withPatterns()
     guard case .context(let context) = await daemon.cli(.context) else {
