@@ -39,6 +39,17 @@ internal struct DisplayTests {
     #expect(Display.warningText(level, remaining: .seconds(300)) == text)
   }
 
+  @Test(arguments: [
+    (BusyTimes.Source.ok, nil), (.notSetUp, "Calendar: not set up. Run pomo settings set-journal"),
+    (.notConnected, "Calendar: not connected. Link Google Calendar in the Journal"),
+    (.unreachable, "Calendar: unreachable. The Journal or Google Calendar failed to answer"),
+    (.notAllowed, "Calendar: not allowed. Turn on Pomodoro in Privacy & Security > Calendars"),
+    (.unknown, "Calendar: not read yet"),
+  ])
+  internal func calendarLinePerSource(source: BusyTimes.Source, line: String?) {
+    #expect(Display.calendarLine(source) == line)
+  }
+
   @Test
   internal func checkInChoicesRunStormToSun() {
     #expect(Display.checkInChoices.map(\.score) == Array(1...8))
