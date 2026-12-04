@@ -4,6 +4,7 @@ public enum DaemonError: Error, Codable, Equatable, Sendable, CustomStringConver
   case checkInNotDue
   case configLost
   case emptyIntention
+  case emptyMeetingPattern
   case emptyPassword
   case invalidAlertURL(String)
   case invalidJournal(String)
@@ -71,6 +72,9 @@ public enum DaemonError: Error, Codable, Equatable, Sendable, CustomStringConver
 
     case .emptyIntention:
       "An intention can't be empty."
+
+    case .emptyMeetingPattern:
+      "A Meeting pattern can't be empty. Pass no patterns to turn the Meeting hold off."
 
     case .reviewNotDue:
       "\"Did you do it?\" is answered once, on the break lock."

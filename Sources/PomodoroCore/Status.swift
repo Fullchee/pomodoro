@@ -20,6 +20,8 @@ public struct Status: Codable, Equatable, Sendable {
   public var reviewDue = false
   /// Whether auto-start can see today's calendar; the daemon fills it in.
   public var calendar = BusyTimes.Source.ok
+  /// Whether a Held meeting can still hold today's break; the daemon fills it in.
+  public var meetingHoldToday = MeetingHoldToday.off
 
   /// Reads the status of a timeline at the given instant.
   public init(_ timeline: Timeline, at now: MonotonicInstant) {
@@ -31,7 +33,7 @@ public struct Status: Codable, Equatable, Sendable {
     case .idle:
       section = nil
 
-    case .working(let active), .callHold(let active):
+    case .working(let active), .callHold(let active, _):
       section = SectionStatus(
         active.plan,
         index: active.index,

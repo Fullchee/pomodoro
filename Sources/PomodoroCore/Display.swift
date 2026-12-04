@@ -51,6 +51,9 @@ public enum Display {
     case .callHold:
       return "Call \(minutes(remaining))"
 
+    case .meetingHold:
+      return "Meeting \(minutes(remaining))"
+
     case .idle, .working, .warning:
       return minutes(remaining)
     }

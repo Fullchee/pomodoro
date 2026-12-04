@@ -183,7 +183,7 @@ public final class DaemonService: Sendable {
     case .context:
       return .context(context(state))
 
-    case .settings, .changeSetting, .setPassword, .setAlerts, .authorizeUninstall, .setJournal:
+    case .settings, .changeSetting, .setPassword, .setAlerts, .authorizeUninstall, .setJournal, .setMeetingPatterns:
       return answerSettings(request, in: &state)
     }
   }
@@ -191,7 +191,7 @@ public final class DaemonService: Sendable {
   private func answerSettings(_ request: DaemonRequest, in state: inout State) -> DaemonResponse {
     switch request {
     case .settings:
-      return .settings(state.config.rules)
+      return .settings(state.config.rules, meetingPatterns: state.config.meetingPatterns)
 
     case .changeSetting(let name, let value, let password):
       return changeSetting(name, to: value, password: password, in: &state)
@@ -208,6 +208,9 @@ public final class DaemonService: Sendable {
     case .setJournal(let journal, let password):
       return setJournal(journal, password: password, in: &state)
 
+    case .setMeetingPatterns(let patterns, let password):
+      return setMeetingPatterns(patterns, password: password, in: &state)
+
     case .status, .attachApp, .start, .plan, .done, .report, .checkIn, .skipCheckIn, .context, .setIntention, .review,
       .extendBreak:
       preconditionFailure("answer(_:in:) handles every request that isn't about settings")
@@ -221,24 +224,26 @@ public final class DaemonService: Sendable {
     state.lastTotalSleep = totalSleep
     let activity = freshActivity(state)
     let inCall = activity?.report.call.isCall ?? false
+    let before = state.timeline
     var events: [TimelineEvent]
     let didSleep = slept >= Self.minimumSleep
     if didSleep {
       events = state.timeline.systemSlept(from: now - slept, to: now)
       state.pings.wokeUp()
     } else {
-      events = state.timeline.advance(to: now, inCall: inCall)
+      events = state.timeline.advance(to: now, inCall: inCall, heldMeetingDay: heldMeetingDay(activity, in: state))
     }
     // Calls look idle, so idle only counts with no call.
     if let activity, !inCall {
       events += state.timeline.idle(since: activity.at - .seconds(activity.report.idleSeconds), at: now)
     }
-    if let activity, events.contains(where: { if case .callHoldStarted = $0 { true } else { false } }) {
+    if let activity, events.contains(where: { if case .callHoldStarted(_, .call, _) = $0 { true } else { false } }) {
       log(.callHeld(activity.report.call))
     }
     record(events, autoStarted: false, in: &state)
     // A restart replays sleep since the saved total, so an unsaved short sleep would join the next one.
-    if didSleep, events.isEmpty {
+    // A meeting outlasting a call uses today's Meeting hold with no event, and a restart must not give it back.
+    if events.isEmpty, didSleep || state.timeline != before {
       saveTimeline(state)
     }
   }
@@ -300,6 +305,7 @@ public final class DaemonService: Sendable {
     var status = Status(state.timeline, at: clock.now)
     status.checkInDue = checkInDue(state)
     status.calendar = busy(state).source
+    status.meetingHoldToday = meetingHoldToday(state)
     return status
   }
 

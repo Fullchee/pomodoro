@@ -46,6 +46,8 @@ public enum Pomo {
       settings set-password                  Set or change the settings password (holder only)
       settings set-alerts                    Set the ntfy topic URL and healthchecks.io ping URL (holder only)
       settings set-journal                   Set the Journal URL and Access service token (asks for the password)
+      settings set-meeting-patterns ["..."]  Hold one break a day for events whose title contains one; none turns \
+    it off (asks for the password)
       uninstall                              Ask the daemon to allow `just uninstall` (asks for the password)
     """
 
@@ -110,6 +112,9 @@ public enum Pomo {
     case .setJournal:
       let current = try password("Settings password: ", io: io)
       return .setJournal(try journal(io: io), password: current)
+
+    case .setMeetingPatterns(let patterns):
+      return .setMeetingPatterns(patterns, password: try password("Settings password: ", io: io))
     }
   }
 
