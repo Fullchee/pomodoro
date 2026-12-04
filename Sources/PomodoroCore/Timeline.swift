@@ -10,11 +10,14 @@ public struct Timeline: Codable, Equatable, Sendable {
   public private(set) var state: TimelineState = .idle
   /// An intention set after a plan's last section, waiting to label the next manual or auto-started section.
   public private(set) var pendingIntention: String?
+  /// The Toronto Day whose one Meeting hold is used, saved so a daemon restart can't give a second one.
+  public private(set) var meetingHoldDay: String?
 
-  /// Creates an idle timeline with the given settings and waiting intention.
-  public init(rules: Rules = Rules(), pendingIntention: String? = nil) {
+  /// Creates an idle timeline with the given settings, waiting intention and used Meeting hold.
+  public init(rules: Rules = Rules(), pendingIntention: String? = nil, meetingHoldDay: String? = nil) {
     self.rules = rules
     self.pendingIntention = pendingIntention
+    self.meetingHoldDay = meetingHoldDay
   }
 
   /// Starts a plan when idle, or in place of an auto-started section still in its takeover window.
@@ -72,9 +75,9 @@ public struct Timeline: Codable, Equatable, Sendable {
       state = .working(renamed)
       return events
 
-    case .callHold(let active):
+    case .callHold(let active, let reason):
       let (renamed, events) = relabel(active, to: intention, at: now)
-      state = .callHold(renamed)
+      state = .callHold(renamed, reason: reason)
       return events
 
     case .onBreak(var rest):
@@ -134,8 +137,9 @@ public struct Timeline: Codable, Equatable, Sendable {
     case .working(let active):
       return startBreak(after: active, outcome: .done, at: now)
 
-    case .callHold(let active):
-      return [.callHoldEnded(capReached: false, at: now)] + startBreak(after: active, outcome: .missed, at: now)
+    case .callHold(let active, let reason):
+      return [.callHoldEnded(reason: reason, capReached: false, at: now)]
+        + startBreak(after: active, outcome: .missed, at: now)
 
     case .idle, .onBreak:
       throw .notWorking
@@ -143,28 +147,39 @@ public struct Timeline: Codable, Equatable, Sendable {
   }
 
   /// Applies every deadline up to `now`, so one call catches up after a long sleep.
-  /// `inCall` is the call state now; a section that ran out waits in CallHold while it's true, up to the cap.
-  public mutating func advance(to now: MonotonicInstant, inCall: Bool = false) -> [TimelineEvent] {
+  ///
+  /// `inCall` is the call state now, and `heldMeetingDay` the Toronto Day when a Held meeting is on now.
+  /// A section that ran out waits in CallHold while either holds, up to the cap.
+  public mutating func advance(
+    to now: MonotonicInstant, inCall: Bool = false, heldMeetingDay: String? = nil
+  ) -> [TimelineEvent] {
     var events: [TimelineEvent] = []
     while true {
       switch state {
       case .working(let active) where active.endsAt <= now:
-        if inCall {
-          state = .callHold(active)
-          events.append(.callHoldStarted(label: active.section.label, at: active.endsAt))
+        let meeting = meetingHolds(active, reason: .call, day: heldMeetingDay, at: now)
+        if inCall || meeting {
+          let reason: HoldReason = meeting ? .meeting : .call
+          state = .callHold(active, reason: reason)
+          events.append(.callHoldStarted(label: active.section.label, reason: reason, at: active.endsAt))
         } else {
           events += startBreak(after: active, outcome: .missed, at: active.endsAt)
         }
 
-      case .callHold(let active):
-        let capAt = holdCap(active)
+      case .callHold(let active, let held):
+        let meeting = meetingHolds(active, reason: held, day: heldMeetingDay, at: now)
+        // Once a meeting joins, the hold stays a Meeting hold, so a call can't stretch it past the meeting cap.
+        let reason: HoldReason = meeting ? .meeting : held
+        if meeting, !inCall { meetingHoldDay = heldMeetingDay }
+        let capAt = holdCap(active, reason: reason)
         if capAt <= now {
-          events.append(.callHoldEnded(capReached: true, at: capAt))
+          events.append(.callHoldEnded(reason: reason, capReached: true, at: capAt))
           events += startBreak(after: active, outcome: .missed, at: capAt)
-        } else if !inCall {
-          events.append(.callHoldEnded(capReached: false, at: now))
+        } else if !inCall, !meeting {
+          events.append(.callHoldEnded(reason: reason, capReached: false, at: now))
           events += startBreak(after: active, outcome: .missed, at: now)
         } else {
+          state = .callHold(active, reason: reason)
           return events
         }
 
@@ -219,8 +234,8 @@ public struct Timeline: Codable, Equatable, Sendable {
     case .working(let active):
       max(active.endsAt - now, .zero)
 
-    case .callHold(let active):
-      max(holdCap(active) - now, .zero)
+    case .callHold(let active, let reason):
+      max(holdCap(active, reason: reason) - now, .zero)
 
     case .onBreak(let rest):
       max(rest.endsAt - now, .zero)
@@ -236,16 +251,15 @@ public struct Timeline: Codable, Equatable, Sendable {
     case .onBreak:
       .onBreak
 
-    case .callHold:
+    case .callHold(_, .call):
       .callHold
+
+    case .callHold(_, .meeting):
+      .meetingHold
 
     case .working(let active):
       active.endsAt - now <= .minutes(rules.warningMinutes) ? .warning : .working
     }
-  }
-
-  private func holdCap(_ active: ActiveSection) -> MonotonicInstant {
-    active.endsAt + .minutes(rules.callDelayCapMinutes)
   }
 
   private mutating func startSection(

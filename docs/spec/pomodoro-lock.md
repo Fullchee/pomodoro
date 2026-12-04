@@ -26,6 +26,7 @@ All of these are constants in one Swift file, `Rules.swift`. Constants marked **
 | Break length | 5 min after every section | **fixed** |
 | Warning | 5 min, stronger at 1 min, 10 s countdown | setting |
 | Call delay cap | 30 min, then lock anyway | setting |
+| Meeting hold | one per Toronto Day, 30 min cap, for a busy event whose title contains a Meeting pattern | **fixed** (patterns are a setting) |
 | Idle that counts as a break | ≥ the break length with no input | **fixed** |
 | Check-in prompt | at most once every 2 hours, skippable | setting |
 | Storm or Rain cap | sections ≤ 25 min while the Day's newest Check-in is Rain or Storm | setting |
@@ -38,8 +39,8 @@ stateDiagram-v2
   [*] --> Idle
   Idle --> Working: auto-start, pomo start, or plan
   Working --> Warning: 5 min left
-  Warning --> CallHold: section ends during a call
-  CallHold --> Break: call ends or cap reached
+  Warning --> CallHold: section ends during a call, or a Held meeting with today's Meeting hold unused
+  CallHold --> Break: call and Held meeting end, or cap reached
   Warning --> Break: section ends (missed)
   Working --> Break: pomo done (finished early)
   Warning --> Break: pomo done (finished early)
@@ -51,7 +52,8 @@ stateDiagram-v2
 - **Section**: one unit of work with a label, planned minutes and an outcome: `done` (finished early or on time) or `missed` (the lock came down first).
 - **Plan**: an ordered list of sections for one task. A manual or auto-started session is a plan of one section, labelled from the last break's intention or "Untitled".
 - **Intention**: set on the break lock for the next section; the break holds past its time until one is set. It replaces the next planned label. After a plan's last section it waits, and labels the next untitled manual or auto-started section; an agent's plan drops it. In a section, the menu bar renames the running section.
-- **No extension path**: no state transition adds time to a section. Re-planning creates a new plan after the break.
+- **No extension path**: no state transition adds time to a section. Re-planning creates a new plan after the break. A Meeting hold isn't an extension: like a call hold it delays the break, bounded by a fixed 30-minute cap and once a Toronto Day, and never shortens the break.
+- **Meeting hold**: a section that runs out during a Held meeting (a busy Mac Calendar event whose title contains a Meeting pattern, ignoring case) waits in CallHold. The patterns are a password-protected setting; the cap and the once-a-day limit are fixed. A call and a Held meeting share one hold, and the earlier cap wins. A call alone never uses the day's Meeting hold.
 - **Clock**: every duration is measured with `mach_continuous_time`, which keeps running in sleep. The wall clock only stamps events. A gap between the two is trigger 4.
 - **Auto-start**: at any hour, day or night, when I'm in Idle, active (input in the last minute), and the calendar shows no event now, the daemon starts a 25-minute section (or the Storm/Rain cap if lower), clipped to the next event.
 - **Offline default**: when the calendar can't be reached, auto-start assumes no event and runs 25-minute sections with 5-minute breaks.
@@ -68,6 +70,7 @@ The agent-facing contract. Every command prints JSON with `--json`.
 | `pomo start [--minutes N] [--label "..."]` | One-section plan. Same checks. |
 | `pomo done` | Ends the current section as `done` and starts its break now |
 | `pomo settings` | Opens the settings UI; changes need the password |
+| `pomo settings set-meeting-patterns ["..."]` | Replaces the Meeting patterns; none turns the Meeting hold off. Needs the password |
 
 No `extend`, `skip`, `stop` or `pause` command exists.
 

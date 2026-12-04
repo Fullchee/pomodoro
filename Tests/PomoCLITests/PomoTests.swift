@@ -114,7 +114,7 @@ internal struct PomoTests {
     let terminal = try Terminal()
     #expect(await terminal.run("settings") == 0)
     #expect(terminal.out.contains("calendarGapMinutes = 5"))
-    #expect(terminal.out.split(separator: "\n").count == Rules.settingNames.count)
+    #expect(terminal.out.split(separator: "\n").count == Rules.settingNames.count + 1)
     #expect(await terminal.run("settings", "--json") == 0)
     #expect(try JSONDecoder().decode(Rules.self, from: Data(terminal.out.utf8)) == Rules())
   }
@@ -245,10 +245,12 @@ internal struct PomoTests {
       busy: busy,
       zone: .storm,
       rules: Rules(),
+      meetingPatterns: ["Sprint planning"],
       status: Status(Timeline(), at: MonotonicInstant(nanoseconds: 0)),
       history: history
     )
     let text = Output.text(context)
+    #expect(text.contains("Held meetings: titles containing \"Sprint planning\".\n"))
     #expect(text.contains("Day 2027-01-15. Busy (Toronto): 07:00-07:30\n"))
     #expect(text.contains("Today's newest Check-in: Storm. Sections: 10-25 min"))
     #expect(text.contains("Last 30 days: 2 sections, 1 on time, 1 missed; 50 min planned, 45 min actual."))

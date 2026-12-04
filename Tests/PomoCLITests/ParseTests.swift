@@ -24,6 +24,11 @@ internal struct ParseTests {
     (["settings", "set-password"], .run(.setPassword, json: false)),
     (["settings", "set-alerts"], .run(.setAlerts, json: false)),
     (["settings", "set-journal"], .run(.setJournal, json: false)),
+    (
+      ["settings", "set-meeting-patterns", "Sprint planning", "1:1"],
+      .run(.setMeetingPatterns(["Sprint planning", "1:1"]), json: false)
+    ),
+    (["settings", "set-meeting-patterns", "--json"], .run(.setMeetingPatterns([]), json: true)),
     (["context", "--json"], .run(.request(.context), json: true)),
     (["uninstall"], .run(.uninstall, json: false)),
     (["help"], .help),

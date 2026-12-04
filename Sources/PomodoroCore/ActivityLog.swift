@@ -32,6 +32,9 @@ public struct ActivityLog: Sendable {
     case .journalRefused(let detail):
       "Journal refused: \(detail)."
 
+    case .meetingPatternsSet(let patterns):
+      "Meeting patterns set: \(patterns.isEmpty ? "none" : patterns.map { "\"\($0)\"" }.joined(separator: ", "))."
+
     case .settingChanged(let name, let value):
       "Setting \(name) = \(value)."
 
@@ -60,11 +63,11 @@ public struct ActivityLog: Sendable {
     case .breakStarted(let length, _):
       "Break started: \(Display.wholeMinutes(length)) min."
 
-    case .callHoldEnded(let capReached, _):
-      capReached ? "Call hold reached its cap." : "Call ended."
+    case .callHoldEnded(let reason, let capReached, _):
+      holdEndedText(reason, capReached: capReached)
 
-    case .callHoldStarted(let label, _):
-      "Section \"\(label)\" ran out during a call; the break waits."
+    case .callHoldStarted(let label, let reason, _):
+      "Section \"\(label)\" ran out during \(reason == .call ? "a call" : "a Held meeting"); the break waits."
 
     case .intentionSet(let intention, _):
       "Intention set: \"\(intention)\"."
@@ -80,6 +83,16 @@ public struct ActivityLog: Sendable {
 
     case .sectionStarted(let label, let minutes, _):
       "Section \"\(label)\" started: \(minutes) min."
+    }
+  }
+
+  private static func holdEndedText(_ reason: HoldReason, capReached: Bool) -> String {
+    switch reason {
+    case .call:
+      capReached ? "Call hold reached its cap." : "Call ended."
+
+    case .meeting:
+      capReached ? "Meeting hold reached its cap." : "Held meeting ended."
     }
   }
 

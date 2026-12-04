@@ -24,6 +24,8 @@ public enum DaemonRequest: Codable, Equatable, Sendable {
   case setIntention(String)
   /// The Journal URL and the Access service token; nil turns sync off.
   case setJournal(JournalConfig?, password: String)
+  /// Replaces the Meeting patterns; an empty list turns the Meeting hold off.
+  case setMeetingPatterns([String], password: String)
   /// Set once by the holder; changing it later needs the current password.
   case setPassword(current: String?, new: String)
   case settings
@@ -34,7 +36,7 @@ public enum DaemonRequest: Codable, Equatable, Sendable {
   /// Requests the settings password guards, or would set it.
   internal var changesSettings: Bool {
     switch self {
-    case .changeSetting, .setPassword, .setAlerts, .authorizeUninstall, .setJournal:
+    case .changeSetting, .setPassword, .setAlerts, .authorizeUninstall, .setJournal, .setMeetingPatterns:
       true
 
     default:

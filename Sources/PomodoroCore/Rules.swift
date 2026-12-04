@@ -20,6 +20,10 @@ public struct Rules: Codable, Equatable, Sendable {
   public static let breakMinutes = 5
   /// `breakMinutes` as a duration.
   public static let breakLength: Duration = .minutes(breakMinutes)
+  /// The longest a Held meeting can hold off the break, in minutes; fixed, and one Meeting hold per Toronto Day.
+  ///
+  /// A setting could raise it, and a meeting that skips the break is the impulse the app exists to stop.
+  public static let meetingHoldCapMinutes = 30
 
   /// Minutes left when the first warning shows.
   public var warningMinutes = 5
