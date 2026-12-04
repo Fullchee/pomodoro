@@ -18,6 +18,8 @@ public struct Status: Codable, Equatable, Sendable {
   public var nextLabel: String?
   /// The break lock asks "Did you do it?" about the section it follows.
   public var reviewDue = false
+  /// Whether auto-start can see today's calendar; the daemon fills it in.
+  public var calendar = BusyTimes.Source.ok
 
   /// Reads the status of a timeline at the given instant.
   public init(_ timeline: Timeline, at now: MonotonicInstant) {

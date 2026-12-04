@@ -63,6 +63,29 @@ public enum Display {
     return Int((max(duration.nanoseconds, 0) + perSecond - 1) / perSecond)
   }
 
+  /// Why auto-start can't see today's events, or nil when it can.
+  public static func calendarLine(_ source: BusyTimes.Source) -> String? {
+    switch source {
+    case .ok:
+      nil
+
+    case .notSetUp:
+      "Calendar: not set up. Run pomo settings set-journal"
+
+    case .notConnected:
+      "Calendar: not connected. Link Google Calendar in the Journal"
+
+    case .unreachable:
+      "Calendar: unreachable. The Journal or Google Calendar failed to answer"
+
+    case .notAllowed:
+      "Calendar: not allowed. Turn on Pomodoro in Privacy & Security > Calendars"
+
+    case .unknown:
+      "Calendar: not read yet"
+    }
+  }
+
   /// The question above the review buttons, about the section the break follows.
   public static func reviewPrompt(label: String) -> String {
     "Did you do it? \(label)"

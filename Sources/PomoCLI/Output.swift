@@ -59,6 +59,10 @@ internal enum Output {
   }
 
   internal static func text(_ status: Status) -> String {
+    [timelineText(status), Display.calendarLine(status.calendar)].compactMap(\.self).joined(separator: "\n")
+  }
+
+  private static func timelineText(_ status: Status) -> String {
     guard let section = status.section, let seconds = status.remainingSeconds else {
       return "Idle."
     }
