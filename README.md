@@ -64,6 +64,7 @@ To cut a release, bump `App/Info.plist`, merge, then push a tag that matches it:
 | `pomo done` | Ends the section and starts its break now |
 | `pomo settings` | Lists settings; `pomo settings set <name> <value>` changes one with the password |
 | `pomo settings set-alerts` | Holder only: the ntfy topic URL and healthchecks.io ping URL, typed without echo |
+| `pomo settings set-meeting-patterns ["..."]` | Replaces the Meeting patterns: events whose title contains one hold one break a day. Needs the password; no patterns turns it off |
 | `pomo settings set-journal` | The Journal URL, device name and Access service token, typed without echo. Needs the password; a blank URL turns sync off |
 
 Add `--json` to any command. Exit codes: 0 success, 1 refused, 2 bad usage. There is no `extend`, `skip`, `stop` or `pause`.
@@ -94,6 +95,7 @@ Use one stable local identity for every build. No paid Apple Developer account i
 - **Check-in**: the break lock shows a Storm to Sun picker (1-8) at most once every 2 hours. Skip also waits 2 hours. An answer saves a real Check-in in the Journal, with `doing` set to the section's label.
 - **Storm or Rain**: when today's newest lock-screen Check-in is Storm or Rain, sections are capped at 25 minutes: `pomo plan` and `pomo start` refuse longer ones, and auto-start runs at most 25.
 - **Calls**: when a section runs out while the mic or camera is in use, the break waits (menu bar shows `Call 2m`, in whole minutes). It starts when the call ends, or after 30 minutes. Dictation apps (Wispr Flow, macOS Dictation, Hex) don't count. Each hold logs the apps holding the mic.
+- **Held meetings**: `pomo settings set-meeting-patterns "Sprint planning" "1:1"` (with the password) names the meetings that matter. When a section runs out during a busy Mac Calendar event whose title contains one, ignoring case, the break waits (menu bar shows `Meeting 2m`). It starts when the meeting ends, or after 30 minutes, fixed. Only one Meeting hold per Toronto Day; later Held meetings get a normal break, and so does every event with no matching title. A call during a Held meeting shares the same hold. `pomo status` says whether today's Meeting hold is unused; `pomo settings set-meeting-patterns` with no patterns turns it off.
 - **Walking away**: idle at least as long as the break ends the section as `rested`. Idle during a call never counts.
 
 ## Activity log
@@ -140,7 +142,7 @@ The daemon syncs with the Journal Worker using the Macs' Access service token, f
 
 | Data | Route |
 |---|---|
-| Finished sections and events (`break`, `call-hold`, `rested`, `tamper-<trigger>`, …) | `POST /api/pomodoro/mac` |
+| Finished sections and events (`break`, `call-hold`, `meeting-hold`, `rested`, `tamper-<trigger>`, …) | `POST /api/pomodoro/mac` |
 | The shared timeline: a claim at each section start, and again with the end | `POST /api/pomodoro/now/mac` |
 | Lock-screen Check-ins | `POST /api/check-ins/mac` |
 | Today's busy times, every 5 minutes | `GET /api/plan/busy/mac` |

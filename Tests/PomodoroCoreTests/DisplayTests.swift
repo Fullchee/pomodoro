@@ -21,6 +21,7 @@ internal struct DisplayTests {
   @Test(arguments: [
     (Phase.idle, nil, ""), (.working, Duration.seconds(600), "10m"), (.warning, .seconds(60), "1m"),
     (.onBreak, .seconds(299), "Break 5m"), (.callHold, .seconds(90), "Call 2m"),
+    (.meetingHold, .seconds(90), "Meeting 2m"),
   ])
   internal func menuTitleShowsTimeLeft(phase: Phase, remaining: Duration?, title: String) {
     #expect(Display.menuTitle(phase: phase, remaining: remaining) == title)

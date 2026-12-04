@@ -4,8 +4,8 @@ public enum TimelineEvent: Equatable, Sendable {
   case autoStartReplaced(label: String, at: MonotonicInstant)
   case breakEnded(at: MonotonicInstant)
   case breakStarted(length: Duration, at: MonotonicInstant)
-  case callHoldEnded(capReached: Bool, at: MonotonicInstant)
-  case callHoldStarted(label: String, at: MonotonicInstant)
+  case callHoldEnded(reason: HoldReason, capReached: Bool, at: MonotonicInstant)
+  case callHoldStarted(label: String, reason: HoldReason, at: MonotonicInstant)
   /// Set on the break lock for the next section, or while idle for the next auto-start.
   case intentionSet(String, at: MonotonicInstant)
   /// The running section's intention changed.

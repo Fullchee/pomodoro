@@ -3,6 +3,6 @@ public enum DaemonResponse: Codable, Equatable, Sendable {
   case context(PlanContext)
   case failure(DaemonError)
   case ok
-  case settings(Rules)
+  case settings(Rules, meetingPatterns: [String])
   case status(Status)
 }

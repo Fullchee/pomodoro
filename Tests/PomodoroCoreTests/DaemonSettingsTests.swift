@@ -14,7 +14,7 @@ internal struct DaemonSettingsTests {
   @Test
   internal func showsTheSettings() async throws {
     let daemon = try Harness()
-    #expect(await daemon.cli(.settings) == .settings(Rules()))
+    #expect(await daemon.cli(.settings) == .settings(Rules(), meetingPatterns: []))
   }
 
   @Test
@@ -29,7 +29,7 @@ internal struct DaemonSettingsTests {
   internal func changeWithTheRightPassword() async throws {
     let daemon = try await withPassword()
     guard
-      case .settings(let rules) = await daemon.cli(
+      case .settings(let rules, _) = await daemon.cli(
         .changeSetting(name: "calendarGapMinutes", value: 6, password: "holder")
       )
     else {
@@ -47,7 +47,7 @@ internal struct DaemonSettingsTests {
     #expect(
       await daemon.cli(.changeSetting(name: "calendarGapMinutes", value: 6, password: "guess"))
         == .failure(.wrongPassword))
-    #expect(await daemon.cli(.settings) == .settings(Rules()))
+    #expect(await daemon.cli(.settings) == .settings(Rules(), meetingPatterns: []))
   }
 
   @Test

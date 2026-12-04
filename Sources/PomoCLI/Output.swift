@@ -8,8 +8,8 @@ internal enum Output {
     case .status(let status):
       json(status)
 
-    case .settings(let rules):
-      json(rules)
+    case .settings(let rules, let patterns):
+      json(SettingsJSON(rules: rules, meetingPatterns: patterns))
 
     case .context(let context):
       json(context)
@@ -38,13 +38,13 @@ internal enum Output {
     case .status(let status):
       text(status)
 
-    case .settings(let rules):
-      Rules.settingNames.map { name in
+    case .settings(let rules, let patterns):
+      (Rules.settingNames.map { name in
         guard let value = rules.value(of: name) else {
           preconditionFailure("settingNames lists only names value(of:) knows")
         }
         return "\(name) = \(value)"
-      }
+      } + ["meetingPatterns = \(patternsText(patterns))"])
       .joined(separator: "\n")
 
     case .context(let context):
@@ -59,7 +59,25 @@ internal enum Output {
   }
 
   internal static func text(_ status: Status) -> String {
-    [timelineText(status), Display.calendarLine(status.calendar)].compactMap(\.self).joined(separator: "\n")
+    [timelineText(status), Display.calendarLine(status.calendar), meetingHoldLine(status.meetingHoldToday)]
+      .compactMap(\.self).joined(separator: "\n")
+  }
+
+  private static func meetingHoldLine(_ today: MeetingHoldToday) -> String? {
+    switch today {
+    case .off:
+      nil
+
+    case .unused:
+      "Meeting hold: unused today."
+
+    case .used:
+      "Meeting hold: used today."
+    }
+  }
+
+  private static func patternsText(_ patterns: [String]) -> String {
+    patterns.isEmpty ? "none" : patterns.map { "\"\($0)\"" }.joined(separator: ", ")
   }
 
   private static func timelineText(_ status: Status) -> String {
@@ -79,6 +97,10 @@ internal enum Output {
     case .callHold:
       return "\(section.label) ran out during a call (\(place)). "
         + "The \(section.breakMinutes) min break starts when the call ends, or in \(left)."
+
+    case .meetingHold:
+      return "\(section.label) ran out during a Held meeting (\(place)). "
+        + "The \(section.breakMinutes) min break starts when the meeting ends, or in \(left)."
 
     case .idle, .working, .warning:
       let auto = section.autoStarted ? " Auto-started." : ""
@@ -103,10 +125,13 @@ internal enum Output {
     let done = context.history.filter { $0.outcome != .missed }.count
     let planned = context.history.map(\.plannedMinutes).reduce(0, +)
     let actual = context.history.map(\.actualMinutes).reduce(0, +)
+    let held =
+      context.meetingPatterns.isEmpty
+      ? "" : "Held meetings: titles containing \(patternsText(context.meetingPatterns)).\n"
     return """
       \(text(context.status))
       Day \(context.day). Busy (Toronto): \(busy)\(calendar)
-      \(zone) Sections: \(context.minSectionMinutes)-\(context.maxSectionMinutes) min, \
+      \(held)\(zone) Sections: \(context.minSectionMinutes)-\(context.maxSectionMinutes) min, \
       ending \(context.calendarGapMinutes) min before an event.
       Last 30 days: \(context.history.count) sections, \(done) on time, \(context.history.count - done) missed; \
       \(planned) min planned, \(actual) min actual.

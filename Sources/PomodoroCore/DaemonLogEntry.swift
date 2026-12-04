@@ -7,6 +7,7 @@ public enum DaemonLogEntry: Equatable, Sendable {
   /// A Journal call that was refused for good (400) or answered 409; the data stays on the Mac.
   case journalRefused(String)
   case journalSet
+  case meetingPatternsSet([String])
   case passwordSet
   case settingChanged(name: String, value: Int)
   case storeFailed(String)
