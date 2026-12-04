@@ -36,7 +36,7 @@ internal enum JournalCall: Equatable, Sendable {
       return date
     }
     guard let answer = try? decoder.decode(BusyAnswer.self, from: data),
-      let source = BusyTimes.Source(rawValue: answer.status), source != .unknown
+      let source = BusyTimes.Source(rawValue: answer.status), ![.unknown, .notSetUp].contains(source)
     else { return nil }
     return BusyTimes(day: day, source: source, busy: answer.busy)
   }
