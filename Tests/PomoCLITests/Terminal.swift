@@ -16,7 +16,7 @@ internal final class Terminal: Sendable {
 
   /// Far below the real count, so tests that set a password stay fast.
   private static let passwordIterations = 1_000
-  /// The app's connection, apart from the CLI's.
+  /// The app's connection; the CLI uses the transport's default, 1.
   private static let appConnection: DaemonService.ConnectionID = 7
 
   private let state = Mutex(State())
