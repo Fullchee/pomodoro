@@ -28,6 +28,12 @@ internal struct AgendaTests {
   }
 
   @Test
+  internal func formatsTheClockWithoutAPaddedHour() {
+    #expect(Agenda.clock(minutes(365)) == "9:05 AM")
+    #expect(Agenda.clock(minutes(0)) == "3:00 AM")
+  }
+
+  @Test
   internal func listsAllDayEventsFirstThenByStart() {
     let events = [
       Self.event("Lunch", from: 510, to: 570),
