@@ -13,8 +13,6 @@ internal final class WarningPanel {
   private static let noticeFontSize: CGFloat = 17
   private static let strongFontSize: CGFloat = 22
   private static let countdownFontSize: CGFloat = 34
-  private static let calmWhite: CGFloat = 0.15
-  private static let calmAlpha: CGFloat = 0.92
   /// Centers the banner: half its width each side of the middle.
   private static let halves: CGFloat = 2
   /// Gap between the banner and the top of the visible screen.
@@ -22,6 +20,7 @@ internal final class WarningPanel {
 
   private let panel: NSPanel
   private let field = NSTextField(labelWithString: "")
+  private let gradient = CAGradientLayer()
 
   internal init() {
     panel = NSPanel(
@@ -44,6 +43,10 @@ internal final class WarningPanel {
     }
     content.wantsLayer = true
     content.layer?.cornerRadius = Self.cornerRadius
+    content.layer?.masksToBounds = true
+    gradient.startPoint = CGPoint(x: 0, y: 1)
+    gradient.endPoint = CGPoint(x: 1, y: 0)
+    content.layer?.insertSublayer(gradient, at: 0)
     content.addSubview(field)
     NSLayoutConstraint.activate([
       field.centerXAnchor.constraint(equalTo: content.centerXAnchor),
@@ -60,8 +63,7 @@ internal final class WarningPanel {
     let strong = level >= .urgent
     let fontSize = level == .countdown ? Self.countdownFontSize : strong ? Self.strongFontSize : Self.noticeFontSize
     field.font = .systemFont(ofSize: fontSize, weight: .semibold)
-    panel.contentView?.layer?.backgroundColor =
-      (strong ? NSColor.systemRed : NSColor(calibratedWhite: Self.calmWhite, alpha: Self.calmAlpha)).cgColor
+    gradient.colors = strong ? WarningGradient.strong : WarningGradient.calm
     let size = NSSize(
       width: level == .countdown ? Self.countdownWidth : Self.width,
       height: strong ? Self.strongHeight : Self.noticeHeight
@@ -78,6 +80,7 @@ internal final class WarningPanel {
         display: true
       )
     }
+    gradient.frame = NSRect(origin: .zero, size: size)
     panel.orderFrontRegardless()
   }
 
