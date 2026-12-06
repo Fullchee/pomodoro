@@ -49,7 +49,7 @@ cd Pomodoro-vX.Y.Z-macos-arm64 && scripts/install-wizard.sh
 
 The app is not notarized. If you download the zip in a browser instead, macOS blocks the first launch. Open System Settings → Privacy & Security and click Open Anyway.
 
-To cut a release, bump `App/Info.plist`, merge, then push a tag that matches it: `git tag v0.2.0 && git push origin v0.2.0`. `just package v0.2.0` builds the same zip locally.
+To cut a release, merge the open "bump version" PR, then push a tag that matches `App/Info.plist`: `git tag v0.2.0 && git push origin v0.2.0`. `just package v0.2.0` builds the same zip locally.
 
 `just uninstall` asks the daemon first. It needs the settings password and refuses during a break. It keeps `/Library/Application Support/Pomodoro`, so a reinstall can't reset the password. If `config.json` is deleted or corrupted after a password was set, the daemon locks every settings change and logs tamper trigger 10. Only removing that whole folder by hand clears it, and the stopped health pings tell the holder.
 
