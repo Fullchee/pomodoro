@@ -1,4 +1,4 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["github>Fullchee/renovate-config", "helpers:pinGitHubActionDigests"]
+  "extends": ["github>Fullchee/renovate-config"]
 }
