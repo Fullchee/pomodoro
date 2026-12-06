@@ -16,7 +16,8 @@ Single-context: one root `GLOSSARY.md` plus `docs/adr/`. See `docs/agents/domain
 
 ## Versioning
 
-Every PR that changes the app bumps the version in `App/Info.plist`:
+Never edit the version in `App/Info.plist` in a PR: the `Bump version` workflow opens one PR (`chore/bump-version`) after merges to `main`. `scripts/bump-version.sh` picks the bump from the conventional commits since the last version change.
 
-- **`CFBundleShortVersionString`**: semver from the PR's conventional commit type. `feat` bumps minor, `fix` and `perf` bump patch, a breaking change (`!`) bumps major. Skip it for `docs`, `chore`, `test`, `ci` and `style`.
+- **`CFBundleShortVersionString`**: `feat` bumps minor, `fix` and `perf` bump patch, a breaking change (`!`) bumps major. `docs`, `chore`, `test`, `ci` and `style` do not bump.
 - **`CFBundleVersion`**: add 1 whenever `CFBundleShortVersionString` changes.
+- The workflow needs a `BUMP_TOKEN` repo secret (a PAT with Contents and Pull requests write), so CI runs on the bump PR.
