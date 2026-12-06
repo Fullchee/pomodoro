@@ -24,6 +24,11 @@ public enum Agenda {
       }
   }
 
+  /// The lock's clock, such as "9:05 AM".
+  public static func clock(_ date: Date) -> String {
+    "\(clockTime(date)) \(meridiem(date))"
+  }
+
   /// "9:00–9:30 AM", or "11:30 AM–12:30 PM" when the event crosses noon.
   private static func time(of event: CalendarEvent) -> String {
     guard !event.isAllDay else {

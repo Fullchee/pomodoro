@@ -16,6 +16,7 @@ internal final class LockAgenda: NSObject {
   private let startPicker = NSDatePicker()
   private let lengthPopUp = NSPopUpButton()
   private let status = NSTextField(labelWithString: "")
+  private let clock = LockRows.prompt("")
   private let list = LockRows.column([])
   private var shown: [AgendaLine] = []
   private lazy var view = makeView()
@@ -28,6 +29,7 @@ internal final class LockAgenda: NSObject {
 
   /// Rebuilds the list only when a line changed, since the lock calls this every tick.
   internal func refresh(now: Date) {
+    clock.stringValue = Agenda.clock(now)
     let lines = Agenda.lines(events: calendar.events, now: now)
     guard lines != shown else {
       return
@@ -97,7 +99,7 @@ internal final class LockAgenda: NSObject {
     status.textColor = .white
     status.isSelectable = false
     let column = LockRows.column([
-      LockRows.prompt("Today"), list, titleField, LockRows.row([startPicker, lengthPopUp, addButton]), status,
+      LockRows.prompt("Today"), clock, list, titleField, LockRows.row([startPicker, lengthPopUp, addButton]), status,
     ])
     column.alignment = .leading
     return column
