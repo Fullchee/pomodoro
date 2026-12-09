@@ -1,0 +1,25 @@
+# Pomodoro
+
+A macOS timer that splits work into timed blocks and locks every screen during the rest between them.
+
+## Language
+
+**Work session**:
+One timed block of work, 10 to 45 minutes long, with a label. A **Break** follows every Work session.
+_Avoid_: Section, pomodoro, work block
+
+**Break**:
+The lock that follows a **Work session**. Nothing ends it early, and it holds past its time until an **Intention** is set.
+_Avoid_: Rest, pause
+
+**Intention**:
+What you plan to do in the next **Work session**, typed on the **Break** lock.
+_Avoid_: Goal, next task
+
+**Scheduled break**:
+A **Break** you set ahead of time, from the menu bar or from a calendar event whose title starts with "Break:". It locks for its whole window, and a **Work session** that runs into it ends at its start. You can cancel it until its warning starts.
+_Avoid_: Stop, lockout, hard stop
+
+**Bedtime**:
+A nightly **Scheduled break** that starts at a time set behind the settings password and ends at a fixed morning hour. Only the password holder can change it.
+_Avoid_: Curfew, nightly break
