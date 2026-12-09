@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Installs Pomodoro from build/. Run as: just install, which builds first.
+# Installs Pomodoro from build/. Run as: just setup, which builds first.
 set -euo pipefail
 
 die() {
@@ -7,11 +7,11 @@ die() {
   exit 1
 }
 
-[[ $EUID -eq 0 ]] || die "run it through: just install (as yourself)"
+[[ $EUID -eq 0 ]] || die "run it through: just setup (as yourself)"
 user_uid=${SUDO_UID:-}
 [[ -n $user_uid ]] || die "run through sudo from your own login, so the relauncher loads for you"
 for built in build/Pomodoro.app build/pomodorod build/pomo; do
-  [[ -e $built ]] || die "$built is missing; run 'just install' as yourself"
+  [[ -e $built ]] || die "$built is missing; run 'just setup' as yourself"
 done
 
 # An upgrade restarts the app, which would lift a running lock.

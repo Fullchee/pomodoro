@@ -23,7 +23,14 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
   private var daemonError: DaemonError?
   private var warnings = WarningTracker()
   private let calendar = LocalCalendar()
-  private lazy var lock = LockController(calendar: calendar)
+  private let jira = TaskSource<JiraConfig>(
+    name: "Jira", keychainService: "local.pomodoro.jira", emptyMessage: "No open tickets"
+  )
+  private let todoist = TaskSource<TodoistConfig>(
+    name: "Todoist", keychainService: "local.pomodoro.todoist", emptyMessage: "Nothing due today"
+  )
+  private lazy var lock = LockController(calendar: calendar, sources: [jira, todoist])
+  private lazy var connect = ConnectDialog(jira: jira, todoist: todoist)
   private let warningPanel = WarningPanel()
   private var statusItem: NSStatusItem?
   private var selfTestFailures: [SelfTestFailure] = []
@@ -60,6 +67,8 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
     }
     runLaunchSelfTest()
     calendar.start()
+    jira.start()
+    todoist.start()
 
     let timer = Timer(timeInterval: Self.pollInterval, repeats: true) { _ in
       MainActor.assumeIsolated { self.tick() }
@@ -219,6 +228,7 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
     for failure in selfTestFailures {
       menu.addItem(disabled("Lock check: \(failure)"))
     }
+    connect.addItems(to: menu)
     menu.addItem(item("Check lock", #selector(checkLock)))
   }
 

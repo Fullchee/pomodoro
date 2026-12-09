@@ -1,5 +1,5 @@
 # Build and install (see README):
-#   just install
+#   just setup
 
 # local: the self-signed "Pomodoro Local Signing" certificate. apple: your Personal Team's "Apple Development" identity.
 # release: the self-signed certificate that signs GitHub releases, kept in CI secrets.
@@ -19,10 +19,6 @@ sign := 'codesign --force --options runtime --timestamp=none --sign "' + sign_id
 # List the recipes
 default:
     @just --list
-
-# Install the dev tools and git hooks (first time: run scripts/setup.sh, since it installs just)
-setup:
-    scripts/setup.sh
 
 # Build and sign the app bundle and both helpers into build/
 build: app helpers
@@ -70,9 +66,10 @@ check:
     mise x -- shfmt -d scripts
     plutil -lint launchd/*.plist App/Info.plist App/Pomodoro.entitlements
 
-# Build, install build/ and walk through the macOS permissions. Only the copy step runs as root, so .build stays yours.
-install: build
-    scripts/install-wizard.sh
+# On a new clone, run scripts/setup.sh instead: it installs just. Only the copy step runs as root.
+# Install the dev tools, then build, install and walk through the macOS permissions and tokens
+setup:
+    SIGNING={{ signing }} scripts/setup.sh
 
 # Remove Pomodoro after the daemon allows it (asks for the settings password)
 uninstall:
