@@ -38,3 +38,21 @@ if ! security find-identity -p codesigning | grep -q '"Pomodoro Local Signing"';
 fi
 
 echo "Setup done. Try: just test"
+
+# The app keeps each token in the login Keychain, so only you can paste it, from the menu bar.
+cat <<'EOF'
+
+Manual steps after `just install`: connect Jira and Todoist for the break lock's lists.
+
+Jira:
+  1. Create an API token: https://id.atlassian.com/manage-profile/security/api-tokens
+  2. Click the Pomodoro menu bar item, then "Connect Jira…".
+  3. Type your site (https://<name>.atlassian.net), your Atlassian email and the token.
+
+Todoist:
+  1. In Todoist, open Settings > Integrations > Developer and copy the API token.
+  2. Click the Pomodoro menu bar item, then "Connect Todoist…".
+  3. Paste the token.
+
+Each dialog shows how many items it found, or why it failed.
+EOF

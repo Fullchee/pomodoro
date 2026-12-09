@@ -15,7 +15,7 @@ just build   # build/Pomodoro.app, build/pomodorod, build/pomo
 
 `just build` and `just install` need a signing identity; see [Signing identity](#signing-identity).
 
-Run `scripts/setup.sh` once per clone. It installs the tools with Homebrew and mise, then the lefthook git hooks. The pre-commit hook lints staged Swift and shell files and scans staged changes for secrets with betterleaks. If betterleaks flags a made-up value, add it to `.betterleaks.toml`.
+Run `scripts/setup.sh` once per clone. It installs the tools with Homebrew and mise, then the lefthook git hooks. It ends with the manual steps to connect Jira and Todoist. The pre-commit hook lints staged Swift and shell files and scans staged changes for secrets with betterleaks. If betterleaks flags a made-up value, add it to `.betterleaks.toml`.
 
 ## Parts
 
