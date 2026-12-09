@@ -6,7 +6,7 @@ import Security
 ///
 /// The config lives in the login Keychain, read once at launch: a Keychain prompt would sit unseen behind the lock.
 @MainActor
-internal final class JiraTickets {
+internal final class TaskSource {
   internal enum KeychainError: LocalizedError {
     case status(OSStatus)
 
@@ -28,7 +28,7 @@ internal final class JiraTickets {
   internal private(set) var config: JiraConfig?
   internal private(set) var tickets: [JiraTicket] = []
   /// Why the last read failed, or nil after a good one.
-  internal private(set) var problem: JiraError?
+  internal private(set) var problem: TaskSourceError?
   private let http = URLSessionHTTPClient()
   private var timer: Timer?
   private var reading = false

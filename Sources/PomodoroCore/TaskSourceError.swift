@@ -1,5 +1,5 @@
 /// Why the break lock can't list your Jira tickets.
-public enum JiraError: Error, Equatable, Sendable, CustomStringConvertible {
+public enum TaskSourceError: Error, Equatable, Sendable, CustomStringConvertible {
   case invalidConfig(String)
   case offline
   case refused(status: Int)

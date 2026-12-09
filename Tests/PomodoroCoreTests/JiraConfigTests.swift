@@ -69,35 +69,35 @@ internal struct JiraConfigTests {
   internal func aRefusedTokenSaysToConnectAgain() async throws {
     let http = FakeHTTP()
     http.answer(401)
-    await #expect(throws: JiraError.refused(status: 401)) { try await config().tickets(http: http) }
-    #expect(JiraError.refused(status: 401).description.contains("Connect Jira"))
+    await #expect(throws: TaskSourceError.refused(status: 401)) { try await config().tickets(http: http) }
+    #expect(TaskSourceError.refused(status: 401).description.contains("Connect Jira"))
   }
 
   @Test
   internal func noNetworkIsOffline() async throws {
     let http = FakeHTTP()
     http.goOffline(true)
-    await #expect(throws: JiraError.offline) { try await config().tickets(http: http) }
+    await #expect(throws: TaskSourceError.offline) { try await config().tickets(http: http) }
   }
 
   @Test
   internal func anAnswerThatIsNotAnIssueListIsUnreadable() async throws {
     let http = FakeHTTP()
     http.route(Self.searchPath, status: 200, body: "<html>login</html>")
-    await #expect(throws: JiraError.unreadable) { try await config().tickets(http: http) }
+    await #expect(throws: TaskSourceError.unreadable) { try await config().tickets(http: http) }
   }
 
   @Test(arguments: ["http://example.atlassian.net", "https://"])
   internal func onlyAnHttpsSiteIsValid(site: String) throws {
     let config = JiraConfig(site: try #require(URL(string: site)), email: "me@example.com", token: "t0k")
-    #expect(throws: JiraError.self) { try config.validate() }
+    #expect(throws: TaskSourceError.self) { try config.validate() }
   }
 
   @Test
   internal func aBlankTokenIsInvalid() throws {
     var config = try config()
     config.token = ""
-    #expect(throws: JiraError.self) { try config.validate() }
+    #expect(throws: TaskSourceError.self) { try config.validate() }
   }
 
   @Test

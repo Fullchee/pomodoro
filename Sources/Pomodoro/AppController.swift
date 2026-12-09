@@ -23,7 +23,7 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
   private var daemonError: DaemonError?
   private var warnings = WarningTracker()
   private let calendar = LocalCalendar()
-  private let jira = JiraTickets()
+  private let jira = TaskSource()
   private lazy var lock = LockController(calendar: calendar, jira: jira)
   private let warningPanel = WarningPanel()
   private var statusItem: NSStatusItem?
@@ -287,7 +287,7 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
 
   @objc
   private func connectJira() {
-    JiraConnectDialog.run(jira)
+    ConnectDialog.run(jira)
   }
 
   @objc

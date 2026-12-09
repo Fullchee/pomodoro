@@ -4,11 +4,11 @@ import PomodoroCore
 
 /// The menu's Connect Jira dialog: asks for the site, email and API token, then shows whether the tickets load.
 @MainActor
-internal enum JiraConnectDialog {
+internal enum ConnectDialog {
   private static let fieldWidth: CGFloat = 260
 
   /// A blank site disconnects.
-  internal static func run(_ jira: JiraTickets) {
+  internal static func run(_ jira: TaskSource) {
     guard let config = ask(current: jira.config) else {
       return
     }

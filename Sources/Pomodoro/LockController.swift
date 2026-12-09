@@ -19,7 +19,7 @@ internal final class LockController {
   /// The review, extend and intention controls; the app sets their handlers.
   internal let prompt = IntentionPrompt()
   private let agenda: LockAgenda
-  private let tickets: LockTickets
+  private let tickets: LockPickList
   private var selfTestRun = 0
   private var selfTestCompletions: [@MainActor ([SelfTestFailure]) -> Void] = []
   private var observers: [any NSObjectProtocol] = []
@@ -40,9 +40,9 @@ internal final class LockController {
     set { picker.onPick = newValue }
   }
 
-  internal init(calendar: LocalCalendar, jira: JiraTickets) {
+  internal init(calendar: LocalCalendar, jira: TaskSource) {
     agenda = LockAgenda(calendar: calendar)
-    tickets = LockTickets(source: jira)
+    tickets = LockPickList(source: jira)
     tickets.onPick = { [prompt] intention in prompt.choose(intention) }
     observeEscapes()
   }

@@ -56,7 +56,7 @@ public struct JiraConfig: Codable, Equatable, Sendable {
   }
 
   /// The token is a secret, so only https is accepted.
-  public func validate() throws(JiraError) {
+  public func validate() throws(TaskSourceError) {
     guard site.scheme == "https", site.host() != nil else {
       throw .invalidConfig("The Jira site must be https, such as https://example.atlassian.net")
     }
@@ -66,7 +66,7 @@ public struct JiraConfig: Codable, Equatable, Sendable {
   }
 
   /// Your open tickets: In Progress, then Selected for Development, then To Do, each highest priority first.
-  public func tickets(http: some HTTPClient) async throws(JiraError) -> [JiraTicket] {
+  public func tickets(http: some HTTPClient) async throws(TaskSourceError) -> [JiraTicket] {
     let response: HTTPResponse
     do {
       response = try await http.send(searchRequest())

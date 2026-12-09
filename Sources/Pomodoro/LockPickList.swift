@@ -5,7 +5,7 @@ import PomodoroCore
 ///
 /// Only the menu-bar screen shows it, beside the intention field it fills.
 @MainActor
-internal final class LockTickets: NSObject {
+internal final class LockPickList: NSObject {
   private static let width: CGFloat = 360
   private static let lineFontSize: CGFloat = 16
   private static let inset: CGFloat = 48
@@ -14,18 +14,18 @@ internal final class LockTickets: NSObject {
     // Picks before the lock sets a handler go nowhere.
   }
 
-  private let source: JiraTickets
+  private let source: TaskSource
   private let list = LockRows.column([])
   private var shown: [String] = []
   internal private(set) lazy var view = makeView()
 
-  internal init(source: JiraTickets) {
+  internal init(source: TaskSource) {
     self.source = source
     super.init()
   }
 
   /// Why the panel lists no tickets, or nil when it lists them.
-  internal static func message(config: JiraConfig?, tickets: [JiraTicket], problem: JiraError?) -> String? {
+  internal static func message(config: JiraConfig?, tickets: [JiraTicket], problem: TaskSourceError?) -> String? {
     if config == nil {
       return "Connect Jira from the menu bar"
     }

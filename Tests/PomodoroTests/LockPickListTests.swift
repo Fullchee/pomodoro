@@ -7,26 +7,27 @@ import Testing
 
 @MainActor
 @Suite
-internal struct LockTicketsTests {
+internal struct LockPickListTests {
   private func config() throws -> JiraConfig {
     JiraConfig(site: try #require(URL(string: "https://example.atlassian.net")), email: "me@example.com", token: "t")
   }
 
   @Test
   internal func withoutAConfigItSaysToConnect() {
-    #expect(LockTickets.message(config: nil, tickets: [], problem: nil) == "Connect Jira from the menu bar")
+    #expect(LockPickList.message(config: nil, tickets: [], problem: nil) == "Connect Jira from the menu bar")
   }
 
   @Test
   internal func aFailedReadShowsWhy() throws {
-    #expect(LockTickets.message(config: try config(), tickets: [], problem: .offline) == JiraError.offline.description)
+    let message = LockPickList.message(config: try config(), tickets: [], problem: .offline)
+    #expect(message == TaskSourceError.offline.description)
   }
 
   @Test
   internal func ticketsListWithoutAMessage() throws {
     let tickets = [JiraTicket(key: "DEV-7", summary: "Fix login")]
-    #expect(LockTickets.message(config: try config(), tickets: tickets, problem: nil) == nil)
-    #expect(LockTickets.message(config: try config(), tickets: [], problem: nil) == "No open tickets")
+    #expect(LockPickList.message(config: try config(), tickets: tickets, problem: nil) == nil)
+    #expect(LockPickList.message(config: try config(), tickets: [], problem: nil) == "No open tickets")
   }
 
   @Test
