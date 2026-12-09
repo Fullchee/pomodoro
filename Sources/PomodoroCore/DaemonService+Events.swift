@@ -32,6 +32,17 @@ extension DaemonService {
     return host.wallClock.addingTimeInterval(offset)
   }
 
+  /// A hold during a call names the apps on the mic; a Meeting hold with no call has only the section's label.
+  private func holdDetail(_ label: String, reason: HoldReason, in state: State) -> String {
+    let call = freshActivity(state)?.report.call
+    guard reason == .call || call?.isCall == true else {
+      return label
+    }
+    let apps = call?.micAppsText ?? "unknown"
+    let camera = call?.cameraInUse == true ? ", camera on" : ""
+    return "\(label). Mic apps: \(apps)\(camera)"
+  }
+
   private func journal(_ event: TimelineEvent, autoStarted: Bool, in state: inout State) {
     switch event {
     case .sectionStarted(let label, let minutes, let at):
@@ -49,14 +60,12 @@ extension DaemonService {
     case .autoStartReplaced(_, let at):
       state.journal.openSectionReplaced(at: wall(at))
 
-    case .callHoldStarted(let label, let at):
-      let call = freshActivity(state)?.report.call
-      let apps = call?.micAppsText ?? "unknown"
-      let camera = call?.cameraInUse == true ? ", camera on" : ""
-      state.journal.log("call-hold", detail: "\(label). Mic apps: \(apps)\(camera)", at: wall(at))
+    case .callHoldStarted(let label, let reason, let at):
+      state.journal.log("\(reason.rawValue)-hold", detail: holdDetail(label, reason: reason, in: state), at: wall(at))
 
-    case .callHoldEnded(let capReached, let at):
-      state.journal.log("call-hold-ended", detail: capReached ? "cap reached" : "call ended", at: wall(at))
+    case .callHoldEnded(let reason, let capReached, let at):
+      let ended = capReached ? "cap reached" : "\(reason.rawValue) ended"
+      state.journal.log("\(reason.rawValue)-hold-ended", detail: ended, at: wall(at))
 
     case .breakStarted, .breakExtended, .breakEnded:
       journalBreak(event, in: &state)
