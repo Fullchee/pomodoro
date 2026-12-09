@@ -73,6 +73,9 @@ extension DaemonService {
     case .review(let answer):
       review(answer, in: &state)
 
+    case .extendBreak:
+      extendBreak(in: &state)
+
     default:
       preconditionFailure("answer(_:in:) sends only the lock's requests here")
     }
@@ -92,6 +95,15 @@ extension DaemonService {
       record(try state.timeline.review(review, at: clock.now), autoStarted: false, in: &state)
     } catch {
       return .failure(.reviewNotDue)
+    }
+    return .status(status(state))
+  }
+
+  internal func extendBreak(in state: inout State) -> DaemonResponse {
+    do {
+      record(try state.timeline.extendBreak(at: clock.now), autoStarted: false, in: &state)
+    } catch {
+      return .failure(.notOnBreak)
     }
     return .status(status(state))
   }

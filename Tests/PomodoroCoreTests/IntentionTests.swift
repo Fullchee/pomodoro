@@ -138,6 +138,28 @@ internal struct IntentionTests {
   }
 
   @Test
+  internal func extendingABreakAddsFiveMinutes() throws {
+    var timeline = try onBreak()
+    #expect(try timeline.extendBreak(at: at(21)) == [.breakExtended(minutes: 5, at: at(21))])
+    #expect(timeline.remaining(at: at(21)) == .minutes(9))
+  }
+
+  @Test
+  internal func aTimeUpBreakIsExtendedFromNow() throws {
+    var timeline = try onBreak()
+    _ = try timeline.extendBreak(at: at(40))
+    #expect(timeline.remaining(at: at(40)) == .minutes(5))
+  }
+
+  @Test
+  internal func onlyABreakCanBeExtended() throws {
+    var timeline = Timeline()
+    #expect(throws: TimelineError.notOnBreak) { try timeline.extendBreak(at: at(0)) }
+    _ = try timeline.start(kTwoSections, at: at(0))
+    #expect(throws: TimelineError.notOnBreak) { try timeline.extendBreak(at: at(1)) }
+  }
+
+  @Test
   internal func theReviewIsRefusedOffTheBreak() throws {
     var timeline = Timeline()
     #expect(throws: TimelineError.reviewNotDue) { try timeline.review(.yes, at: at(0)) }

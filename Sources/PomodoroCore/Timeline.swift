@@ -108,6 +108,18 @@ public struct Timeline: Codable, Equatable, Sendable {
     return [.reviewed(label: rest.section.label, review: review, at: now)]
   }
 
+  /// The break lock's extend button.
+  ///
+  /// A time-up break holding for an intention gets the full extension from now.
+  public mutating func extendBreak(at now: MonotonicInstant) throws(TimelineError) -> [TimelineEvent] {
+    guard case .onBreak(var rest) = state else {
+      throw .notOnBreak
+    }
+    rest.endsAt = max(rest.endsAt, now) + .minutes(Rules.breakExtensionMinutes)
+    state = .onBreak(rest)
+    return [.breakExtended(minutes: Rules.breakExtensionMinutes, at: now)]
+  }
+
   /// true when a plan may replace the running section now.
   public func canStartPlan(at now: MonotonicInstant) -> Bool {
     switch state {

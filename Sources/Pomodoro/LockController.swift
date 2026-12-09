@@ -16,7 +16,8 @@ internal final class LockController {
   private var checkInShown = false
   private let tap = KeyTap()
   private let picker = CheckInPicker()
-  private let prompt = IntentionPrompt()
+  /// The review, extend and intention controls; the app sets their handlers.
+  internal let prompt = IntentionPrompt()
   private let agenda: LockAgenda
   private var selfTestRun = 0
   private var selfTestCompletions: [@MainActor ([SelfTestFailure]) -> Void] = []
@@ -36,17 +37,6 @@ internal final class LockController {
   internal var onCheckIn: (Int?) -> Void {
     get { picker.onPick }
     set { picker.onPick = newValue }
-  }
-
-  /// The next section's intention, typed on the lock.
-  internal var onIntention: (String) -> Void {
-    get { prompt.onIntention }
-    set { prompt.onIntention = newValue }
-  }
-  /// The answer to "Did you do it?".
-  internal var onReview: (SectionReview) -> Void {
-    get { prompt.onReview }
-    set { prompt.onReview = newValue }
   }
 
   internal init(calendar: LocalCalendar) {
@@ -234,7 +224,7 @@ internal final class LockController {
     let checkIn = picker.makeRow()
     checkIn.isHidden = !checkInShown
     checkInRows.append(checkIn)
-    let prompts: [NSView] = withPrompt ? [prompt.reviewRow, prompt.intentionRow] : []
+    let prompts: [NSView] = withPrompt ? [prompt.reviewRow, prompt.intentionRow, prompt.extendButton] : []
     let stack = NSStackView(views: fields + [checkIn] + prompts)
     stack.orientation = .vertical
     stack.alignment = .centerX

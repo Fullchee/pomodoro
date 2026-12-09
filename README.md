@@ -83,7 +83,7 @@ Use one stable local identity for every build. No paid Apple Developer account i
 
 - **Start**: from the menu or `pomo`, 10–45 minutes, optionally with a label. The 45-minute cap is fixed in `Rules.swift`.
 - **Warnings**: a banner at 5 minutes left, a red banner and beep at 1 minute, then a 10-second countdown.
-- **Break**: borderless shield-level windows on every screen, kiosk options and a key tap that lets only volume and brightness through, plus plain typing while the lock asks for your next intention. The break ends only once its time is up and an intention is set. Every break is 5 minutes, fixed in `Rules.swift`.
+- **Break**: borderless shield-level windows on every screen, kiosk options and a key tap that lets only volume and brightness through, plus plain typing while the lock asks for your next intention. The break ends only once its time is up and an intention is set. Every break is 5 minutes, fixed in `Rules.swift`. The lock's "+5 min break" button extends it; nothing shortens it.
 - **Done, start break now**: ends the section early and starts its break.
 - **Sleep**: all timing uses `mach_continuous_time`, so sleep counts as break time. The daemon spots sleep as the gap between `mach_continuous_time` and `mach_absolute_time`. Sleeping at least a break's length mid-section ends the section as `rested`. A break that ends during sleep starts the next section on wake, not while the lid is shut, if its intention was set; otherwise the lock waits for one on wake.
 - **Daemon restart**: the timeline is saved after every change and restored within the same boot. A reboot during a break is logged as trigger 5.

@@ -23,7 +23,7 @@ All of these are constants in one Swift file, `Rules.swift`. Constants marked **
 | Rule | Value | Kind |
 |---|---|---|
 | Section length | 10–45 min | **fixed** |
-| Break length | 5 min after every section | **fixed** |
+| Break length | 5 min after every section; the lock's button adds 5 min, and nothing shortens it | **fixed** |
 | Warning | 5 min, stronger at 1 min, 10 s countdown | setting |
 | Call delay cap | 30 min, then lock anyway | setting |
 | Idle that counts as a break | ≥ the break length with no input | **fixed** |

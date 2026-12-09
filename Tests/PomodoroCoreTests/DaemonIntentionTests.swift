@@ -42,6 +42,18 @@ internal struct DaemonIntentionTests {
   }
 
   @Test
+  internal func theLockExtendsTheBreak() async throws {
+    let daemon = try Harness()
+    #expect(await daemon.app(.extendBreak) == .failure(.notOnBreak))
+    await onBreak(daemon)
+    guard case .status(let status) = await daemon.app(.extendBreak) else {
+      Issue.record("expected a status")
+      return
+    }
+    #expect(status.remainingSeconds == 10 * 60)
+  }
+
+  @Test
   internal func anUntitledSectionIsNotReviewed() async throws {
     let daemon = try Harness()
     await onBreak(daemon, label: Plan.untitled)
