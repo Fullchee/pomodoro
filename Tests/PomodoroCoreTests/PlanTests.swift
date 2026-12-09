@@ -12,7 +12,7 @@ internal struct PlanTests {
 
   @Test(arguments: [10, 25, 45])
   internal func acceptsSectionsInsideTheCap(minutes: Int) throws {
-    try Plan.single(minutes: minutes).validate()
+    try Plan.single(label: "Code", minutes: minutes).validate()
   }
 
   @Test
@@ -28,7 +28,8 @@ internal struct PlanTests {
 
   @Test
   internal func rejectsASectionOverTheFixedCap() {
-    #expect(throws: PlanError.sectionTooLong(index: 0, minutes: 46)) { try Plan.single(minutes: 46).validate() }
+    let plan = Plan.single(label: "Code", minutes: 46)
+    #expect(throws: PlanError.sectionTooLong(index: 0, minutes: 46)) { try plan.validate() }
   }
 
   @Test
@@ -37,9 +38,9 @@ internal struct PlanTests {
     #expect(throws: PlanError.emptyLabel(index: 0)) { try plan.validate() }
   }
 
-  @Test(arguments: [nil, "", "   "])
-  internal func singleWithoutALabelIsUntitled(label: String?) {
-    #expect(Plan.single(label: label).sections == [PlannedSection(label: "Untitled", minutes: 25)])
+  @Test(arguments: ["", "   "])
+  internal func aBlankSingleNeverStarts(label: String) {
+    #expect(throws: PlanError.emptyLabel(index: 0)) { try Plan.single(label: label).validate() }
   }
 
   @Test
@@ -56,7 +57,7 @@ internal struct PlanTests {
 
   @Test
   internal func singleTrimsTheLabel() {
-    #expect(Plan.single(minutes: 15, label: " Email ").sections == [PlannedSection(label: "Email", minutes: 15)])
+    #expect(Plan.single(label: " Email ", minutes: 15).sections == [PlannedSection(label: "Email", minutes: 15)])
   }
 
   @Test(arguments: [

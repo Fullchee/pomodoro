@@ -15,7 +15,7 @@ internal func working() throws -> Timeline {
 
 internal func working(minutes: Int, autoStarted: Bool) throws -> Timeline {
   var timeline = Timeline()
-  _ = try timeline.start(.single(minutes: minutes, label: "Code"), at: at(0), autoStarted: autoStarted)
+  _ = try timeline.start(.single(label: "Code", minutes: minutes), at: at(0), autoStarted: autoStarted)
   return timeline
 }
 

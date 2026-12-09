@@ -12,6 +12,7 @@ internal struct DaemonCalendarTests {
 
   private func autoStart(_ daemon: Harness) async -> Status? {
     await daemon.service.deliver()
+    _ = await daemon.app(.setIntention("Code"))
     _ = await daemon.poll(Activity(idleSeconds: 0, call: .noCall))
     daemon.service.tick()
     return await daemon.status()
@@ -115,6 +116,7 @@ internal struct DaemonCalendarTests {
   @Test
   internal func clipsBeforeTheNextMacCalendarEvent() async throws {
     let daemon = try Harness()
+    _ = await daemon.app(.setIntention("Code"))
     _ = await daemon.poll(localCalendar(BusyInterval(start: minutes(25), end: minutes(60))))
     daemon.service.tick()
     #expect(await daemon.status()?.section?.minutes == 20)

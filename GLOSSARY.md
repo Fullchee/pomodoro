@@ -13,7 +13,7 @@ The lock that follows a **Work session**. Nothing ends it early, and it holds pa
 _Avoid_: Rest, pause
 
 **Intention**:
-What you plan to do in the next **Work session**, typed on the **Break** lock.
+What you plan to do in the next **Work session**, typed on the **Break** lock, or on the lock before an auto-start. Every Work session has one.
 _Avoid_: Goal, next task
 
 **Scheduled break**:

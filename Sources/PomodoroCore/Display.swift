@@ -19,6 +19,8 @@ public enum Display {
   public static let maxPicks = 15
   /// The question above the intention field on the break lock.
   public static let intentionPrompt = "What's your intention for the next session?"
+  /// The lock before an auto-start, which waits for an intention.
+  public static let startLockLines = ["Ready to work", "Set your intention to start a session"]
 
   /// Seconds below this get a leading zero in `m:ss`.
   private static let smallestTwoDigitSeconds = 10

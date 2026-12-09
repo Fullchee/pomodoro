@@ -12,7 +12,9 @@ public struct Status: Codable, Equatable, Sendable {
   public var canStartPlan: Bool
   /// The break lock shows the Storm to Sun picker.
   public var checkInDue = false
-  /// The break lock asks for the next section's intention; once the break's time is up, the lock holds until it's set.
+  /// The lock asks for the next section's intention: on a break, and while idle when auto-start waits for one.
+  ///
+  /// Once a break's time is up, the lock holds until it's set.
   public var intentionDue = false
   /// The plan's label for the section after this break, offered as its intention; nil after a plan's last section.
   public var nextLabel: String?

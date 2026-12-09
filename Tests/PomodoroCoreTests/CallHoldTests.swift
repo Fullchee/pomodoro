@@ -64,6 +64,6 @@ internal struct CallHoldTests {
     var timeline = try working(minutes: 20, autoStarted: true)
     _ = timeline.advance(to: at(20), inCall: true)
     #expect(!timeline.canStartPlan(at: at(20)))
-    #expect(throws: TimelineError.notIdle) { try timeline.start(.single(), at: at(20)) }
+    #expect(throws: TimelineError.notIdle) { try timeline.start(.single(label: "Code"), at: at(20)) }
   }
 }

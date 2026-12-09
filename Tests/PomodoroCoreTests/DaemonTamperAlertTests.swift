@@ -35,7 +35,7 @@ internal struct DaemonTamperAlertTests {
       _ = await daemon.app(.report(.lockEscaped(reason: "again")))
       daemon.fakeClock.advance(by: .seconds(61))
     }
-    _ = await daemon.cli(.start(minutes: 10, label: nil))
+    _ = await daemon.cli(.start(minutes: 10, label: "Code"))
     #expect(await daemon.status()?.section?.breakMinutes == 5)
     _ = await daemon.cli(.done)
     #expect(await daemon.status()?.remainingSeconds == 300)
@@ -45,7 +45,7 @@ internal struct DaemonTamperAlertTests {
   internal func aRebootDuringABreakIsLogged() async throws {
     let first = try Harness()
     _ = await first.poll(.quiet)
-    _ = await first.cli(.start(minutes: 10, label: nil))
+    _ = await first.cli(.start(minutes: 10, label: "Code"))
     _ = await first.cli(.done)
     let second = try Harness(store: first.store, bootSession: "boot-2")
     #expect(try second.tamperRecords.map(\.trigger) == [5])

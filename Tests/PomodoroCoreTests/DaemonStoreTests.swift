@@ -68,7 +68,7 @@ internal struct DaemonStoreTests {
   internal func timelineRoundTrips() throws {
     let store = FileDaemonStore(directory: try temporaryDirectory())
     var timeline = Timeline()
-    _ = try timeline.start(.single(minutes: 20, label: "Draft"), at: MonotonicInstant(nanoseconds: 9))
+    _ = try timeline.start(.single(label: "Draft", minutes: 20), at: MonotonicInstant(nanoseconds: 9))
     let saved = SavedTimeline(bootSession: "boot", totalSleepNanoseconds: 42, timeline: timeline)
     try store.save(saved)
     #expect(try store.loadTimeline() == saved)
@@ -79,7 +79,7 @@ internal struct DaemonStoreTests {
   internal func anM2TimelineKeepsItsState() throws {
     let start = MonotonicInstant(nanoseconds: 0)
     var timeline = Timeline()
-    _ = try timeline.start(.single(minutes: 20, label: "Draft"), at: start)
+    _ = try timeline.start(.single(label: "Draft", minutes: 20), at: start)
     var working = try oldJSON(timeline)
     let state = try #require(working["state"] as? [String: Any])
     let workingState = try #require(state["working"] as? [String: Any])

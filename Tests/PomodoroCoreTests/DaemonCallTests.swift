@@ -45,7 +45,7 @@ internal struct DaemonCallTests {
   internal func aStaleReportIsNotACall() async throws {
     let daemon = try Harness()
     _ = await daemon.poll(.onZoom)
-    _ = await daemon.cli(.start(minutes: 10, label: nil))
+    _ = await daemon.cli(.start(minutes: 10, label: "Code"))
     daemon.fakeClock.advance(by: .seconds(600))
     #expect(await daemon.status()?.phase == .onBreak)
   }

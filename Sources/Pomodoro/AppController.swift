@@ -46,6 +46,10 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
     statusItem = item
 
     lock.onEscape = { [weak self] reason in
+      // Only a break is enforced; the lock that asks for an intention before auto-start is not.
+      guard self?.status?.phase == .onBreak else {
+        return
+      }
       self?.log.warning("tamper 6, lock escaped: \(reason, privacy: .public)")
       self?.report(.lockEscaped(reason: reason))
     }
@@ -159,6 +163,11 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
         intentionDue: status?.intentionDue ?? false,
         prefill: status?.nextLabel
       )
+      lock.prompt.extendButton.isHidden = false
+      return
+    }
+    if phase == .idle, status?.intentionDue == true, !daemonUnreachable {
+      showStartLock()
       return
     }
     lock.unlock()
@@ -170,6 +179,16 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
     }
     if warnings.update(remaining: remaining, rules: rules) == .urgent { NSSound.beep() }
     warningPanel.show(warnings.fired, remaining: remaining)
+  }
+
+  /// Auto-start waits for an intention, so the lock asks for one; setting it starts the section.
+  private func showStartLock() {
+    warningPanel.hide()
+    if NSApp.modalWindow != nil { NSApp.abortModal() }
+    lock.lock(lines: Display.startLockLines)
+    lock.showCheckIn(false)
+    lock.showPrompts(review: nil, intentionDue: true, prefill: nil)
+    lock.prompt.extendButton.isHidden = true
   }
 
   private func showRefusal(_ error: DaemonError) {
@@ -248,8 +267,7 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
   /// Working, it renames the running section; idle, it labels the next one.
   @objc
   private func setIntention() {
-    let label = status?.phase == .idle ? nil : status?.section?.label
-    let current = label == Plan.untitled ? "" : label ?? ""
+    let current = status?.phase == .idle ? "" : status?.section?.label ?? ""
     guard let intention = askForText("What's your intention for this session?", button: "Set", text: current) else {
       return
     }

@@ -93,14 +93,14 @@ internal struct DaemonSettingsTests {
   internal func settingsApplyFromTheNextSection() async throws {
     let daemon = try await withPassword()
     _ = await daemon.app(.attachApp(.quiet))
-    _ = await daemon.cli(.start(minutes: 10, label: nil))
+    _ = await daemon.cli(.start(minutes: 10, label: "Code"))
     _ = await daemon.cli(.changeSetting(name: "warningMinutes", value: 7, password: "holder"))
     daemon.fakeClock.advance(by: .seconds(4 * 60))
     #expect(await daemon.status()?.phase == .working)
     _ = await daemon.cli(.done)
     _ = await daemon.app(.setIntention("Next"))
     daemon.fakeClock.advance(by: .seconds(300))
-    _ = await daemon.cli(.start(minutes: 10, label: nil))
+    _ = await daemon.cli(.start(minutes: 10, label: "Code"))
     daemon.fakeClock.advance(by: .seconds(4 * 60))
     #expect(await daemon.status()?.phase == .warning)
   }

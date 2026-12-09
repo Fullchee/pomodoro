@@ -57,6 +57,7 @@ private func parseStart(_ rest: inout [String]) throws(UsageError) -> Command {
       throw .unexpected(option)
     }
   }
+  guard let label else { throw .missingLabel }
   return .request(.start(minutes: minutes, label: label))
 }
 

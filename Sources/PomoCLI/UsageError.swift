@@ -2,6 +2,8 @@ import PomodoroCore
 
 internal enum UsageError: Error, Equatable, CustomStringConvertible {
   case missingCommand
+  /// Every work session needs a label.
+  case missingLabel
   case missingValue(String)
   case notANumber(String)
   /// `extend`, `skip`, `stop` and `pause` don't exist on purpose.
@@ -13,6 +15,9 @@ internal enum UsageError: Error, Equatable, CustomStringConvertible {
     switch self {
     case .missingCommand:
       "Missing a command."
+
+    case .missingLabel:
+      "start needs --label: what the session is for."
 
     case .unknownCommand(let name):
       "Unknown command: \(name)."

@@ -24,9 +24,9 @@ public struct ActiveBreak: Codable, Equatable, Sendable {
     plan.sections.indices.contains(index + 1) ? plan.sections[index + 1] : nil
   }
 
-  /// An untitled section has nothing to check against, so the lock asks only about a named one.
+  /// The lock asks "Did you do it?" once per break.
   internal var reviewDue: Bool {
-    review == nil && section.label != Plan.untitled
+    review == nil
   }
 
   /// The break never ends without the next section's intention.

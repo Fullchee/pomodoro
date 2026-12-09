@@ -87,7 +87,7 @@ internal struct DaemonCheckInTests {
       await daemon.cli(.plan(long)) == .failure(.invalidPlan(.overStormOrRainCap(index: 1, minutes: 40, cap: 25))))
     // Fixed rules and "not idle" still come first.
     #expect(
-      await daemon.cli(.start(minutes: 60, label: nil))
+      await daemon.cli(.start(minutes: 60, label: "Code"))
         == .failure(.invalidPlan(.sectionTooLong(index: 0, minutes: 60))))
     _ = await daemon.cli(.changeSetting(name: "stormOrRainCapMinutes", value: 15, password: "holder"))
     await daemon.service.deliver()
@@ -96,7 +96,7 @@ internal struct DaemonCheckInTests {
     #expect(await daemon.status()?.section?.minutes == 15)
     // A takeover of the auto-start is held to the cap too.
     #expect(
-      await daemon.cli(.start(minutes: 20, label: nil))
+      await daemon.cli(.start(minutes: 20, label: "Code"))
         == .failure(.invalidPlan(.overStormOrRainCap(index: 0, minutes: 20, cap: 15))))
   }
 
@@ -108,7 +108,7 @@ internal struct DaemonCheckInTests {
     _ = await daemon.app(.setIntention("Next"))
     daemon.fakeClock.advance(by: .seconds(5 * 60))
     _ = await daemon.poll(.quiet)
-    guard case .status(let status) = await daemon.cli(.start(minutes: 40, label: nil)) else {
+    guard case .status(let status) = await daemon.cli(.start(minutes: 40, label: "Code")) else {
       Issue.record("expected the start to pass")
       return
     }

@@ -24,7 +24,7 @@ internal struct DaemonUninstallTests {
   internal func refusedDuringABreak() async throws {
     let daemon = try Harness()
     _ = await daemon.app(.attachApp(.quiet))
-    _ = await daemon.cli(.start(minutes: 10, label: nil))
+    _ = await daemon.cli(.start(minutes: 10, label: "Code"))
     _ = await daemon.cli(.done)
     #expect(await daemon.cli(.authorizeUninstall(password: "")) == .failure(.onBreak))
   }

@@ -8,7 +8,7 @@ public struct Timeline: Codable, Equatable, Sendable {
   public let rules: Rules
   /// What the timeline is doing now.
   public private(set) var state: TimelineState = .idle
-  /// An intention set after a plan's last section, waiting to label the next manual or auto-started section.
+  /// An intention set after a plan's last section or while idle; auto-start waits for it and uses it as the label.
   public private(set) var pendingIntention: String?
   /// The Toronto Day whose one Meeting hold is used, saved so a daemon restart can't give a second one.
   public private(set) var meetingHoldDay: String?
@@ -44,17 +44,8 @@ public struct Timeline: Codable, Equatable, Sendable {
     } catch {
       throw .invalidPlan(error)
     }
-    let labelled = labelledByPendingIntention(plan)
     pendingIntention = nil
-    return events + [startSection(labelled, index: 0, autoStarted: autoStarted, at: startAt)]
-  }
-
-  /// An agent's plan names its own sections; only an untitled manual or auto-started section takes the intention.
-  private func labelledByPendingIntention(_ plan: Plan) -> Plan {
-    guard let pendingIntention, plan.sections.count == 1, plan.sections[0].label == Plan.untitled else {
-      return plan
-    }
-    return .single(minutes: plan.sections[0].minutes, label: pendingIntention)
+    return events + [startSection(plan, index: 0, autoStarted: autoStarted, at: startAt)]
   }
 
   /// Sets what the next section is for, or renames the running one.
