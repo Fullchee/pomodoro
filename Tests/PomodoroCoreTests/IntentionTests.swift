@@ -74,14 +74,13 @@ internal struct IntentionTests {
   @Test
   internal func afterThePlansLastSectionTheIntentionLabelsTheNextStart() throws {
     var timeline = Timeline()
-    _ = try timeline.start(.single(minutes: 10), at: at(0))
+    _ = try timeline.start(.single(label: "Code", minutes: 10), at: at(0))
     _ = timeline.advance(to: at(10))
     #expect(Status(timeline, at: at(10)).nextLabel == nil)
     _ = try timeline.setIntention("Inbox zero", at: at(15))
     #expect(timeline.state == .idle)
     #expect(timeline.pendingIntention == "Inbox zero")
-    _ = try timeline.start(.single(), at: at(30), autoStarted: true)
-    #expect(Status(timeline, at: at(30)).section?.label == "Inbox zero")
+    _ = try timeline.start(.single(label: "Inbox zero"), at: at(30), autoStarted: true)
     #expect(timeline.pendingIntention == nil)
   }
 

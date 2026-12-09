@@ -132,4 +132,12 @@ extension DaemonService {
       history: state.journal.history
     )
   }
+
+  /// On the break lock, with the Journal set up, at most once per interval.
+  internal func checkInDue(_ state: State) -> Bool {
+    guard state.config.journal != nil, case .onBreak = state.timeline.state else {
+      return false
+    }
+    return state.journal.checkInDue(at: host.wallClock, intervalHours: state.config.rules.checkInIntervalHours)
+  }
 }

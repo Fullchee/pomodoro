@@ -50,12 +50,12 @@ stateDiagram-v2
 ```
 
 - **Section**: one unit of work with a label, planned minutes and an outcome: `done` (finished early or on time) or `missed` (the lock came down first).
-- **Plan**: an ordered list of sections for one task. A manual or auto-started session is a plan of one section, labelled from the last break's intention or "Untitled".
-- **Intention**: set on the break lock for the next section; the break holds past its time until one is set. It replaces the next planned label. After a plan's last section it waits, and labels the next untitled manual or auto-started section; an agent's plan drops it. In a section, the menu bar renames the running section.
+- **Plan**: an ordered list of sections for one task. A manual or auto-started session is a plan of one section. Every section has a label: an auto-start takes the waiting intention, and `pomo start` and the menu refuse a blank one.
+- **Intention**: set on the break lock for the next section; the break holds past its time until one is set. It replaces the next planned label. After a plan's last section, or when set while idle, it waits and labels the next auto-started section; a manual start or an agent's plan drops it. In a section, the menu bar renames the running section.
 - **No extension path**: no state transition adds time to a section. Re-planning creates a new plan after the break. A Meeting hold isn't an extension: like a call hold it delays the break, bounded by a fixed 30-minute cap and once a Toronto Day, and never shortens the break.
 - **Meeting hold**: a section that runs out during a Held meeting (a busy Mac Calendar event whose title contains a Meeting pattern, ignoring case) waits in CallHold. The patterns are a password-protected setting; the cap and the once-a-day limit are fixed. A call and a Held meeting share one hold, and the earlier cap wins. A call alone never uses the day's Meeting hold.
 - **Clock**: every duration is measured with `mach_continuous_time`, which keeps running in sleep. The wall clock only stamps events. A gap between the two is trigger 4.
-- **Auto-start**: at any hour, day or night, when I'm in Idle, active (input in the last minute), and the calendar shows no event now, the daemon starts a 25-minute section (or the Storm/Rain cap if lower), clipped to the next event.
+- **Auto-start**: at any hour, day or night, when I'm in Idle, active (input in the last minute), and the calendar shows no event now, the daemon starts a 25-minute section (or the Storm/Rain cap if lower), clipped to the next event. It starts only once an intention waits; until then the lock asks for one. That lock is not a break, so escaping it is not trigger 6.
 - **Offline default**: when the calendar can't be reached, auto-start assumes no event and runs 25-minute sections with 5-minute breaks.
 
 ## CLI (`pomo`)

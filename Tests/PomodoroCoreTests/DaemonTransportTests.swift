@@ -68,7 +68,7 @@ internal struct DaemonTransportTests {
     #expect(await impostor.send(.attachApp(.quiet)) == .failure(.notLockApp))
     #expect(DaemonError.notLockApp.description.contains(LockApp.executablePath))
     #expect(await impostor.send(.status) != .failure(.notLockApp))
-    _ = await daemon.cli(.start(minutes: 10, label: nil))
+    _ = await daemon.cli(.start(minutes: 10, label: "Code"))
     _ = await daemon.cli(.done)
     #expect(daemon.log.tampers == [.appGoneDuringBreak])
   }

@@ -165,7 +165,7 @@ public final class DaemonService: Sendable {
       return .status(status(state))
 
     case .start(let minutes, let label):
-      return start(.single(minutes: minutes, label: label), in: &state)
+      return start(.single(label: label, minutes: minutes), in: &state)
 
     case .plan(let plan):
       return start(plan, in: &state)
@@ -249,21 +249,24 @@ public final class DaemonService: Sendable {
     }
   }
 
-  /// Idle and active with no event now: start the default section, capped on a Storm or Rain Day and clipped to
-  /// end before the next event.
-  ///
-  /// Unknown busy times mean no event.
+  /// Starts the waiting intention as a section; with none, `status` asks for one on the lock.
   private func autoStart(_ state: inout State) {
-    guard state.timeline.state == .idle, let activity = freshActivity(state), activity.report.isActive else {
+    guard let minutes = autoStartMinutes(state), let intention = state.timeline.pendingIntention else {
       return
     }
-    let wall = host.wallClock
+    begin(.single(label: intention, minutes: minutes), autoStarted: true, in: &state)
+  }
+
+  /// Idle and active with no event now: the default length, capped on a Storm or Rain Day.
+  ///
+  /// It ends before the next event. Unknown busy times mean no event.
+  private func autoStartMinutes(_ state: State) -> Int? {
+    guard state.timeline.state == .idle, let activity = freshActivity(state), activity.report.isActive else {
+      return nil
+    }
     let base = min(Rules.defaultSectionMinutes, state.config.rules.maxSectionMinutes(zone: zone(state)))
     let gap = state.config.rules.calendarGapMinutes
-    guard let minutes = busy(state).autoStartMinutes(at: wall, base: base, gapMinutes: gap) else {
-      return
-    }
-    begin(.single(minutes: minutes), autoStarted: true, in: &state)
+    return busy(state).autoStartMinutes(at: host.wallClock, base: base, gapMinutes: gap)
   }
 
   /// Today's busy times from the Journal and the Mac's own Calendar together.
@@ -305,17 +308,12 @@ public final class DaemonService: Sendable {
   internal func status(_ state: State) -> Status {
     var status = Status(state.timeline, at: clock.now)
     status.checkInDue = checkInDue(state)
+    if state.timeline.state == .idle {
+      status.intentionDue = autoStartMinutes(state) != nil && state.timeline.pendingIntention == nil
+    }
     status.calendar = busy(state).source
     status.meetingHoldToday = meetingHoldToday(state)
     return status
-  }
-
-  /// On the break lock, with the Journal set up, at most once per interval.
-  internal func checkInDue(_ state: State) -> Bool {
-    guard state.config.journal != nil, case .onBreak = state.timeline.state else {
-      return false
-    }
-    return state.journal.checkInDue(at: host.wallClock, intervalHours: state.config.rules.checkInIntervalHours)
   }
 
   deinit {

@@ -42,7 +42,7 @@ internal struct TimelineTests {
   internal func refusesAnInvalidPlan() {
     var timeline = Timeline()
     #expect(throws: TimelineError.invalidPlan(.sectionTooLong(index: 0, minutes: 50))) {
-      try timeline.start(.single(minutes: 50), at: instant(minutes: 0))
+      try timeline.start(.single(label: "Code", minutes: 50), at: instant(minutes: 0))
     }
   }
 
@@ -206,7 +206,7 @@ internal struct TimelineTests {
   internal func sleepWithTheFakeClockReplaysAWholeBreak() throws {
     let clock = FakeClock()
     var timeline = Timeline()
-    _ = try timeline.start(.single(minutes: 10), at: clock.now)
+    _ = try timeline.start(.single(label: "Code", minutes: 10), at: clock.now)
     clock.advance(by: .seconds(10 * 60))
     _ = timeline.advance(to: clock.now)
     _ = try timeline.setIntention("Next", at: clock.now)

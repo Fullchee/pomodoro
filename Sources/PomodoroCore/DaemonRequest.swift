@@ -32,7 +32,7 @@ public enum DaemonRequest: Codable, Equatable, Sendable {
   case setPassword(current: String?, new: String)
   case settings
   case skipCheckIn
-  case start(minutes: Int, label: String?)
+  case start(minutes: Int, label: String)
   case status
 
   /// Requests the settings password guards, or would set it.

@@ -11,7 +11,7 @@ internal struct ParseTests {
     (["status"], Parsed.run(.request(.status), json: false)),
     (["status", "--json"], .run(.request(.status), json: true)),
     (["--json", "done"], .run(.request(.done), json: true)),
-    (["start"], .run(.request(.start(minutes: 25, label: nil)), json: false)),
+    (["start", "--label", "Email"], .run(.request(.start(minutes: 25, label: "Email")), json: false)),
     (
       ["start", "--minutes", "15", "--label", "Email"], .run(.request(.start(minutes: 15, label: "Email")), json: false)
     ),
@@ -48,6 +48,8 @@ internal struct ParseTests {
     (["status", "now"], .unexpected("now")),
     (["start", "--minutes"], .missingValue("--minutes")),
     (["start", "--minutes", "ten"], .notANumber("ten")),
+    (["start"], .missingLabel),
+    (["start", "--minutes", "15"], .missingLabel),
     (["start", "--seconds", "10"], .unexpected("--seconds")),
     (["plan"], .missingValue("plan")),
     (["settings", "set", "x"], .missingValue("settings set")),
@@ -63,7 +65,8 @@ internal struct ParseTests {
   }
 
   @Test(arguments: [
-    UsageError.missingCommand, .unknownCommand("x"), .unexpected("x"), .missingValue("x"), .notANumber("x"),
+    UsageError.missingCommand, .missingLabel, .unknownCommand("x"), .unexpected("x"), .missingValue("x"),
+    .notANumber("x"),
   ])
   internal func everyUsageErrorExplainsItself(error: UsageError) {
     #expect(!error.description.isEmpty)

@@ -11,7 +11,7 @@ internal struct MeetingHoldTests {
     var rules = Rules()
     rules.callDelayCapMinutes = 45
     var timeline = Timeline(rules: rules)
-    _ = try timeline.start(.single(minutes: 20, label: "Code"), at: at(0))
+    _ = try timeline.start(.single(label: "Code", minutes: 20), at: at(0))
     return timeline
   }
 
@@ -21,7 +21,7 @@ internal struct MeetingHoldTests {
     _ = timeline.advance(to: at(20), heldMeetingDay: kToday)
     _ = timeline.advance(to: at(30))
     _ = try timeline.setIntention("Next", at: at(36))
-    _ = try timeline.start(.single(minutes: 20, label: "Write"), at: at(40))
+    _ = try timeline.start(.single(label: "Write", minutes: 20), at: at(40))
     return timeline
   }
 

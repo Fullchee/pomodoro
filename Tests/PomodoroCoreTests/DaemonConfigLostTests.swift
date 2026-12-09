@@ -40,7 +40,7 @@ internal struct DaemonConfigLostTests {
     let store = try await storeWithPassword()
     try FileManager.default.removeItem(at: store.directory.appending(path: "config.json"))
     let daemon = try Harness(store: store)
-    #expect(await daemon.cli(.start(minutes: 20, label: nil)) != .failure(.configLost))
+    #expect(await daemon.cli(.start(minutes: 20, label: "Code")) != .failure(.configLost))
     #expect(await daemon.status()?.phase != .idle)
   }
 

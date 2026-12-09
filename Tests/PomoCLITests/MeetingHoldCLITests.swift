@@ -26,7 +26,7 @@ internal struct MeetingHoldCLITests {
   internal func meetingHoldText() throws {
     var timeline = Timeline()
     let start = MonotonicInstant(nanoseconds: 0)
-    _ = try timeline.start(.single(minutes: 10, label: "Notes"), at: start)
+    _ = try timeline.start(.single(label: "Notes", minutes: 10), at: start)
     _ = timeline.advance(to: start + .seconds(600), heldMeetingDay: "2027-01-15")
     var status = Status(timeline, at: start + .seconds(600))
     status.meetingHoldToday = .used

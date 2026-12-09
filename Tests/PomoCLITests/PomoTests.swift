@@ -43,7 +43,7 @@ internal struct PomoTests {
   @Test
   internal func ruleBreakingStartNamesTheRule() async throws {
     let terminal = try Terminal()
-    #expect(await terminal.run("start", "--minutes", "60", "--json") == 1)
+    #expect(await terminal.run("start", "--label", "Email", "--minutes", "60", "--json") == 1)
     #expect(terminal.err.contains("\"error\""))
     #expect(terminal.err.contains("10-45 min"))
   }
@@ -68,7 +68,7 @@ internal struct PomoTests {
   @Test
   internal func statusSaysTheLockWaitsForAnIntention() async throws {
     let terminal = try Terminal()
-    #expect(await terminal.run("start", "--minutes", "10") == 0)
+    #expect(await terminal.run("start", "--label", "Email", "--minutes", "10") == 0)
     terminal.clock.advance(by: .seconds(30 * 60))
     _ = await terminal.run("status")
     #expect(terminal.out.hasSuffix("time is up. The lock waits for your next intention."))
@@ -95,15 +95,15 @@ internal struct PomoTests {
   @Test
   internal func doneShowsTheBreak() async throws {
     let terminal = try Terminal()
-    _ = await terminal.run("start", "--minutes", "10")
+    _ = await terminal.run("start", "--label", "Email", "--minutes", "10")
     #expect(await terminal.run("done") == 0)
-    #expect(terminal.out == "On break after Untitled (1 of 1, task Untitled): 5:00 left.")
+    #expect(terminal.out == "On break after Email (1 of 1, task Email): 5:00 left.")
   }
 
   @Test
   internal func missedBreakSaysSo() async throws {
     let terminal = try Terminal()
-    _ = await terminal.run("start", "--minutes", "10")
+    _ = await terminal.run("start", "--label", "Email", "--minutes", "10")
     terminal.clock.advance(by: .seconds(600))
     _ = await terminal.run("status")
     #expect(terminal.out.hasSuffix("5:00 left. Section ran out of time."))
@@ -156,7 +156,7 @@ internal struct PomoTests {
     let terminal = try Terminal()
     terminal.type("anything")
     #expect(await terminal.run("uninstall") == 0)
-    _ = await terminal.run("start", "--minutes", "10")
+    _ = await terminal.run("start", "--label", "Email", "--minutes", "10")
     _ = await terminal.run("done")
     terminal.type("anything")
     #expect(await terminal.run("uninstall") == 1)
@@ -260,7 +260,7 @@ internal struct PomoTests {
   internal func callHoldAndAutoStartText() throws {
     var timeline = Timeline()
     #expect(Output.text(Status(timeline, at: MonotonicInstant(nanoseconds: 0))) == "Idle.")
-    _ = try timeline.start(.single(minutes: 10, label: "Code"), at: MonotonicInstant(nanoseconds: 0), autoStarted: true)
+    _ = try timeline.start(.single(label: "Code", minutes: 10), at: MonotonicInstant(nanoseconds: 0), autoStarted: true)
     let start = MonotonicInstant(nanoseconds: 0)
     #expect(Output.text(Status(timeline, at: start)).hasSuffix("Then a 5 min break. Auto-started."))
     _ = timeline.advance(to: start + .seconds(600), inCall: true)
