@@ -315,6 +315,55 @@ make_signing_identity() {
   say "${GREEN}✓ Created the \"Pomodoro Local Signing\" certificate in your login keychain.${RESET}"
 }
 
+# json_string VALUE prints VALUE as a JSON string.
+json_string() {
+  local value="${1//\\/\\\\}"
+  printf '"%s"' "${value//\"/\\\"}"
+}
+
+# save_config --connect-FLAG JSON saves a config through the installed app; the running app then reloads it.
+save_config() {
+  local answer
+  if answer=$(printf '%s' "$2" | /Applications/Pomodoro.app/Contents/MacOS/Pomodoro "$1" 2>&1); then
+    say "${GREEN}✓ ${answer}${RESET}"
+    return
+  fi
+  warn "${answer:-no answer from the app}"
+  return 1
+}
+
+# read_token VAR "Service" reads a pasted token without echoing it; a blank token skips the service.
+read_token() {
+  local pasted=""
+  read -rs -p "  ${BOLD}Paste the $2 API token${RESET} (Enter skips $2): " pasted || true
+  printf '\n'
+  printf -v "$1" '%s' "${pasted}"
+  [[ -n "${pasted}" ]]
+}
+
+connect_jira() {
+  local site email token fields default_site="https://citylitics.atlassian.net" default_email="fullcheez@citylitics.com"
+  open_url "https://id.atlassian.com/manage-profile/security/api-tokens"
+  step "Create an API token on that page and copy it."
+  read -r -p "  Jira site [${default_site}]: " site || true
+  read -r -p "  Atlassian email [${default_email}]: " email || true
+  fields="\"site\":$(json_string "${site:-${default_site}}"),\"email\":$(json_string "${email:-${default_email}}")"
+  while read_token token Jira; do
+    save_config --connect-jira "{${fields},\"token\":$(json_string "${token}")}" && return
+  done
+  note "Skipped Jira. Connect it later from Pomodoro's menu."
+}
+
+connect_todoist() {
+  local token
+  open_url "https://app.todoist.com/app/settings/integrations/developer"
+  step "Copy the API token from that page."
+  while read_token token Todoist; do
+    save_config --connect-todoist "{\"token\":$(json_string "${token}")}" && return
+  done
+  note "Skipped Todoist. Connect it later from Pomodoro's menu."
+}
+
 # Earlier stages stay on screen so a failed install can be read back.
 _clear() { :; }
 
@@ -372,15 +421,9 @@ run_wizard() {
 
   stage "Connect Jira and Todoist"
   say "The break lock lists your Jira tickets and Todoist tasks to pick as the intention."
-  say "Each token stays in your login Keychain. Skip this if you use neither."
-  if confirm "Open both token pages in your browser now?"; then
-    open_url "https://id.atlassian.com/manage-profile/security/api-tokens"
-    open_url "https://app.todoist.com/app/settings/integrations/developer"
-  fi
-  step "Jira: create an API token, then pick Connect Jira… from Pomodoro's menu."
-  step "Type your site (https://<name>.atlassian.net), your Atlassian email and the token."
-  step "Todoist: copy the API token, then pick Connect Todoist… from Pomodoro's menu and paste it."
-  note "Each dialog shows how many items it found, or why it failed."
+  say "Each token stays in your login Keychain. Press Enter at a token prompt to skip that service."
+  connect_jira
+  connect_todoist
   pause
 
   stage "Hand over to the password holder"

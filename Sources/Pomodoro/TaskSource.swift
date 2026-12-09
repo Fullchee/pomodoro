@@ -4,6 +4,8 @@ import Security
 
 /// A generic class can't hold a static stored constant.
 private let kRefreshSeconds: TimeInterval = 300
+/// `just setup` saves a config from another process, so the running app re-reads the Keychain on this.
+private let kConfigChanged = Notification.Name("local.pomodoro.taskSourceConfigChanged")
 
 /// One service's intentions for the break lock, re-read every 5 minutes.
 ///
@@ -30,6 +32,7 @@ internal final class TaskSource<Config: TaskSourceConfig>: PickSource {
   private let http = URLSessionHTTPClient()
   private var timer: Timer?
   private var reading = false
+  private var observer: (any NSObjectProtocol)?
 
   internal var isConnected: Bool { config != nil }
 
@@ -47,6 +50,11 @@ internal final class TaskSource<Config: TaskSourceConfig>: PickSource {
   /// Reads the saved config and re-reads the list now and every 5 minutes.
   internal func start() {
     config = load()
+    observer = DistributedNotificationCenter.default().addObserver(
+      forName: kConfigChanged, object: nil, queue: .main
+    ) { _ in
+      MainActor.assumeIsolated { self.reload() }
+    }
     let repeating = Timer(timeInterval: kRefreshSeconds, repeats: true) { _ in
       MainActor.assumeIsolated { self.refresh() }
     }
@@ -70,6 +78,43 @@ internal final class TaskSource<Config: TaskSourceConfig>: PickSource {
     intentions = []
     problem = nil
     await read()
+  }
+
+  /// Validates and saves the config, then says how many items it found or why it failed.
+  internal func connectReport(_ config: Config) async -> (message: String, isConnected: Bool) {
+    do {
+      try config.validate()
+      try await connect(config)
+    } catch {
+      return ("\(error)", false)
+    }
+    if let problem {
+      return (problem.description, false)
+    }
+    return ("Connected: \(intentions.count) to pick from", true)
+  }
+
+  /// Saves the JSON config `just setup` pipes in, prints the result and tells the running app to reload.
+  internal func connectFromStandardInput() async -> Bool {
+    let report: (message: String, isConnected: Bool)
+    do {
+      let piped = try JSONDecoder().decode(Config.self, from: FileHandle.standardInput.readDataToEndOfFile())
+      report = await connectReport(piped)
+    } catch {
+      report = ("Pomodoro can't read the config: \(error)", false)
+    }
+    print(report.message)
+    DistributedNotificationCenter.default().postNotificationName(
+      kConfigChanged, object: nil, userInfo: nil, deliverImmediately: true
+    )
+    return report.isConnected
+  }
+
+  private func reload() {
+    config = load()
+    intentions = []
+    problem = nil
+    refresh()
   }
 
   private func load() -> Config? {
@@ -104,5 +149,18 @@ internal final class TaskSource<Config: TaskSourceConfig>: PickSource {
 
   isolated deinit {
     timer?.invalidate()
+    if let observer { DistributedNotificationCenter.default().removeObserver(observer) }
+  }
+}
+
+extension TaskSource where Config == JiraConfig {
+  internal static func jira() -> TaskSource<JiraConfig> {
+    TaskSource(name: "Jira", keychainService: "local.pomodoro.jira", emptyMessage: "No open tickets")
+  }
+}
+
+extension TaskSource where Config == TodoistConfig {
+  internal static func todoist() -> TaskSource<TodoistConfig> {
+    TaskSource(name: "Todoist", keychainService: "local.pomodoro.todoist", emptyMessage: "Nothing due today")
   }
 }

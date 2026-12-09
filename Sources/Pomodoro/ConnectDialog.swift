@@ -22,21 +22,20 @@ internal final class ConnectDialog: NSObject {
 
   private static func finish<Config>(_ source: TaskSource<Config>, _ config: Config?) {
     Task {
-      let result: String?
-      do {
-        try config?.validate()
-        try await source.connect(config)
-        let connected = "Connected: \(source.intentions.count) to pick from"
-        result = config == nil ? nil : source.problem?.description ?? connected
-      } catch {
-        result = "\(error)"
-      }
-      guard let result else {
-        return
+      let message: String
+      if let config {
+        message = await source.connectReport(config).message
+      } else {
+        do {
+          try await source.connect(nil)
+          return
+        } catch {
+          message = "\(error)"
+        }
       }
       let alert = NSAlert()
       alert.messageText = source.name
-      alert.informativeText = result
+      alert.informativeText = message
       NSApp.activate(ignoringOtherApps: true)
       alert.runModal()
     }

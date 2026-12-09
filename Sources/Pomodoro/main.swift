@@ -38,6 +38,21 @@ if CommandLine.arguments.contains("--check-lock") {
   }
 }
 
+/// Exits 0 once the piped config saves and its list loads.
+@MainActor
+private func connectFromStandardInput<Config>(_ source: TaskSource<Config>) -> Never {
+  Task { exit(await source.connectFromStandardInput() ? 0 : 1) }
+  dispatchMain()
+}
+
+// `just setup` pipes each token in here, so it lands in the Keychain under the app's own signature.
+if CommandLine.arguments.contains("--connect-jira") {
+  MainActor.assumeIsolated { connectFromStandardInput(TaskSource.jira()) }
+}
+if CommandLine.arguments.contains("--connect-todoist") {
+  MainActor.assumeIsolated { connectFromStandardInput(TaskSource.todoist()) }
+}
+
 MainActor.assumeIsolated {
   let app = NSApplication.shared
   let controller = AppController()

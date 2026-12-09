@@ -61,4 +61,11 @@ internal struct TodoistConfigTests {
   internal func aBlankTokenIsInvalid() {
     #expect(throws: TaskSourceError.self) { try TodoistConfig(token: "").validate() }
   }
+
+  /// `scripts/setup.sh` pipes this shape to `Pomodoro --connect-todoist`.
+  @Test
+  internal func decodesTheConfigSetupPipesIn() throws {
+    let json = #"{"token":"t0k"}"#
+    #expect(try JSONDecoder().decode(TodoistConfig.self, from: Data(json.utf8)) == TodoistConfig(token: "t0k"))
+  }
 }

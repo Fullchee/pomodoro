@@ -21,12 +21,8 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
   private var daemonError: DaemonError?
   private var warnings = WarningTracker()
   private let calendar = LocalCalendar()
-  private let jira = TaskSource<JiraConfig>(
-    name: "Jira", keychainService: "local.pomodoro.jira", emptyMessage: "No open tickets"
-  )
-  private let todoist = TaskSource<TodoistConfig>(
-    name: "Todoist", keychainService: "local.pomodoro.todoist", emptyMessage: "Nothing due today"
-  )
+  private let jira = TaskSource.jira()
+  private let todoist = TaskSource.todoist()
   private lazy var lock = LockController(calendar: calendar, sources: [jira, todoist])
   private lazy var connect = ConnectDialog(jira: jira, todoist: todoist)
   private let warningPanel = WarningPanel()
