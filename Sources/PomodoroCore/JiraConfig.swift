@@ -3,7 +3,7 @@ public import Foundation
 /// The Jira Cloud site and API token the app lists your tickets with.
 ///
 /// The app keeps it in your login Keychain, since the token is yours and not a lock setting.
-public struct JiraConfig: Codable, Equatable, Sendable {
+public struct JiraConfig: TaskSourceConfig, Equatable {
   private struct SearchAnswer: Decodable {
     var issues: [Issue]
   }
@@ -22,8 +22,6 @@ public struct JiraConfig: Codable, Equatable, Sendable {
     var name: String
   }
 
-  /// The most tickets the lock lists.
-  public static let maxTickets = 15
   /// Enough open issues that a low-priority one in progress still makes the cut after the status sort.
   internal static let fetchLimit = 100
   /// Open issues assigned to you, highest priority first; Jira ranks priorities by the site's priority scheme.
@@ -67,21 +65,15 @@ public struct JiraConfig: Codable, Equatable, Sendable {
 
   /// Your open tickets: In Progress, then Selected for Development, then To Do, each highest priority first.
   public func tickets(http: some HTTPClient) async throws(TaskSourceError) -> [JiraTicket] {
-    let response: HTTPResponse
-    do {
-      response = try await http.send(searchRequest())
-    } catch {
-      throw .offline
-    }
-    guard response.succeeded else {
-      throw .refused(status: response.status)
-    }
-    guard let answer = try? JSONDecoder().decode(SearchAnswer.self, from: response.body) else {
-      throw .unreadable
-    }
-    return Self.byStatus(answer.issues).prefix(Self.maxTickets).map { issue in
+    let answer = try await Self.fetch(searchRequest(), http: http, as: SearchAnswer.self)
+    return Self.byStatus(answer.issues).prefix(Display.maxPicks).map { issue in
       JiraTicket(key: issue.key, summary: issue.fields.summary)
     }
+  }
+
+  /// Each ticket as "KEY Title".
+  public func intentions(http: some HTTPClient) async throws(TaskSourceError) -> [String] {
+    try await tickets(http: http).map(\.intention)
   }
 
   internal func searchRequest() -> URLRequest {

@@ -29,7 +29,7 @@ if CommandLine.arguments.contains("--check-lock") {
   MainActor.assumeIsolated {
     let app = NSApplication.shared
     app.setActivationPolicy(.accessory)
-    let lock = LockController(calendar: LocalCalendar(), jira: TaskSource())
+    let lock = LockController(calendar: LocalCalendar(), sources: [])
     lock.runSelfTest { failures in
       print(failures.isEmpty ? "passed" : failures.map(\.description).joined(separator: "\n"))
       exit(failures.isEmpty ? 0 : 1)

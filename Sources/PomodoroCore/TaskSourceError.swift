@@ -1,4 +1,6 @@
-/// Why the break lock can't list your Jira tickets.
+/// Why the break lock can't list a service's items.
+///
+/// The lock shows the message under the service's name, so it doesn't repeat it.
 public enum TaskSourceError: Error, Equatable, Sendable, CustomStringConvertible {
   case invalidConfig(String)
   case offline
@@ -15,16 +17,16 @@ public enum TaskSourceError: Error, Equatable, Sendable, CustomStringConvertible
       reason
 
     case .offline:
-      "Jira did not answer. Check the network."
+      "No answer. Check the network."
 
     case .refused(let status) where [Self.unauthorized, Self.forbidden].contains(status):
-      "Jira refused the email or API token. Run Connect Jira again."
+      "The token was refused. Connect again from the menu bar."
 
     case .refused(let status):
-      "Jira answered with HTTP \(status)."
+      "The service answered with HTTP \(status)."
 
     case .unreadable:
-      "Jira's answer was not a list of issues."
+      "The answer was not a list of items."
     }
   }
 }

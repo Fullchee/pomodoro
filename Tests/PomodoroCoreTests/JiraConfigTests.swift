@@ -53,10 +53,10 @@ internal struct JiraConfigTests {
   @Test
   internal func listsAtMostTheCapAfterSorting() async throws {
     let http = FakeHTTP()
-    let toDo = (1...JiraConfig.maxTickets).map { ("DEV-\($0)", "To Do") }
+    let toDo = (1...Display.maxPicks).map { ("DEV-\($0)", "To Do") }
     http.route(Self.searchPath, status: 200, body: Self.answer(toDo + [("DEV-99", "In Progress")]))
     let keys = try await config().tickets(http: http).map(\.key)
-    #expect(keys.count == JiraConfig.maxTickets)
+    #expect(keys.count == Display.maxPicks)
     #expect(keys.first == "DEV-99")
   }
 
@@ -70,7 +70,7 @@ internal struct JiraConfigTests {
     let http = FakeHTTP()
     http.answer(401)
     await #expect(throws: TaskSourceError.refused(status: 401)) { try await config().tickets(http: http) }
-    #expect(TaskSourceError.refused(status: 401).description.contains("Connect Jira"))
+    #expect(TaskSourceError.refused(status: 401).description.contains("Connect again"))
   }
 
   @Test

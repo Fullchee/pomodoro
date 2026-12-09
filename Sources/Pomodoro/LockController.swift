@@ -40,9 +40,9 @@ internal final class LockController {
     set { picker.onPick = newValue }
   }
 
-  internal init(calendar: LocalCalendar, jira: TaskSource) {
+  internal init(calendar: LocalCalendar, sources: [any PickSource]) {
     agenda = LockAgenda(calendar: calendar)
-    tickets = LockPickList(source: jira)
+    tickets = LockPickList(sources: sources)
     tickets.onPick = { [prompt] intention in prompt.choose(intention) }
     observeEscapes()
   }

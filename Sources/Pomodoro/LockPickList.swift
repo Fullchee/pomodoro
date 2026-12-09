@@ -1,7 +1,7 @@
 import AppKit
 import PomodoroCore
 
-/// Your open Jira tickets at the right edge of the break lock; a click types one as the intention.
+/// Jira tickets and Todoist tasks at the right edge of the break lock; a click types one as the intention.
 ///
 /// Only the menu-bar screen shows it, beside the intention field it fills.
 @MainActor
@@ -14,63 +14,63 @@ internal final class LockPickList: NSObject {
     // Picks before the lock sets a handler go nowhere.
   }
 
-  private let source: TaskSource
-  private let list = LockRows.column([])
-  private var shown: [String] = []
-  internal private(set) lazy var view = makeView()
+  private let sources: [any PickSource]
+  private let column = LockRows.column([])
+  private var shown: [[String]] = []
+  /// The intention each button types, indexed by the button's tag.
+  private var picks: [String] = []
+  internal var view: NSView { column }
 
-  internal init(source: TaskSource) {
-    self.source = source
+  internal init(sources: [any PickSource]) {
+    self.sources = sources
     super.init()
+    column.alignment = .leading
   }
 
-  /// Why the panel lists no tickets, or nil when it lists them.
-  internal static func message(config: JiraConfig?, tickets: [JiraTicket], problem: TaskSourceError?) -> String? {
-    if config == nil {
-      return "Connect Jira from the menu bar"
+  /// Why a list shows no items, or nil when it shows them.
+  internal static func message(for source: any PickSource) -> String? {
+    if !source.isConnected {
+      return "Connect \(source.name) from the menu bar"
     }
-    if let problem {
+    if let problem = source.problem {
       return problem.description
     }
-    return tickets.isEmpty ? "No open tickets" : nil
+    return source.intentions.isEmpty ? source.emptyMessage : nil
   }
 
-  /// Rebuilds the list only when a line changed, since the lock calls this every tick.
+  /// Rebuilds the lists only when a line changed, since the lock calls this every tick.
   internal func refresh() {
-    let message = Self.message(config: source.config, tickets: source.tickets, problem: source.problem)
-    let lines = message.map { [$0] } ?? source.tickets.map(\.intention)
+    let lines = sources.map { source in Self.message(for: source).map { [$0] } ?? source.intentions }
     guard lines != shown else {
       return
     }
     shown = lines
-    for old in list.arrangedSubviews {
+    picks = []
+    for old in column.arrangedSubviews {
       old.removeFromSuperview()
     }
-    if let message {
-      list.addArrangedSubview(label(message))
-      return
-    }
-    for (index, ticket) in source.tickets.enumerated() {
-      list.addArrangedSubview(button(ticket.intention, tag: index))
+    for source in sources {
+      column.addArrangedSubview(LockRows.prompt(source.name))
+      if let message = Self.message(for: source) {
+        column.addArrangedSubview(label(message))
+        continue
+      }
+      for intention in source.intentions {
+        column.addArrangedSubview(button(intention, tag: picks.count))
+        picks.append(intention)
+      }
     }
   }
 
-  /// Pins the panel to the right edge of the menu-bar screen's shield.
+  /// Pins the lists to the right edge of the menu-bar screen's shield.
   internal func attach(to content: NSView) {
     refresh()
-    view.translatesAutoresizingMaskIntoConstraints = false
-    content.addSubview(view)
+    column.translatesAutoresizingMaskIntoConstraints = false
+    content.addSubview(column)
     NSLayoutConstraint.activate([
-      view.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -Self.inset),
-      view.centerYAnchor.constraint(equalTo: content.centerYAnchor),
+      column.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -Self.inset),
+      column.centerYAnchor.constraint(equalTo: content.centerYAnchor),
     ])
-  }
-
-  private func makeView() -> NSStackView {
-    list.alignment = .leading
-    let column = LockRows.column([LockRows.prompt("Jira"), list])
-    column.alignment = .leading
-    return column
   }
 
   private func label(_ text: String) -> NSTextField {
@@ -92,13 +92,13 @@ internal final class LockPickList: NSObject {
 
   @objc
   private func pick(_ sender: NSButton) {
-    guard source.tickets.indices.contains(sender.tag) else {
+    guard picks.indices.contains(sender.tag) else {
       return
     }
-    onPick(source.tickets[sender.tag].intention)
+    onPick(picks[sender.tag])
   }
 
   deinit {
-    // Holds views that AppKit releases and a ticket source the app owns.
+    // Holds views that AppKit releases and sources the app owns.
   }
 }
