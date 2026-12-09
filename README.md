@@ -13,7 +13,7 @@ just check   # shellcheck the install scripts, lint the plists
 just build   # build/Pomodoro.app, build/pomodorod, build/pomo
 ```
 
-`just build` and `just setup` need a signing identity; see [Signing identity](#signing-identity).
+`just build` and `just install` need a signing identity; see [Signing identity](#signing-identity).
 
 The pre-commit hook lints staged Swift and shell files and scans staged changes for secrets with betterleaks. If betterleaks flags a made-up value, add it to `.betterleaks.toml`.
 
@@ -30,7 +30,7 @@ The app and `pomo` reach the daemon through the Mach service `local.pomodoro.dae
 
 ## Install
 
-1. Set up, build and install: `just setup`, as yourself, in a terminal where you can type. On a new clone, run `scripts/setup.sh` instead, because it installs `just`. The script is safe to run again. It installs the tools with Homebrew and mise and the lefthook git hooks, then runs `just build`. Next it runs the install script with `sudo`, which copies `build/`, writes root-owned plists and runs `launchctl bootstrap`. It refuses during a break. The script then checks that Pomodoro is on in System Settings → Privacy & Security → Device Control and Data Access (Accessibility before macOS 27), and the same for Calendars. It opens a pane only when Pomodoro is off there. It then runs the menu's **Check lock** itself and shows any failure. Last, it offers to open the Jira and Todoist token pages and lists the steps to connect each one.
+1. Set up, build and install: `just install`, as yourself, in a terminal where you can type. On a new clone, run `./setup.sh` instead, because it installs `just`. The script is safe to run again. It installs the tools with Homebrew and mise and the lefthook git hooks, then runs `just build`. Next it runs the install script with `sudo`, which copies `build/`, writes root-owned plists and runs `launchctl bootstrap`. It refuses during a break. The script then checks that Pomodoro is on in System Settings → Privacy & Security → Device Control and Data Access (Accessibility before macOS 27), and the same for Calendars. It opens a pane only when Pomodoro is off there. It then runs the menu's **Check lock** itself and shows any failure. Last, it offers to open the Jira and Todoist token pages and lists the steps to connect each one.
 2. The password holder runs `pomo settings set-password` at your terminal. Leave the current password blank the first time.
 3. The holder sets up alerts (see [Tamper alerts](#tamper-alerts)), then runs `pomo settings set-alerts`. A test push arrives right away.
 4. Turn on Journal sync (see [Journal sync](#journal-sync)): the holder types the password into `pomo settings set-journal`.
@@ -44,7 +44,7 @@ gh release download vX.Y.Z -R Fullchee/pomodoro
 shasum -a 256 -c SHA256SUMS
 gh attestation verify Pomodoro-vX.Y.Z-macos-arm64.zip --repo Fullchee/pomodoro
 ditto -x -k Pomodoro-vX.Y.Z-macos-arm64.zip .
-cd Pomodoro-vX.Y.Z-macos-arm64 && scripts/setup.sh
+cd Pomodoro-vX.Y.Z-macos-arm64 && ./setup.sh
 ```
 
 The app is not notarized. If you download the zip in a browser instead, macOS blocks the first launch. Open System Settings → Privacy & Security and click Open Anyway.
@@ -74,7 +74,7 @@ The lock's key event tap needs Device Control and Data Access (Accessibility bef
 
 Use one stable local identity for every build. No paid Apple Developer account is needed. Pick one:
 
-1. **Self-signed certificate**: `scripts/setup.sh` creates `Pomodoro Local Signing` in your login keychain. Then `security find-identity -p codesigning` lists it. macOS marks it not trusted, but `codesign` uses it, and the signature names its hash.
+1. **Self-signed certificate**: `setup.sh` creates `Pomodoro Local Signing` in your login keychain. Then `security find-identity -p codesigning` lists it. macOS marks it not trusted, but `codesign` uses it, and the signature names its hash.
 2. **Free Personal Team**: sign in with your Apple ID in Xcode → Settings → Accounts. Use the `Apple Development: …` identity it creates.
 
 `just build` signs with `Pomodoro Local Signing`. For the Personal Team identity, run `just signing=apple setup` (or `build`).

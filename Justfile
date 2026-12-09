@@ -1,5 +1,5 @@
 # Build and install (see README):
-#   just setup
+#   just install
 
 # local: the self-signed "Pomodoro Local Signing" certificate. apple: your Personal Team's "Apple Development" identity.
 # release: the self-signed certificate that signs GitHub releases, kept in CI secrets.
@@ -62,14 +62,14 @@ test:
 
 # Lint the install scripts and launchd plists without running them
 check:
-    mise x -- shellcheck scripts/*.sh
-    mise x -- shfmt -d scripts
+    mise x -- shellcheck setup.sh scripts/*.sh
+    mise x -- shfmt -d setup.sh scripts
     plutil -lint launchd/*.plist App/Info.plist App/Pomodoro.entitlements
 
-# On a new clone, run scripts/setup.sh instead: it installs just. Only the copy step runs as root.
+# On a new clone, run ./setup.sh instead: it installs just. Only the copy step runs as root.
 # Install the dev tools, then build, install and walk through the macOS permissions and tokens
-setup:
-    SIGNING={{ signing }} scripts/setup.sh
+install:
+    SIGNING={{ signing }} ./setup.sh
 
 # Remove Pomodoro after the daemon allows it (asks for the settings password)
 uninstall:

@@ -53,8 +53,8 @@ jobs:
         with:
           persist-credentials: false
       - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
-      - run: shellcheck scripts/*.sh
-      - run: shfmt -d scripts
+      - run: shellcheck setup.sh scripts/*.sh
+      - run: shfmt -d setup.sh scripts
 
   betterleaks:
     runs-on: ubuntu-latest

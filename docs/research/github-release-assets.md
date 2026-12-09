@@ -14,7 +14,7 @@ Tags: **[unverified]** means no primary source confirmed it. **[test]** means yo
 
 ## 1. Archive format: zip vs dmg vs pkg
 
-What has to happen at install, from [`scripts/install.sh`](../../scripts/install.sh) and [`scripts/setup.sh`](../../scripts/setup.sh):
+What has to happen at install, from [`scripts/install.sh`](../../scripts/install.sh) and [`setup.sh`](../../setup.sh):
 
 - Root copies the daemon to `/Library/PrivilegedHelperTools`, `pomo` to `/usr/local/bin` and the app to `/Applications`, all owned by root.
 - Root writes two launchd plists and runs `launchctl bootstrap` for the system daemon and the user's GUI agent.
@@ -71,7 +71,7 @@ What has to happen at install, from [`scripts/install.sh`](../../scripts/install
 | Case | Result |
 |---|---|
 | A user installs release A, grants access, then upgrades to release B, signed with the **same** certificate | B satisfies A's DR, so the grant carries over. |
-| A user installs a release, then runs `just setup` with **their own** certificate | The new leaf hash fails the stored DR, so the tap is off. The wizard's "remove with −, add with +" step fixes it. |
+| A user installs a release, then runs `just install` with **their own** certificate | The new leaf hash fails the stored DR, so the tap is off. The wizard's "remove with −, add with +" step fixes it. |
 | The release certificate is **replaced** (lost key, expiry, rotation) | Every user must re-grant on the next upgrade. Keep an offline backup of the `.p12`. |
 | **Ad-hoc** release builds (`codesign -s -`) | Every release drops the grant. Do not ship them. |
 | Free Personal Team identity in CI | Ties the DR to the maintainer's Apple ID name and needs that Apple ID's certificate in CI. A self-signed certificate is simpler and reveals nothing **[unverified]**: Apple Development certificates are meant for development devices. |
@@ -105,7 +105,7 @@ Source archives are generated on demand ([GitHub](https://docs.github.com/en/rep
 - Name the repo with the `homebrew-` prefix. Put casks in `Casks/` and formulae in `Formula/`. Users run `brew install Fullchee/tap/<name>` ([Homebrew](https://docs.brew.sh/How-to-Create-and-Maintain-a-Tap)).
 - Since 6.0.0, non-official taps "require explicit trust" (`brew trust`), and Homebrew "stops auto-tapping untrusted taps" ([6.0.0](https://brew.sh/2026/06/11/homebrew-6.0.0/), [Homebrew](https://docs.brew.sh/Homebrew-Security-and-Supply-Chain)).
 - **Cask** pointing at the release zip: brew still quarantines the download, so users meet the same Open Anyway step. `installer script:` "should never be used for interactive installations" ([Cask Cookbook](https://docs.brew.sh/Cask-Cookbook)), so it cannot run the wizard. A cask needs `installer manual:` or a caveat telling the user to run the wizard. That is the zip flow with extra steps.
-- **Formula that builds from source**: no quarantine, because brew builds locally. Homebrew has Swift build helpers ([Formula Cookbook](https://docs.brew.sh/Formula-Cookbook)). But the build still needs the user's own signing certificate, which is the hard part of `just setup` today. A formula also cannot install into `/Applications` or `/Library/LaunchDaemons` without root, `service` blocks only hint at `sudo` (`require_root` "does not enforce it"), and new `post_install` methods are rejected ([Formula Cookbook](https://docs.brew.sh/Formula-Cookbook)). It would only fetch the source and `just`, then tell the user to run the wizard.
+- **Formula that builds from source**: no quarantine, because brew builds locally. Homebrew has Swift build helpers ([Formula Cookbook](https://docs.brew.sh/Formula-Cookbook)). But the build still needs the user's own signing certificate, which is the hard part of `just install` today. A formula also cannot install into `/Applications` or `/Library/LaunchDaemons` without root, `service` blocks only hint at `sudo` (`require_root` "does not enforce it"), and new `post_install` methods are rejected ([Formula Cookbook](https://docs.brew.sh/Formula-Cookbook)). It would only fetch the source and `just`, then tell the user to run the wizard.
 
 **Verdict:** a tap adds a dependency and a trust step without removing any manual step. Revisit it if the project gets a Developer ID.
 
@@ -184,9 +184,9 @@ jobs:
 Ranked options, recommended first.
 
 1. **Prebuilt zip, CI-signed with a dedicated self-signed certificate, plus `SHA256SUMS` and an attestation.** *Recommended.*
-   - **Assets:** `Pomodoro-vX.Y.Z-macos-arm64.zip` (`Pomodoro.app`, `pomodorod`, `pomo`, `launchd/`, `scripts/install.sh`, `scripts/setup.sh`, `scripts/uninstall.sh`) and `SHA256SUMS`. The source archives stay as they are.
+   - **Assets:** `Pomodoro-vX.Y.Z-macos-arm64.zip` (`Pomodoro.app`, `pomodorod`, `pomo`, `launchd/`, `scripts/install.sh`, `setup.sh`, `scripts/uninstall.sh`) and `SHA256SUMS`. The source archives stay as they are.
    - **Why:** users skip Xcode, `just` and making a certificate, and the TCC grant survives upgrades. The install path is the one already tested.
-   - **User steps:** `gh release download` → `gh attestation verify` → unzip → `./scripts/setup.sh`.
+   - **User steps:** `gh release download` → `gh attestation verify` → unzip → `./setup.sh`.
 2. **Source only, with a better README (status quo).** No secrets in CI and nothing to sign. Every user needs Xcode and their own certificate. Good enough while the maintainer is the only user.
 3. **Personal Homebrew tap.** A cask for the zip or a formula for the source. Adds `brew trust` and still needs the wizard. Worth it only with more users.
 4. **pkg (self-signed or unsigned).** Runs the root steps in Installer, but gets the same Gatekeeper block, cannot run the TCC wizard and needs a Developer ID Installer certificate to be clean. Do not.
