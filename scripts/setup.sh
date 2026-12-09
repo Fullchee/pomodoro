@@ -50,9 +50,18 @@ Jira:
   3. Type your site (https://<name>.atlassian.net), your Atlassian email and the token.
 
 Todoist:
-  1. In Todoist, open Settings > Integrations > Developer and copy the API token.
+  1. Copy the API token: https://app.todoist.com/app/settings/integrations/developer
   2. Click the Pomodoro menu bar item, then "Connect Todoist…".
   3. Paste the token.
 
 Each dialog shows how many items it found, or why it failed.
 EOF
+
+# setup.sh is safe to run again, so it asks before opening tabs each time.
+if [[ -t 0 ]]; then
+  read -r -p "Open both token pages in your browser now? [y/N] " answer
+  if [[ $answer == [yY]* ]]; then
+    open "https://id.atlassian.com/manage-profile/security/api-tokens"
+    open "https://app.todoist.com/app/settings/integrations/developer"
+  fi
+fi
