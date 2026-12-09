@@ -81,7 +81,7 @@ Use one stable local identity for every build. No paid Apple Developer account i
 
 ## How it behaves
 
-- **Start**: from the menu or `pomo`, 10–45 minutes, optionally with a label. The 45-minute cap is fixed in `Rules.swift`.
+- **Start**: the menu's **Start…** asks what you are working on and runs 25 minutes. A blank answer starts nothing. `pomo start` takes 10–45 minutes, optionally with a label. The 45-minute cap is fixed in `Rules.swift`.
 - **Warnings**: a banner at 5 minutes left, a red banner and beep at 1 minute, then a 10-second countdown.
 - **Break**: borderless shield-level windows on every screen, kiosk options and a key tap that lets only volume and brightness through, plus plain typing while the lock asks for your next intention. The break ends only once its time is up and an intention is set. Every break is 5 minutes, fixed in `Rules.swift`. The lock's "+5 min break" button extends it; nothing shortens it.
 - **Jira tickets and Todoist tasks**: while the break lock asks for an intention, it lists your Jira tickets and Todoist tasks at the right edge. A click types one into the intention field. Press Return to set it. Each list shows at most 15 items. The token for each service stays in your login Keychain.

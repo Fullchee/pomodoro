@@ -7,8 +7,6 @@ private let kLabelFieldWidth: CGFloat = 260
 /// Menu-bar timer. `pomodorod` owns the timeline; the app polls it and draws the warning and the lock.
 @MainActor
 internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
-  // swiftlint:disable:next no_magic_numbers
-  private static let startChoices = [10, 15, 20, 25, 30, 45]  // the menu's section lengths; the list is the constant
   /// Four polls a second; the daemon reads a report older than 5 s as the app gone.
   private static let pollInterval = 0.25
   /// Lets macOS batch the poll's wakeups with other timers; a lock up to 50 ms late is unnoticeable.
@@ -202,7 +200,8 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
     if let line = status.flatMap({ Display.calendarLine($0.calendar) }) {
       menu.addItem(disabled(line))
     }
-    if status?.canStartPlan ?? true { addStartItems(to: menu) }
+    // Idle, or an auto-started section a plan may still replace.
+    if status?.canStartPlan ?? true { menu.addItem(item("Start…", #selector(start))) }
     switch status?.phase {
     case nil, .idle:
       menu.addItem(item("Set intention for the next session…", #selector(setIntention)))
@@ -232,21 +231,6 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
     menu.addItem(item("Check lock", #selector(checkLock)))
   }
 
-  /// Idle, or an auto-started section a plan may still replace.
-  private func addStartItems(to menu: NSMenu) {
-    menu.addItem(item("Start \(Rules.defaultSectionMinutes) min", #selector(startDefault)))
-    let more = NSMenuItem(title: "Start for", action: nil, keyEquivalent: "")
-    let choices = NSMenu()
-    for minutes in Self.startChoices {
-      let choice = item("\(minutes) min", #selector(startMinutes(_:)))
-      choice.tag = minutes
-      choices.addItem(choice)
-    }
-    more.submenu = choices
-    menu.addItem(more)
-    menu.addItem(item("Start with label…", #selector(startWithLabel)))
-  }
-
   private func item(_ title: String, _ action: Selector, target: AnyObject? = nil) -> NSMenuItem {
     let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
     item.target = target ?? self
@@ -254,21 +238,13 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
   }
 
   @objc
-  private func startDefault() {
-    start(.single())
-  }
-
-  @objc
-  private func startMinutes(_ sender: NSMenuItem) {
-    start(.single(minutes: sender.tag))
-  }
-
-  @objc
-  private func startWithLabel() {
-    guard let label = askForText("What are you working on?", button: "Start \(Rules.defaultSectionMinutes) min") else {
+  private func start() {
+    let asked = askForText("What are you working on?", button: "Start \(Rules.defaultSectionMinutes) min")
+    // Every work session needs a label, so a blank answer starts nothing.
+    guard let label = asked?.trimmingCharacters(in: .whitespacesAndNewlines), !label.isEmpty else {
       return
     }
-    start(.single(label: label))
+    send(.plan(.single(label: label)))
   }
 
   /// Working, it renames the running section; idle, it labels the next one.
@@ -280,10 +256,6 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
       return
     }
     send(.setIntention(intention))
-  }
-
-  private func start(_ plan: Plan) {
-    send(.plan(plan))
   }
 
   @objc
