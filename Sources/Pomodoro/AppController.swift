@@ -49,24 +49,10 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
       self?.report(.lockEscaped(reason: reason))
     }
     // A failed answer (already answered, or the break ended) needs no alert over the lock.
-    lock.onCheckIn = { [weak self] score in
-      guard let self else {
-        return
-      }
-      Task { self.apply(await self.daemon.send(score.map { .checkIn(score: $0) } ?? .skipCheckIn)) }
-    }
-    lock.onIntention = { [weak self] intention in
-      guard let self else {
-        return
-      }
-      Task { self.apply(await self.daemon.send(.setIntention(intention))) }
-    }
-    lock.onReview = { [weak self] review in
-      guard let self else {
-        return
-      }
-      Task { self.apply(await self.daemon.send(.review(review))) }
-    }
+    lock.onCheckIn = { [weak self] score in self?.answerLock(score.map { .checkIn(score: $0) } ?? .skipCheckIn) }
+    lock.prompt.onIntention = { [weak self] intention in self?.answerLock(.setIntention(intention)) }
+    lock.prompt.onReview = { [weak self] review in self?.answerLock(.review(review)) }
+    lock.prompt.onExtend = { [weak self] in self?.answerLock(.extendBreak) }
     lock.onSelfTestFailed = { [weak self] failures in
       self?.selfTestFailures = failures
       self?.log.error("tamper 7, lock check failed: \(failures.description, privacy: .public)")
@@ -106,6 +92,10 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
       apply(await daemon.send(.attachApp(activity)))
       polling = false
     }
+  }
+
+  private func answerLock(_ request: DaemonRequest) {
+    Task { apply(await daemon.send(request)) }
   }
 
   private func send(_ request: DaemonRequest) {

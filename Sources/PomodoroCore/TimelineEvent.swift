@@ -3,6 +3,7 @@ public enum TimelineEvent: Equatable, Sendable {
   /// A plan took over an auto-started section in its first minutes.
   case autoStartReplaced(label: String, at: MonotonicInstant)
   case breakEnded(at: MonotonicInstant)
+  case breakExtended(minutes: Int, at: MonotonicInstant)
   case breakStarted(length: Duration, at: MonotonicInstant)
   case callHoldEnded(capReached: Bool, at: MonotonicInstant)
   case callHoldStarted(label: String, at: MonotonicInstant)

@@ -58,8 +58,8 @@ extension DaemonService {
     case .callHoldEnded(let capReached, let at):
       state.journal.log("call-hold-ended", detail: capReached ? "cap reached" : "call ended", at: wall(at))
 
-    case .breakStarted(let length, let at):
-      state.journal.log("break", detail: "\(Display.wholeMinutes(length)) min", at: wall(at))
+    case .breakStarted, .breakExtended, .breakEnded:
+      journalBreak(event, in: &state)
 
     case .intentionSet(let intention, let at):
       state.journal.log("intention", detail: intention, at: wall(at))
@@ -70,8 +70,19 @@ extension DaemonService {
 
     case .reviewed(let label, let review, let at):
       state.journal.log("review", detail: "\(review.rawValue): \(label)", at: wall(at))
+    }
+  }
 
-    case .breakEnded:
+  private func journalBreak(_ event: TimelineEvent, in state: inout State) {
+    switch event {
+    case .breakStarted(let length, let at):
+      state.journal.log("break", detail: "\(Display.wholeMinutes(length)) min", at: wall(at))
+
+    case .breakExtended(let minutes, let at):
+      state.journal.log("break-extended", detail: "+\(minutes) min", at: wall(at))
+
+    default:
+      // The next section's start marks the break's end.
       break
     }
   }

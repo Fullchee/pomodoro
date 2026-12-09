@@ -54,11 +54,8 @@ public struct ActivityLog: Sendable {
     case .autoStartReplaced(let label, _):
       "Plan replaced the auto-started section \"\(label)\"."
 
-    case .breakEnded:
-      "Break ended."
-
-    case .breakStarted(let length, _):
-      "Break started: \(Display.wholeMinutes(length)) min."
+    case .breakStarted, .breakExtended, .breakEnded:
+      breakText(event)
 
     case .callHoldEnded(let capReached, _):
       capReached ? "Call hold reached its cap." : "Call ended."
@@ -80,6 +77,19 @@ public struct ActivityLog: Sendable {
 
     case .sectionStarted(let label, let minutes, _):
       "Section \"\(label)\" started: \(minutes) min."
+    }
+  }
+
+  private static func breakText(_ event: TimelineEvent) -> String {
+    switch event {
+    case .breakStarted(let length, _):
+      "Break started: \(Display.wholeMinutes(length)) min."
+
+    case .breakExtended(let minutes, _):
+      "Break extended by \(minutes) min."
+
+    default:
+      "Break ended."
     }
   }
 

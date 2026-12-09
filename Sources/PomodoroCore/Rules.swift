@@ -20,6 +20,8 @@ public struct Rules: Codable, Equatable, Sendable {
   public static let breakMinutes = 5
   /// `breakMinutes` as a duration.
   public static let breakLength: Duration = .minutes(breakMinutes)
+  /// Minutes the break lock's extend button adds; fixed.
+  public static let breakExtensionMinutes = 5
 
   /// Minutes left when the first warning shows.
   public var warningMinutes = 5

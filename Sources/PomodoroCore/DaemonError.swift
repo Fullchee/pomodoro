@@ -12,6 +12,7 @@ public enum DaemonError: Error, Codable, Equatable, Sendable, CustomStringConver
   case invalidSetting(SettingsError)
   case notIdle
   case notLockApp
+  case notOnBreak
   case notWorking
   case onBreak
   case passwordNotSet
@@ -46,6 +47,9 @@ public enum DaemonError: Error, Codable, Equatable, Sendable, CustomStringConver
 
     case .onBreak:
       "Not during a break. Nothing ends a break early."
+
+    case .notOnBreak:
+      "No break is running."
 
     case .notLockApp:
       "Only the installed app at \(LockApp.executablePath) can attach as the lock."

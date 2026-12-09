@@ -13,6 +13,8 @@ public enum Display {
     return (score, "\(score) \(zone.title)")
   }
 
+  /// The break lock's extend button.
+  public static let extendBreakTitle = "+\(Rules.breakExtensionMinutes) min break"
   /// The question above the intention field on the break lock.
   public static let intentionPrompt = "What's your intention for the next session?"
 
