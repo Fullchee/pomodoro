@@ -43,6 +43,15 @@ internal final class IntentionPrompt: NSObject, NSTextFieldDelegate {
     intentionRow.isHidden = !intentionDue
   }
 
+  /// Types a picked intention, such as a Jira ticket, into the field so Return or Set sends it.
+  internal func choose(_ intention: String) {
+    field.stringValue = intention
+    // The field sits in a shield window that outlives it, so its unowned window reference is valid.
+    unsafe field.window?.makeFirstResponder(field)
+    field.currentEditor()?.selectedRange = NSRange(location: intention.utf16.count, length: 0)
+    field.invalidateIntrinsicContentSize()
+  }
+
   private func makeReviewRow() -> NSStackView {
     let buttons = SectionReview.buttonOrder.enumerated().map { index, review in
       let button = NSButton(title: review.title, target: self, action: #selector(review(_:)))

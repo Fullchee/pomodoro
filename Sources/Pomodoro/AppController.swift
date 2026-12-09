@@ -23,7 +23,8 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
   private var daemonError: DaemonError?
   private var warnings = WarningTracker()
   private let calendar = LocalCalendar()
-  private lazy var lock = LockController(calendar: calendar)
+  private let jira = JiraTickets()
+  private lazy var lock = LockController(calendar: calendar, jira: jira)
   private let warningPanel = WarningPanel()
   private var statusItem: NSStatusItem?
   private var selfTestFailures: [SelfTestFailure] = []
@@ -60,6 +61,7 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
     }
     runLaunchSelfTest()
     calendar.start()
+    jira.start()
 
     let timer = Timer(timeInterval: Self.pollInterval, repeats: true) { _ in
       MainActor.assumeIsolated { self.tick() }
@@ -219,6 +221,8 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
     for failure in selfTestFailures {
       menu.addItem(disabled("Lock check: \(failure)"))
     }
+    let jiraTitle = jira.config.map { "Jira: \($0.email)…" } ?? "Connect Jira…"
+    menu.addItem(item(jiraTitle, #selector(connectJira)))
     menu.addItem(item("Check lock", #selector(checkLock)))
   }
 
@@ -279,6 +283,11 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
   @objc
   private func done() {
     send(.done)
+  }
+
+  @objc
+  private func connectJira() {
+    JiraConnectDialog.run(jira)
   }
 
   @objc

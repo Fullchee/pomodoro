@@ -19,6 +19,7 @@ internal final class LockController {
   /// The review, extend and intention controls; the app sets their handlers.
   internal let prompt = IntentionPrompt()
   private let agenda: LockAgenda
+  private let tickets: LockTickets
   private var selfTestRun = 0
   private var selfTestCompletions: [@MainActor ([SelfTestFailure]) -> Void] = []
   private var observers: [any NSObjectProtocol] = []
@@ -39,8 +40,10 @@ internal final class LockController {
     set { picker.onPick = newValue }
   }
 
-  internal init(calendar: LocalCalendar) {
+  internal init(calendar: LocalCalendar, jira: JiraTickets) {
     agenda = LockAgenda(calendar: calendar)
+    tickets = LockTickets(source: jira)
+    tickets.onPick = { [prompt] intention in prompt.choose(intention) }
     observeEscapes()
   }
 
@@ -50,6 +53,7 @@ internal final class LockController {
   internal func lock(lines: [String]) {
     update(lines: lines)
     agenda.refresh(now: Date())
+    tickets.refresh()
     guard !isLocked else {
       checkFront()
       return
@@ -84,6 +88,7 @@ internal final class LockController {
   internal func showPrompts(review: String?, intentionDue: Bool, prefill: String?) {
     let wasAsking = prompt.isAskingForIntention
     prompt.show(review: review, intentionDue: intentionDue, prefill: prefill)
+    tickets.view.isHidden = !prompt.isAskingForIntention
     if prompt.isAskingForIntention, !wasAsking { focusPrompt() }
   }
 
@@ -238,7 +243,10 @@ internal final class LockController {
       stack.centerXAnchor.constraint(equalTo: content.centerXAnchor),
       stack.centerYAnchor.constraint(equalTo: content.centerYAnchor),
     ])
-    if withPrompt { agenda.attach(to: content) }
+    if withPrompt {
+      agenda.attach(to: content)
+      tickets.attach(to: content)
+    }
     return fields
   }
 
