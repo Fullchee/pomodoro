@@ -6,6 +6,10 @@ import PomodoroCore
 @MainActor
 internal final class ConnectDialog: NSObject {
   private static let fieldWidth: CGFloat = 260
+  private static let defaultJiraSite = "https://citylitics.atlassian.net"
+  private static let defaultJiraEmail = "fullcheez@citylitics.com"
+  private static let jiraTokenPage = "https://id.atlassian.com/manage-profile/security/api-tokens"
+  private static let todoistTokenPage = "https://app.todoist.com/app/settings/integrations/developer"
 
   private let jira: TaskSource<JiraConfig>
   private let todoist: TaskSource<TodoistConfig>
@@ -40,8 +44,8 @@ internal final class ConnectDialog: NSObject {
 
   /// The new config, `.some(nil)` to disconnect, or nil on Cancel.
   private static func askJira(current: JiraConfig?) -> JiraConfig?? {
-    let site = field(current?.site.absoluteString, placeholder: "https://example.atlassian.net (blank disconnects)")
-    let email = field(current?.email, placeholder: "Atlassian account email")
+    let site = field(current?.site.absoluteString ?? defaultJiraSite, placeholder: "Jira site URL (blank disconnects)")
+    let email = field(current?.email ?? defaultJiraEmail, placeholder: "Atlassian account email")
     let token = secureField(placeholder: "API token from id.atlassian.com")
     let fields = NSStackView(views: [site, email, token])
     fields.orientation = .vertical
@@ -53,7 +57,8 @@ internal final class ConnectDialog: NSObject {
     alert.addButton(withTitle: "Connect")
     alert.addButton(withTitle: "Cancel")
     NSApp.activate(ignoringOtherApps: true)
-    alert.window.initialFirstResponder = current == nil ? site : token
+    alert.window.initialFirstResponder = token
+    openInBrowser(jiraTokenPage)
     guard alert.runModal() == .alertFirstButtonReturn else {
       return nil
     }
@@ -75,18 +80,23 @@ internal final class ConnectDialog: NSObject {
     let alert = NSAlert()
     alert.messageText = "Connect Todoist"
     alert.informativeText =
-      "The break lock lists tasks due today or overdue. Copy the token from Todoist Settings > Integrations > "
-      + "Developer. It stays in your login Keychain."
+      "The break lock lists tasks due today or overdue. Copy the token from the Todoist page that just opened. "
+      + "It stays in your login Keychain."
     alert.accessoryView = token
     alert.addButton(withTitle: "Connect")
     alert.addButton(withTitle: "Cancel")
     NSApp.activate(ignoringOtherApps: true)
     alert.window.initialFirstResponder = token
+    openInBrowser(todoistTokenPage)
     guard alert.runModal() == .alertFirstButtonReturn else {
       return nil
     }
     let text = token.stringValue.trimmingCharacters(in: .whitespaces)
     return .some(text.isEmpty ? nil : TodoistConfig(token: text))
+  }
+
+  private static func openInBrowser(_ address: String) {
+    if let url = URL(string: address) { NSWorkspace.shared.open(url) }
   }
 
   private static func secureField(placeholder: String) -> NSSecureTextField {
