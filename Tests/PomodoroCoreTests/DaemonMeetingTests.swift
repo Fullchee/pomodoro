@@ -140,7 +140,7 @@ internal struct DaemonMeetingTests {
     _ = await daemon.app(.setIntention("Next"))
     daemon.fakeClock.advance(by: .seconds(300))
     _ = await daemon.poll(.quiet)
-    #expect(await daemon.cli(.start(minutes: 10, label: nil)) != .failure(.notIdle))
+    #expect(await daemon.cli(.start(minutes: 10, label: "Notes")) != .failure(.notIdle))
     daemon.fakeClock.advance(by: .seconds(600))
     #expect(await daemon.poll(inEvent(daemon, title: "Sprint planning"))?.phase == .onBreak)
   }
@@ -149,7 +149,7 @@ internal struct DaemonMeetingTests {
   internal func withoutTheLockAppThereIsNoMeetingHold() async throws {
     let daemon = try await withPatterns()
     _ = await daemon.poll(inEvent(daemon, title: "Sprint planning"))
-    _ = await daemon.cli(.start(minutes: 10, label: nil))
+    _ = await daemon.cli(.start(minutes: 10, label: "Notes"))
     daemon.fakeClock.advance(by: .seconds(600))
     #expect(await daemon.status()?.phase == .onBreak)
   }
