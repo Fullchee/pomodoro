@@ -15,12 +15,21 @@ public struct JiraConfig: Codable, Equatable, Sendable {
 
   private struct Fields: Decodable {
     var summary: String
+    var status: Status
+  }
+
+  private struct Status: Decodable {
+    var name: String
   }
 
   /// The most tickets the lock lists.
   public static let maxTickets = 15
-  /// Open issues assigned to you, most recently changed first.
-  internal static let jql = "assignee = currentUser() AND statusCategory != Done ORDER BY updated DESC"
+  /// Enough open issues that a low-priority one in progress still makes the cut after the status sort.
+  internal static let fetchLimit = 100
+  /// Open issues assigned to you, highest priority first; Jira ranks priorities by the site's priority scheme.
+  internal static let jql = "assignee = currentUser() AND statusCategory != Done ORDER BY priority DESC, updated DESC"
+  /// Statuses listed first, in this order; any other open status follows them.
+  internal static let statusOrder = ["in progress", "selected for development", "to do"]
 
   /// The site, such as `https://example.atlassian.net`.
   public var site: URL
@@ -36,6 +45,16 @@ public struct JiraConfig: Codable, Equatable, Sendable {
     self.token = token
   }
 
+  /// Groups issues by `statusOrder`, keeping Jira's priority order inside each group.
+  private static func byStatus(_ issues: [Issue]) -> [Issue] {
+    func rank(_ issue: Issue) -> Int {
+      statusOrder.firstIndex(of: issue.fields.status.name.lowercased()) ?? statusOrder.count
+    }
+    return issues.enumerated()
+      .sorted { lhs, rhs in (rank(lhs.element), lhs.offset) < (rank(rhs.element), rhs.offset) }
+      .map(\.element)
+  }
+
   /// The token is a secret, so only https is accepted.
   public func validate() throws(JiraError) {
     guard site.scheme == "https", site.host() != nil else {
@@ -46,7 +65,7 @@ public struct JiraConfig: Codable, Equatable, Sendable {
     }
   }
 
-  /// Your open tickets, most recently changed first.
+  /// Your open tickets: In Progress, then Selected for Development, then To Do, each highest priority first.
   public func tickets(http: some HTTPClient) async throws(JiraError) -> [JiraTicket] {
     let response: HTTPResponse
     do {
@@ -60,15 +79,17 @@ public struct JiraConfig: Codable, Equatable, Sendable {
     guard let answer = try? JSONDecoder().decode(SearchAnswer.self, from: response.body) else {
       throw .unreadable
     }
-    return answer.issues.map { JiraTicket(key: $0.key, summary: $0.fields.summary) }
+    return Self.byStatus(answer.issues).prefix(Self.maxTickets).map { issue in
+      JiraTicket(key: issue.key, summary: issue.fields.summary)
+    }
   }
 
   internal func searchRequest() -> URLRequest {
     var url = site.appending(path: "rest/api/3/search/jql")
     url.append(queryItems: [
       URLQueryItem(name: "jql", value: Self.jql),
-      URLQueryItem(name: "fields", value: "summary"),
-      URLQueryItem(name: "maxResults", value: String(Self.maxTickets)),
+      URLQueryItem(name: "fields", value: "summary,status"),
+      URLQueryItem(name: "maxResults", value: String(Self.fetchLimit)),
     ])
     var request = URLRequest(url: url)
     let credentials = Data("\(email):\(token)".utf8).base64EncodedString()

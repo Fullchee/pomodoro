@@ -7,6 +7,13 @@ import Testing
 internal struct JiraConfigTests {
   private static let searchPath = "/rest/api/3/search/jql"
 
+  private static func answer(_ issues: [(key: String, status: String)]) -> String {
+    let items = issues.map { issue in
+      #"{"key": "\#(issue.key)", "fields": {"summary": "\#(issue.key) title", "status": {"name": "\#(issue.status)"}}}"#
+    }
+    return #"{"issues": [\#(items.joined(separator: ","))]}"#
+  }
+
   private func config() throws -> JiraConfig {
     JiraConfig(site: try #require(URL(string: "https://example.atlassian.net")), email: "me@example.com", token: "t0k")
   }
@@ -19,16 +26,43 @@ internal struct JiraConfigTests {
     let request = try #require(http.requests(to: Self.searchPath).first)
     let query = try #require(request.url.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false) }?.queryItems)
     #expect(query.first { $0.name == "jql" }?.value == JiraConfig.jql)
-    #expect(query.first { $0.name == "fields" }?.value == "summary")
+    #expect(query.first { $0.name == "fields" }?.value == "summary,status")
     #expect(request.value(forHTTPHeaderField: "Authorization") == "Basic bWVAZXhhbXBsZS5jb206dDBr")
   }
 
   @Test
   internal func readsEachIssueKeyAndSummary() async throws {
     let http = FakeHTTP()
-    let body = #"{"issues": [{"id": "1", "key": "DEV-7", "fields": {"summary": "Fix login"}}], "isLast": true}"#
-    http.route(Self.searchPath, status: 200, body: body)
-    #expect(try await config().tickets(http: http) == [JiraTicket(key: "DEV-7", summary: "Fix login")])
+    http.route(Self.searchPath, status: 200, body: Self.answer([("DEV-7", "To Do")]))
+    #expect(try await config().tickets(http: http) == [JiraTicket(key: "DEV-7", summary: "DEV-7 title")])
+  }
+
+  /// Jira answers in priority order, so the input order stands for priority.
+  @Test
+  internal func inProgressComesFirstThenSelectedThenToDoKeepingPriorityOrder() async throws {
+    let http = FakeHTTP()
+    let issues = [
+      ("DEV-1", "To Do"), ("DEV-2", "In Review"), ("DEV-3", "Selected for Development"),
+      ("DEV-4", "In Progress"), ("DEV-5", "To Do"), ("DEV-6", "IN PROGRESS"),
+    ]
+    http.route(Self.searchPath, status: 200, body: Self.answer(issues))
+    let keys = try await config().tickets(http: http).map(\.key)
+    #expect(keys == ["DEV-4", "DEV-6", "DEV-3", "DEV-1", "DEV-5", "DEV-2"])
+  }
+
+  @Test
+  internal func listsAtMostTheCapAfterSorting() async throws {
+    let http = FakeHTTP()
+    let toDo = (1...JiraConfig.maxTickets).map { ("DEV-\($0)", "To Do") }
+    http.route(Self.searchPath, status: 200, body: Self.answer(toDo + [("DEV-99", "In Progress")]))
+    let keys = try await config().tickets(http: http).map(\.key)
+    #expect(keys.count == JiraConfig.maxTickets)
+    #expect(keys.first == "DEV-99")
+  }
+
+  @Test
+  internal func asksJiraForHighestPriorityFirst() {
+    #expect(JiraConfig.jql.hasSuffix("ORDER BY priority DESC, updated DESC"))
   }
 
   @Test
