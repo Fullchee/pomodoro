@@ -24,7 +24,8 @@ mkdir -p "$stage/build" "$stage/scripts"
 ditto build/Pomodoro.app "$stage/build/Pomodoro.app"
 cp build/pomodorod build/pomo "$stage/build/"
 cp -R launchd "$stage/launchd"
-cp scripts/install.sh scripts/setup.sh scripts/uninstall.sh "$stage/scripts/"
+cp setup.sh "$stage/"
+cp scripts/install.sh scripts/uninstall.sh "$stage/scripts/"
 
 # Signatures live inside the binaries and _CodeSignature, so local xattrs (._ files) stay out of the zip.
 (cd dist && ditto -c -k --norsrc --noextattr --keepParent "$name" "$name.zip" && shasum -a 256 "$name.zip" >SHA256SUMS)
