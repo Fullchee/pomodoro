@@ -72,7 +72,7 @@ check:
 
 # Build, install build/ and walk through the macOS permissions. Only the copy step runs as root, so .build stays yours.
 install: build
-    scripts/install-wizard.sh
+    scripts/setup.sh
 
 # Remove Pomodoro after the daemon allows it (asks for the settings password)
 uninstall:
