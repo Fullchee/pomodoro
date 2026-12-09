@@ -105,7 +105,7 @@ internal struct JiraConfigTests {
     #expect(JiraTicket(key: "DEV-7", summary: "Fix login").intention == "DEV-7 Fix login")
   }
 
-  /// `scripts/setup.sh` pipes this shape to `Pomodoro --connect-jira`.
+  /// `./setup.sh` pipes this shape to `Pomodoro --connect-jira`.
   @Test
   internal func decodesTheConfigSetupPipesIn() throws {
     let json = #"{"site":"https://example.atlassian.net","email":"me@example.com","token":"t0k"}"#

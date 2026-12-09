@@ -45,7 +45,7 @@ private func connectFromStandardInput<Config>(_ source: TaskSource<Config>) -> N
   dispatchMain()
 }
 
-// `just setup` pipes each token in here, so it lands in the Keychain under the app's own signature.
+// `just install` pipes each token in here, so it lands in the Keychain under the app's own signature.
 if CommandLine.arguments.contains("--connect-jira") {
   MainActor.assumeIsolated { connectFromStandardInput(TaskSource.jira()) }
 }

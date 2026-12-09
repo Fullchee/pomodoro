@@ -62,7 +62,7 @@ internal struct TodoistConfigTests {
     #expect(throws: TaskSourceError.self) { try TodoistConfig(token: "").validate() }
   }
 
-  /// `scripts/setup.sh` pipes this shape to `Pomodoro --connect-todoist`.
+  /// `./setup.sh` pipes this shape to `Pomodoro --connect-todoist`.
   @Test
   internal func decodesTheConfigSetupPipesIn() throws {
     let json = #"{"token":"t0k"}"#

@@ -4,7 +4,7 @@ import Security
 
 /// A generic class can't hold a static stored constant.
 private let kRefreshSeconds: TimeInterval = 300
-/// `just setup` saves a config from another process, so the running app re-reads the Keychain on this.
+/// `just install` saves a config from another process, so the running app re-reads the Keychain on this.
 private let kConfigChanged = Notification.Name("local.pomodoro.taskSourceConfigChanged")
 
 /// One service's intentions for the break lock, re-read every 5 minutes.
@@ -94,7 +94,7 @@ internal final class TaskSource<Config: TaskSourceConfig>: PickSource {
     return ("Connected: \(intentions.count) to pick from", true)
   }
 
-  /// Saves the JSON config `just setup` pipes in, prints the result and tells the running app to reload.
+  /// Saves the JSON config `just install` pipes in, prints the result and tells the running app to reload.
   internal func connectFromStandardInput() async -> Bool {
     let report: (message: String, isConnected: Bool)
     do {
