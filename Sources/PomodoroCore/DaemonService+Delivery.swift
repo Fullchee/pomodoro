@@ -85,7 +85,7 @@ extension DaemonService {
 
   /// Applies one Journal answer; false when the pass should stop and retry later.
   private func finished(_ call: JournalCall, _ response: HTTPResponse?, in state: inout State) -> Bool {
-    let result = result(of: call, response)
+    let result = result(of: response)
     if case .busy(let day) = call {
       updateBusy(day: day, result: result, response: response, in: &state)
     }
@@ -99,16 +99,12 @@ extension DaemonService {
     return false
   }
 
-  private func result(of call: JournalCall, _ response: HTTPResponse?) -> JournalSync.Result {
+  private func result(of response: HTTPResponse?) -> JournalSync.Result {
     switch response?.status {
     case nil:
       return .retry
 
     case let status? where HTTPResponse.successStatuses.contains(status):
-      return .sent
-
-    case HTTPResponse.conflict where { if case .claim = call { true } else { false } }():
-      log(.journalRefused("the shared timeline belongs to another device; this section stays a log entry"))
       return .sent
 
     case HTTPResponse.badRequest:
