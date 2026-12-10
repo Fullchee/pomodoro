@@ -26,6 +26,7 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
   private lazy var lock = LockController(calendar: calendar, sources: [jira, todoist])
   private lazy var connect = ConnectDialog(jira: jira, todoist: todoist)
   private let warningPanel = WarningPanel()
+  private let badge = IntentionBadge()
   private var statusItem: NSStatusItem?
   private var selfTestFailures: [SelfTestFailure] = []
 
@@ -149,6 +150,8 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
     let phase = remaining == .zero && !holdsForIntention ? .idle : status?.phase ?? .idle
     statusItem?.button?.title = Display.menuTitle(phase: phase, remaining: phase == .idle ? nil : remaining)
     statusItem?.button?.image = MenuGlyphImage.image(for: MenuGlyph(phase: phase))
+    let badgeText = Display.badgeText(phase: phase, label: status?.section?.label)
+    badge.show(badgeText, link: badgeText.flatMap(ticketLink))
 
     if phase == .onBreak, let section = status?.section, let remaining {
       warningPanel.hide()
@@ -179,6 +182,14 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
     }
     if warnings.update(remaining: remaining, rules: rules) == .urgent { NSSound.beep() }
     warningPanel.show(warnings.fired, remaining: remaining)
+  }
+
+  /// The Jira page for a label that starts with a ticket key, once Jira is connected.
+  private func ticketLink(_ label: String) -> URL? {
+    guard let config = jira.config, let key = JiraTicket.key(startingLabel: label) else {
+      return nil
+    }
+    return config.browseURL(key: key)
   }
 
   /// Auto-start waits for an intention, so the lock asks for one; setting it starts the section.

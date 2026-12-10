@@ -106,6 +106,17 @@ public enum Display {
     return holdsForIntention ? lines + ["Set your intention to end the break"] : lines
   }
 
+  /// The corner badge's text: the running session's label, or nil when no session runs.
+  public static func badgeText(phase: Phase, label: String?) -> String? {
+    switch phase {
+    case .working, .warning, .callHold, .meetingHold:
+      label
+
+    case .idle, .onBreak:
+      nil
+    }
+  }
+
   /// The warning panel's text for a level, or nil when quiet.
   public static func warningText(_ level: WarningLevel, remaining: Duration) -> String? {
     switch level {

@@ -13,4 +13,11 @@ public struct JiraTicket: Equatable, Sendable {
     self.key = key
     self.summary = summary
   }
+
+  /// The issue key a label starts with, such as `DEV-12` in "DEV-12 Fix login", or nil when it starts with none.
+  ///
+  /// Only the start counts: a picked ticket types its key first, and mid-label words like "UTF-8" look like keys.
+  public static func key(startingLabel label: String) -> String? {
+    label.prefixMatch(of: /[A-Z][A-Z0-9_]+-[1-9][0-9]*\b/).map { String($0.output) }
+  }
 }

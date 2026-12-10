@@ -27,6 +27,14 @@ internal struct DisplayTests {
     #expect(Display.menuTitle(phase: phase, remaining: remaining) == title)
   }
 
+  @Test(arguments: [
+    (Phase.working, String?("DEV-1 Fix"), String?("DEV-1 Fix")), (.warning, "DEV-1 Fix", "DEV-1 Fix"),
+    (.callHold, "Notes", "Notes"), (.meetingHold, "Notes", "Notes"), (.onBreak, "DEV-1 Fix", nil), (.idle, nil, nil),
+  ])
+  internal func badgeShowsTheLabelOnlyWhileASessionRuns(phase: Phase, label: String?, text: String?) {
+    #expect(Display.badgeText(phase: phase, label: label) == text)
+  }
+
   @Test(arguments: [(Duration.milliseconds(1), 1), (.seconds(60), 60), (.zero, 0), (.seconds(-5), 0)])
   internal func wholeSecondsRoundsUp(duration: Duration, seconds: Int) {
     #expect(Display.wholeSeconds(duration) == seconds)

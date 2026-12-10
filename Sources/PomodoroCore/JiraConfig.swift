@@ -65,6 +65,11 @@ public struct JiraConfig: TaskSourceConfig, Equatable {
     return "\(match)statusCategory != Done ORDER BY updated DESC"
   }
 
+  /// The issue's page on the site, such as `https://example.atlassian.net/browse/DEV-12`.
+  public func browseURL(key: String) -> URL {
+    site.appending(path: "browse/\(key)")
+  }
+
   /// The token is a secret, so only https is accepted.
   public func validate() throws(TaskSourceError) {
     guard site.scheme == "https", site.host() != nil else {
