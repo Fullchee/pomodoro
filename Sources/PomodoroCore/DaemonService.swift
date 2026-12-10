@@ -233,6 +233,10 @@ public final class DaemonService: Sendable {
     } else {
       events = state.timeline.advance(to: now, inCall: inCall, heldMeetingDay: heldMeetingDay(activity, in: state))
     }
+    if let event = busy(state).nextStart(after: host.wallClock) {
+      let untilEvent = Duration.seconds(event.timeIntervalSince(host.wallClock))
+      state.timeline.endSection(by: now + untilEvent - .minutes(state.timeline.rules.minutesBeforeEvent), at: now)
+    }
     // Calls look idle, so idle only counts with no call.
     if let activity, !inCall {
       events += state.timeline.idle(since: activity.at - .seconds(activity.report.idleSeconds), at: now)
@@ -265,7 +269,7 @@ public final class DaemonService: Sendable {
       return nil
     }
     let base = min(Rules.defaultSectionMinutes, state.config.rules.maxSectionMinutes(zone: zone(state)))
-    let gap = state.config.rules.calendarGapMinutes
+    let gap = state.config.rules.minutesBeforeEvent
     return busy(state).autoStartMinutes(at: host.wallClock, base: base, gapMinutes: gap)
   }
 

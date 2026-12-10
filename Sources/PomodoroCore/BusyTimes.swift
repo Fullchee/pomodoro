@@ -45,6 +45,14 @@ public struct BusyTimes: Codable, Equatable, Sendable {
     return Self(day: day, source: isRead ? .ok : reason, busy: reads.flatMap(\.busy))
   }
 
+  /// The start of today's next event after `now`; nil with none, or with no busy times for today.
+  public func nextStart(after now: Date) -> Date? {
+    guard day == JournalDay.of(now) else {
+      return nil
+    }
+    return busy.map(\.start).filter { $0 > now }.min()
+  }
+
   /// The minutes an auto-started section may run now, or nil when it may not start.
   ///
   /// With no busy times for today, the offline default holds: no event, the full base length.
@@ -55,7 +63,7 @@ public struct BusyTimes: Codable, Equatable, Sendable {
     if busy.contains(where: { $0.start <= now && now < $0.end }) {
       return nil
     }
-    guard let next = busy.map(\.start).filter({ $0 > now }).min() else {
+    guard let next = nextStart(after: now) else {
       return base
     }
     let free = Int(next.timeIntervalSince(now) / Double(TimeUnits.secondsPerMinute)) - gapMinutes

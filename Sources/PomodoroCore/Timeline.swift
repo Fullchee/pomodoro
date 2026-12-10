@@ -228,6 +228,19 @@ public struct Timeline: Codable, Equatable, Sendable {
     return rest(active, at: from)
   }
 
+  /// Moves the running section's end up to `deadline`, so its break ends before a calendar event.
+  ///
+  /// The section keeps at least the shortest section length, and never ends in the past: a skipped break is the
+  /// impulse the app exists to stop, so a late calendar event can't backdate one.
+  public mutating func endSection(by deadline: MonotonicInstant, at now: MonotonicInstant) {
+    guard case .working(var active) = state else {
+      return
+    }
+    let shortest = active.startedAt + .minutes(Rules.sectionMinutes.lowerBound)
+    active.endsAt = min(active.endsAt, max(deadline, shortest, now))
+    state = .working(active)
+  }
+
   /// Time left in the current section or break; in a call hold, time until the cap.
   public func remaining(at now: MonotonicInstant) -> Duration? {
     switch state {

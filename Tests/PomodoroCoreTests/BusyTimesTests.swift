@@ -39,4 +39,15 @@ internal struct BusyTimesTests {
     let stale = BusyTimes(day: "2027-01-14", source: .ok, busy: [BusyInterval(start: minutes(-1), end: minutes(60))])
     #expect(stale.autoStartMinutes(at: kMorning, base: 20, gapMinutes: 5) == 20)
   }
+
+  @Test
+  internal func nextStartSkipsPastAndRunningEvents() {
+    #expect(busy.nextStart(after: minutes(-90)) == minutes(60))
+  }
+
+  @Test
+  internal func anotherDaysTimesHaveNoNextStart() {
+    let stale = BusyTimes(day: "2027-01-14", source: .ok, busy: [BusyInterval(start: minutes(10), end: minutes(60))])
+    #expect(stale.nextStart(after: kMorning) == nil)
+  }
 }

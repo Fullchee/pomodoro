@@ -30,7 +30,7 @@ internal struct DaemonCalendarTests {
     let daemon = try await syncing(
       busy: #"{"status":"ok","busy":[{"start":"2027-01-15T08:25:00Z","end":"2027-01-15T09:00:00Z"}]}"#
     )
-    #expect(await autoStart(daemon)?.section?.minutes == 20)
+    #expect(await autoStart(daemon)?.section?.minutes == 15)
   }
 
   @Test
@@ -119,7 +119,15 @@ internal struct DaemonCalendarTests {
     _ = await daemon.app(.setIntention("Code"))
     _ = await daemon.poll(localCalendar(BusyInterval(start: minutes(25), end: minutes(60))))
     daemon.service.tick()
-    #expect(await daemon.status()?.section?.minutes == 20)
+    #expect(await daemon.status()?.section?.minutes == 15)
+  }
+
+  @Test
+  internal func aManualSectionEndsSoItsBreakEndsBeforeTheNextEvent() async throws {
+    let daemon = try Harness()
+    _ = await daemon.cli(.start(minutes: 25, label: "Code"))
+    _ = await daemon.poll(localCalendar(BusyInterval(start: minutes(25), end: minutes(60))))
+    #expect(await daemon.status()?.remainingSeconds == 15 * 60)
   }
 
   @Test
