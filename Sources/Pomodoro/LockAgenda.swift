@@ -10,6 +10,7 @@ internal final class LockAgenda: NSObject {
   private static let lineFontSize: CGFloat = 16
   private static let pastAlpha: CGFloat = 0.45
   private static let inset: CGFloat = 48
+  private static let belowSpacing: CGFloat = 24
 
   private let calendar: LocalCalendar
   private let titleField = NSTextField()
@@ -56,14 +57,17 @@ internal final class LockAgenda: NSObject {
     }
   }
 
-  /// Pins the agenda to the left edge of the menu-bar screen's shield and seeds the start time.
-  internal func attach(to content: NSView) {
+  /// Pins the agenda, with `below` under it, to the left edge of the menu-bar screen's shield and seeds the start time.
+  internal func attach(to content: NSView, above below: NSView) {
     reset(now: Date())
-    view.translatesAutoresizingMaskIntoConstraints = false
-    content.addSubview(view)
+    let column = LockRows.column([view, below])
+    column.alignment = .leading
+    column.spacing = Self.belowSpacing
+    column.translatesAutoresizingMaskIntoConstraints = false
+    content.addSubview(column)
     NSLayoutConstraint.activate([
-      view.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: Self.inset),
-      view.centerYAnchor.constraint(equalTo: content.centerYAnchor),
+      column.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: Self.inset),
+      column.centerYAnchor.constraint(equalTo: content.centerYAnchor),
     ])
   }
 

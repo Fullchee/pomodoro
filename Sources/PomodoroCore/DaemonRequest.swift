@@ -32,8 +32,12 @@ public enum DaemonRequest: Codable, Equatable, Sendable {
   case setPassword(current: String?, new: String)
   case settings
   case skipCheckIn
+  /// The Stand-up note's plain text, sent when a lock lifts; the daemon queues it for the Journal if it changed.
+  case standupNote(String)
   case start(minutes: Int, label: String)
   case status
+  /// Today's sections for the Break lock's Day timeline.
+  case today
 
   /// Requests the settings password guards, or would set it.
   internal var changesSettings: Bool {

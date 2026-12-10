@@ -20,6 +20,8 @@ internal final class LockController {
   internal let prompt = IntentionPrompt()
   internal let standup = StandupNote(file: StandupNote.defaultFile)
   private let agenda: LockAgenda
+  /// The app fills in its sections and upcoming block.
+  internal let day = LockDayTimeline()
   private let tickets: LockPickList
   private var selfTestRun = 0
   private var selfTestCompletions: [@MainActor ([SelfTestFailure]) -> Void] = []
@@ -49,6 +51,7 @@ internal final class LockController {
   internal func lock(lines: [String]) {
     update(lines: lines)
     agenda.refresh(now: Date())
+    day.refresh(now: Date())
     tickets.refresh()
     guard !isLocked else {
       checkFront()
@@ -240,7 +243,7 @@ internal final class LockController {
       stack.centerYAnchor.constraint(equalTo: content.centerYAnchor),
     ])
     if withPrompt {
-      agenda.attach(to: content)
+      agenda.attach(to: content, above: day.view)
       tickets.attach(to: content)
     }
     return fields

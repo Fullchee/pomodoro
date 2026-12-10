@@ -5,4 +5,6 @@ public enum DaemonResponse: Codable, Equatable, Sendable {
   case ok
   case settings(Rules, meetingPatterns: [String])
   case status(Status)
+  /// Today's sections from the Journal and this Mac, by start time.
+  case today([DaySection])
 }

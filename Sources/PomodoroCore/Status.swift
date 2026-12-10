@@ -18,6 +18,8 @@ public struct Status: Codable, Equatable, Sendable {
   public var intentionDue = false
   /// The plan's label for the section after this break, offered as its intention; nil after a plan's last section.
   public var nextLabel: String?
+  /// The planned minutes of the section after this break; nil after a plan's last section.
+  public var nextMinutes: Int?
   /// The break lock asks "Did you do it?" about the section it follows.
   public var reviewDue = false
   /// Whether auto-start can see today's calendar; the daemon fills it in.
@@ -55,6 +57,7 @@ public struct Status: Codable, Equatable, Sendable {
       intentionDue = rest.intention == nil
       reviewDue = rest.reviewDue
       nextLabel = rest.nextSection?.label
+      nextMinutes = rest.nextSection?.minutes
     }
   }
 

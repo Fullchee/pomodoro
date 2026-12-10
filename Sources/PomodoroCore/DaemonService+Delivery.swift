@@ -67,6 +67,12 @@ extension DaemonService {
         state.busyCheckedAt = now
         calls.insert(.busy(day: today), at: 0)
       }
+      // Last, so the answer holds what this pass uploaded.
+      let todayStale = state.journalToday.map { now - $0.askedAt >= Self.busyRefresh } ?? true
+      if case .onBreak = state.timeline.state, todayStale {
+        state.journalToday = (state.journalToday?.sections ?? [], now)
+        calls.append(.day(today))
+      }
       return (calls, config)
     }
     guard let pass else {
@@ -86,6 +92,13 @@ extension DaemonService {
   /// Applies one Journal answer; false when the pass should stop and retry later.
   private func finished(_ call: JournalCall, _ response: HTTPResponse?, in state: inout State) -> Bool {
     let result = result(of: response)
+    if case .day(let day) = call {
+      // The timeline is only for show, so a failure never holds back uploads.
+      if result == .sent, let answer = response.flatMap({ JournalCall.decodeDay($0.body, day: day) }) {
+        state.journalToday?.sections = answer.daySections
+      }
+      return true
+    }
     if case .busy(let day) = call {
       updateBusy(day: day, result: result, response: response, in: &state)
     }

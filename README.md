@@ -85,7 +85,8 @@ Use one stable local identity for every build. No paid Apple Developer account i
 - **Start**: the menu's **Start…** asks what you are working on and runs 25 minutes. A blank answer starts nothing. `pomo start --label "..."` takes 10–45 minutes; it refuses a missing label. The 45-minute cap is fixed in `Rules.swift`.
 - **Warnings**: a banner at 5 minutes left, a red banner and beep at 1 minute, then a 10-second countdown.
 - **Break**: borderless shield-level windows on every screen, kiosk options and a key tap that lets only volume and brightness through, plus plain typing while the lock asks for your next intention. The break ends only once its time is up and an intention is set. Every break is 5 minutes, fixed in `Rules.swift`. The lock's "+5 min break" button extends it; nothing shortens it.
-- **Stand-up note**: the break lock has a box for what you did today. Type "- " to start a bullet; Tab and Shift-Tab nest it. The B and I buttons bold and italicize, because the lock blocks Command. **Copy for Slack**, on the lock or in the menu bar, copies it with its formatting for the stand-up channel. The note stays until you click **Clear** twice.
+- **Stand-up note**: the break lock has a box for what you did today. Type "- " to start a bullet; Tab and Shift-Tab nest it. The B and I buttons bold and italicize, because the lock blocks Command. **Copy for Slack**, on the lock or in the menu bar, copies it with its formatting for the stand-up channel. The note stays until you click **Clear** twice. When a lock lifts, a changed note goes to the Journal as plain text.
+- **Day timeline**: under the agenda, the break lock draws today's sessions from every device as a calendar day, scrolled to the last few hours. Done sessions are solid red, missed ones are dashed outlines, and the plan's next session is striped. A red line marks now. It shows this Mac's sessions even offline.
 - **Jira tickets and Todoist tasks**: while the break lock asks for an intention, it lists your Jira tickets and Todoist tasks at the right edge. A click types one into the intention field. Press Return to set it. Each list shows at most 15 items. The token for each service stays in your login Keychain.
   - **Jira**: shows your open assigned issues. In Progress comes first, then Selected for Development, then To Do, then any other open status. Inside each status, higher priority comes first. To connect, run `just install`, or click **Connect Jira…** in the menu. Both open the [API token page](https://id.atlassian.com/manage-profile/security/api-tokens) and fill in the site and account email. A blank site disconnects.
   - **Todoist**: shows tasks due today or overdue. Higher priority comes first (p1 before p4), then the earliest due date. To connect, run `just install`, or click **Connect Todoist…** in the menu. Both open Todoist Settings > Integrations > Developer, where you copy the token. A blank token in the menu dialog disconnects.
@@ -146,10 +147,11 @@ The daemon syncs with the Journal Worker using the Macs' Access service token, f
 
 | Data | Route |
 |---|---|
-| Finished sections and events (`break`, `call-hold`, `meeting-hold`, `rested`, `tamper-<trigger>`, …) | `POST /api/pomodoro/mac` |
+| Finished sections and events (`break`, `call-hold`, `meeting-hold`, `rested`, `standup-note`, `tamper-<trigger>`, …) | `POST /api/pomodoro/mac` |
 | The shared timeline: a claim at each section start, and again with the end | `POST /api/pomodoro/now/mac` |
 | Lock-screen Check-ins | `POST /api/check-ins/mac` |
 | Today's busy times, every 5 minutes | `GET /api/plan/busy/mac` |
+| Today's sections from every device, every 5 minutes during a break | `GET /api/pomodoro/day/mac` |
 
 - **Offline**: everything queues in `/Library/Application Support/Pomodoro/journal.json` and retries every minute. Each item has a client id, so a retry never stores it twice.
 - **Shared timeline**: every claim gets 200 with the timeline. When the phone holds it, the Mac keeps its section as a plain log entry. An auto-started section claims only after its 5-minute takeover window.
@@ -157,6 +159,6 @@ The daemon syncs with the Journal Worker using the Macs' Access service token, f
 
 Setup:
 
-1. In Cloudflare Access, admit the Macs' service token to `api/pomodoro/mac`, `api/pomodoro/now/mac`, `api/plan/busy/mac` and `api/check-ins/mac` (the Journal's `scripts/owner-gate.sh` walks through it).
+1. In Cloudflare Access, admit the Macs' service token to `api/pomodoro/mac`, `api/pomodoro/now/mac`, `api/pomodoro/day/mac`, `api/plan/busy/mac` and `api/check-ins/mac` (the Journal's `scripts/owner-gate.sh` walks through it).
 2. Read the token from this Mac's Keychain: `security find-generic-password -s journal-screen-time -a client-id -w`, then `-a client-secret`.
 3. Run `pomo settings set-journal`. If a password is set, the holder types it; otherwise press Enter. You type the Journal URL, a device name (blank for `mac`) and the token.

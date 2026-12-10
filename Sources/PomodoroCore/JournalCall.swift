@@ -5,6 +5,8 @@ internal enum JournalCall: Equatable, Sendable {
   case busy(day: String)
   case checkIn(PendingCheckIn)
   case claim(NowClaim)
+  /// Every device's sections on one Day, for the Break lock's Day timeline.
+  case day(String)
   case upload(sections: [FinishedSection], events: [JournalEvent])
 
   /// The Worker caps labels at 200 and details at 2000 characters.
@@ -24,8 +26,23 @@ internal enum JournalCall: Equatable, Sendable {
     }
   }
 
-  /// The Worker answers with `toISOString()`, which has milliseconds `.iso8601` can't read.
   internal static func decodeBusy(_ data: Data, day: String) -> BusyTimes? {
+    guard let answer = try? journalDecoder().decode(BusyAnswer.self, from: data),
+      let source = BusyTimes.Source(rawValue: answer.status), ![.unknown, .notSetUp].contains(source)
+    else { return nil }
+    return BusyTimes(day: day, source: source, busy: answer.busy)
+  }
+
+  /// nil when the answer is unreadable or for another Day.
+  internal static func decodeDay(_ data: Data, day: String) -> DayAnswer? {
+    guard let answer = try? journalDecoder().decode(DayAnswer.self, from: data), answer.day == day else {
+      return nil
+    }
+    return answer
+  }
+
+  /// The Worker answers with `toISOString()`, which has milliseconds `.iso8601` can't read.
+  private static func journalDecoder() -> JSONDecoder {
     let decoder = JSONDecoder()
     decoder.dateDecodingStrategy = .custom { decoder in
       let text = try decoder.singleValueContainer().decode(String.self)
@@ -35,10 +52,7 @@ internal enum JournalCall: Equatable, Sendable {
       }
       return date
     }
-    guard let answer = try? decoder.decode(BusyAnswer.self, from: data),
-      let source = BusyTimes.Source(rawValue: answer.status), ![.unknown, .notSetUp].contains(source)
-    else { return nil }
-    return BusyTimes(day: day, source: source, busy: answer.busy)
+    return decoder
   }
 
   internal static func clip(_ text: String, _ limit: Int) -> String {
@@ -81,6 +95,9 @@ internal enum JournalCall: Equatable, Sendable {
 
     case .busy(let day):
       return config.request("GET", "api/plan/busy/mac", query: [URLQueryItem(name: "day", value: day)], body: nil)
+
+    case .day(let day):
+      return config.request("GET", "api/pomodoro/day/mac", query: [URLQueryItem(name: "day", value: day)], body: nil)
     }
   }
 }

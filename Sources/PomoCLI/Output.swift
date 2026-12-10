@@ -14,6 +14,9 @@ internal enum Output {
     case .context(let context):
       json(context)
 
+    case .today(let sections):
+      json(sections)
+
     case .ok:
       json(["ok": true])
 
@@ -49,6 +52,10 @@ internal enum Output {
 
     case .context(let context):
       text(context)
+
+    case .today(let sections):
+      sections.map { "\(Agenda.clock($0.startedAt)) \($0.label): \($0.actualMinutes) min, \($0.outcome.rawValue)" }
+        .joined(separator: "\n")
 
     case .ok:
       "OK"

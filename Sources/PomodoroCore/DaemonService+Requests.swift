@@ -62,7 +62,7 @@ extension DaemonService {
     return .status(status(state))
   }
 
-  /// The break lock's prompts and the intention the menu bar sets.
+  /// The break lock's prompts, its Day timeline and Stand-up note, and the intention the menu bar sets.
   internal func answerLock(_ request: DaemonRequest, in state: inout State) -> DaemonResponse {
     switch request {
     case .checkIn(let score):
@@ -79,6 +79,12 @@ extension DaemonService {
 
     case .extendBreak:
       extendBreak(in: &state)
+
+    case .today:
+      .today(today(state))
+
+    case .standupNote(let text):
+      standupNote(text, in: &state)
 
     default:
       preconditionFailure("answer(_:in:) sends only the lock's requests here")
@@ -131,6 +137,19 @@ extension DaemonService {
       status: status(state),
       history: state.journal.history
     )
+  }
+
+  /// The Journal's sections for today with this Mac's, so the timeline works offline and before an upload.
+  internal func today(_ state: State) -> [DaySection] {
+    let journal = state.journalToday?.sections ?? []
+    let local = state.journal.history + state.journal.sections
+    return DaySection.merge(journal: journal, local: local, day: JournalDay.of(host.wallClock))
+  }
+
+  internal func standupNote(_ text: String, in state: inout State) -> DaemonResponse {
+    state.journal.standupNote(text, at: host.wallClock)
+    saveJournal(state)
+    return .ok
   }
 
   /// On the break lock, with the Journal set up, at most once per interval.
