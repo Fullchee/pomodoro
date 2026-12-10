@@ -1,7 +1,7 @@
 import AppKit
 
 /// A plain-text field editor with no context menu and no system text services.
-internal final class LockFieldEditor: NSTextView {
+internal final class LockTextView: NSTextView {
   override internal static var defaultMenu: NSMenu? { nil }
 
   override internal init(frame: NSRect, textContainer: NSTextContainer?) {

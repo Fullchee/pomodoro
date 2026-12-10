@@ -5,17 +5,17 @@ import Testing
 
 @MainActor
 @Suite
-internal struct LockFieldEditorTests {
+internal struct LockTextViewTests {
   @Test
   internal func keepsTypedText() {
-    let editor = LockFieldEditor()
+    let editor = LockTextView()
     editor.insertText("focus", replacementRange: NSRange(location: NSNotFound, length: 0))
     #expect(editor.string == "focus")
   }
 
   @Test
   internal func keepsLockSettings() {
-    let editor = LockFieldEditor()
+    let editor = LockTextView()
     #expect(editor.isFieldEditor)
     #expect(!editor.isRichText)
     #expect(!editor.isContinuousSpellCheckingEnabled)
@@ -23,6 +23,6 @@ internal struct LockFieldEditorTests {
 
   @Test
   internal func hasNoContextMenu() {
-    #expect(LockFieldEditor.defaultMenu == nil)
+    #expect(LockTextView.defaultMenu == nil)
   }
 }

@@ -8,7 +8,7 @@ internal final class ShieldWindow: NSWindow {
   private static let blue: CGFloat = 0.14
   internal static let color = NSColor(calibratedRed: red, green: green, blue: blue, alpha: 1)
 
-  private let editor = LockFieldEditor()
+  private let editor = LockTextView()
 
   override internal var canBecomeKey: Bool { true }
   override internal var canBecomeMain: Bool { true }
