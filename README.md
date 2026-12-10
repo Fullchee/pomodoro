@@ -33,7 +33,7 @@ The app and `pomo` reach the daemon through the Mach service `local.pomodoro.dae
 1. Set up, build and install: `just install`, as yourself, in a terminal where you can type. On a new clone, run `./setup.sh` instead, because it installs `just`. The script is safe to run again. It installs the tools with Homebrew and mise and the lefthook git hooks, then runs `just build`. Next it runs the install script with `sudo`, which copies `build/`, writes root-owned plists and runs `launchctl bootstrap`. It refuses during a break. The script then checks that Pomodoro is on in System Settings → Privacy & Security → Device Control and Data Access (Accessibility before macOS 27), and the same for Calendars. It opens a pane only when Pomodoro is off there. It then runs the menu's **Check lock** itself and shows any failure. Last, it opens the Jira and Todoist token pages and asks you to paste each token. Press Enter at a token prompt to skip that service.
 2. The password holder runs `pomo settings set-password` at your terminal. Leave the current password blank the first time.
 3. The holder sets up alerts (see [Tamper alerts](#tamper-alerts)), then runs `pomo settings set-alerts`. A test push arrives right away.
-4. Turn on Journal sync (see [Journal sync](#journal-sync)): the holder types the password into `pomo settings set-journal`.
+4. Turn on Journal sync (see [Journal sync](#journal-sync)): run `pomo settings set-journal`. Once a password is set, the holder types it first.
 
 ### From a GitHub release
 
@@ -65,7 +65,7 @@ To cut a release, merge the open "bump version" PR, then push a tag that matches
 | `pomo settings` | Lists settings; `pomo settings set <name> <value>` changes one with the password |
 | `pomo settings set-alerts` | Holder only: the ntfy topic URL and healthchecks.io ping URL, typed without echo |
 | `pomo settings set-meeting-patterns ["..."]` | Replaces the Meeting patterns: events whose title contains one hold one break a day. Needs the password; no patterns turns it off |
-| `pomo settings set-journal` | The Journal URL, device name and Access service token, typed without echo. Needs the password; a blank URL turns sync off |
+| `pomo settings set-journal` | The Journal URL, device name and Access service token, typed without echo. Needs the password once one is set; a blank URL turns sync off |
 
 Add `--json` to any command. Exit codes: 0 success, 1 refused, 2 bad usage. There is no `extend`, `skip`, `stop` or `pause`.
 
@@ -159,4 +159,4 @@ Setup:
 
 1. In Cloudflare Access, admit the Macs' service token to `api/pomodoro/mac`, `api/pomodoro/now/mac`, `api/plan/busy/mac` and `api/check-ins/mac` (the Journal's `scripts/owner-gate.sh` walks through it).
 2. Read the token from this Mac's Keychain: `security find-generic-password -s journal-screen-time -a client-id -w`, then `-a client-secret`.
-3. Run `pomo settings set-journal`. The holder types the password; you type the Journal URL, a device name (blank for `mac`) and the token.
+3. Run `pomo settings set-journal`. If a password is set, the holder types it; otherwise press Enter. You type the Journal URL, a device name (blank for `mac`) and the token.
