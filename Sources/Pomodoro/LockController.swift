@@ -42,7 +42,7 @@ internal final class LockController {
 
   internal init(calendar: LocalCalendar, sources: [any PickSource]) {
     agenda = LockAgenda(calendar: calendar)
-    tickets = LockPickList(sources: sources)
+    tickets = LockPickList(sources: sources, defaults: .standard)
     tickets.onPick = { [prompt] intention in prompt.choose(intention) }
     observeEscapes()
   }
@@ -88,7 +88,7 @@ internal final class LockController {
   internal func showPrompts(review: String?, intentionDue: Bool, prefill: String?) {
     let wasAsking = prompt.isAskingForIntention
     prompt.show(review: review, intentionDue: intentionDue, prefill: prefill)
-    tickets.view.isHidden = !prompt.isAskingForIntention
+    tickets.show(prompt.isAskingForIntention)
     if prompt.isAskingForIntention, !wasAsking { focusPrompt() }
   }
 

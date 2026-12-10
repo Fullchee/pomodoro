@@ -53,6 +53,18 @@ public struct JiraConfig: TaskSourceConfig, Equatable {
       .map(\.element)
   }
 
+  /// Open issues on the site whose text matches `text`, the last word as a prefix, most recently updated first.
+  ///
+  /// Lucene operators such as `-` or `"` break Jira's text search, so only letters and digits reach it.
+  internal static func searchJQL(_ text: String) -> String {
+    let words = text.split { !$0.isLetter && !$0.isNumber }
+    var clauses = words.isEmpty ? [] : ["text ~ \"\(words.joined(separator: " "))*\""]
+    let trimmed = text.trimmingCharacters(in: .whitespaces)
+    if trimmed.wholeMatch(of: /[A-Za-z][A-Za-z0-9_]*-[0-9]+/) != nil { clauses.append("key = \(trimmed.uppercased())") }
+    let match = clauses.isEmpty ? "" : "(\(clauses.joined(separator: " OR "))) AND "
+    return "\(match)statusCategory != Done ORDER BY updated DESC"
+  }
+
   /// The token is a secret, so only https is accepted.
   public func validate() throws(TaskSourceError) {
     guard site.scheme == "https", site.host() != nil else {
@@ -65,9 +77,21 @@ public struct JiraConfig: TaskSourceConfig, Equatable {
 
   /// Your open tickets: In Progress, then Selected for Development, then To Do, each highest priority first.
   public func tickets(http: some HTTPClient) async throws(TaskSourceError) -> [JiraTicket] {
-    let answer = try await Self.fetch(searchRequest(), http: http, as: SearchAnswer.self)
+    let answer = try await Self.fetch(
+      searchRequest(jql: Self.jql, limit: Self.fetchLimit), http: http, as: SearchAnswer.self
+    )
     return Self.byStatus(answer.issues).prefix(Display.maxPicks).map { issue in
       JiraTicket(key: issue.key, summary: issue.fields.summary)
+    }
+  }
+
+  /// Open tickets on the site that match `text`, as "KEY Title".
+  public func search(_ text: String, http: some HTTPClient) async throws(TaskSourceError) -> [String] {
+    let answer = try await Self.fetch(
+      searchRequest(jql: Self.searchJQL(text), limit: Display.maxPicks), http: http, as: SearchAnswer.self
+    )
+    return answer.issues.prefix(Display.maxPicks).map { issue in
+      JiraTicket(key: issue.key, summary: issue.fields.summary).intention
     }
   }
 
@@ -76,12 +100,12 @@ public struct JiraConfig: TaskSourceConfig, Equatable {
     try await tickets(http: http).map(\.intention)
   }
 
-  internal func searchRequest() -> URLRequest {
+  internal func searchRequest(jql: String, limit: Int) -> URLRequest {
     var url = site.appending(path: "rest/api/3/search/jql")
     url.append(queryItems: [
-      URLQueryItem(name: "jql", value: Self.jql),
+      URLQueryItem(name: "jql", value: jql),
       URLQueryItem(name: "fields", value: "summary,status"),
-      URLQueryItem(name: "maxResults", value: String(Self.fetchLimit)),
+      URLQueryItem(name: "maxResults", value: String(limit)),
     ])
     var request = URLRequest(url: url)
     let credentials = Data("\(email):\(token)".utf8).base64EncodedString()

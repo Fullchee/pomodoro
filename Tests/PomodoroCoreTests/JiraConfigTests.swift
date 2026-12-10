@@ -66,6 +66,32 @@ internal struct JiraConfigTests {
   }
 
   @Test
+  internal func searchMatchesTheTextWithTheLastWordAsAPrefix() {
+    #expect(
+      JiraConfig.searchJQL(#"fix "log-in"#)
+        == #"(text ~ "fix log in*") AND statusCategory != Done ORDER BY updated DESC"#
+    )
+  }
+
+  @Test
+  internal func searchForAKeyAlsoMatchesThatKey() {
+    #expect(JiraConfig.searchJQL(" dev-12 ").contains("OR key = DEV-12)"))
+  }
+
+  @Test
+  internal func searchListsAtMostTheCapInJirasOrder() async throws {
+    let http = FakeHTTP()
+    let issues = (1...Display.maxPicks + 1).map { ("DEV-\($0)", "To Do") }
+    http.route(Self.searchPath, status: 200, body: Self.answer(issues))
+    let found = try await config().search("login", http: http)
+    #expect(found.count == Display.maxPicks)
+    #expect(found.first == "DEV-1 DEV-1 title")
+    let request = try #require(http.requests(to: Self.searchPath).first)
+    let query = try #require(request.url.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false) }?.queryItems)
+    #expect(query.first { $0.name == "jql" }?.value == JiraConfig.searchJQL("login"))
+  }
+
+  @Test
   internal func aRefusedTokenSaysToConnectAgain() async throws {
     let http = FakeHTTP()
     http.answer(401)

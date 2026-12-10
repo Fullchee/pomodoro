@@ -16,7 +16,7 @@ public enum Display {
   /// The break lock's extend button.
   public static let extendBreakTitle = "+\(Rules.breakExtensionMinutes) min break"
   /// The most items the break lock lists from one service, such as Jira.
-  public static let maxPicks = 15
+  public static let maxPicks = 10
   /// The question above the intention field on the break lock.
   public static let intentionPrompt = "What's your intention for the next session?"
   /// The lock before an auto-start, which waits for an intention.
