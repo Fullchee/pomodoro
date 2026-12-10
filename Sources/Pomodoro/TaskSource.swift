@@ -164,3 +164,12 @@ extension TaskSource where Config == TodoistConfig {
     TaskSource(name: "Todoist", keychainService: "local.pomodoro.todoist", emptyMessage: "Nothing due today")
   }
 }
+
+extension TaskSource: SearchablePickSource where Config == JiraConfig {
+  internal func search(_ text: String) async throws(TaskSourceError) -> [String] {
+    guard let config else {
+      return []
+    }
+    return try await config.search(text, http: http)
+  }
+}
