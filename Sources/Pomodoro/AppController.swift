@@ -12,10 +12,10 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
   /// Lets macOS batch the poll's wakeups with other timers; a lock up to 50 ms late is unnoticeable.
   private static let pollTolerance = 0.05
 
-  private let clock = MachContinuousClock()
-  private let log = Logger(subsystem: "local.pomodoro", category: "app")
-  private let daemon = DaemonClient(transport: XPCTransport.daemon())
-  private var status: Status?
+  internal let clock = MachContinuousClock()
+  internal let log = Logger(subsystem: "local.pomodoro", category: "app")
+  internal let daemon = DaemonClient(transport: XPCTransport.daemon())
+  internal private(set) var status: Status?
   private var polledAt = MonotonicInstant(nanoseconds: 0)
   private var polling = false
   private var daemonError: DaemonError?
@@ -23,12 +23,14 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
   private let calendar = LocalCalendar()
   private let jira = TaskSource.jira()
   private let todoist = TaskSource.todoist()
-  private lazy var lock = LockController(calendar: calendar, sources: [jira, todoist])
+  internal private(set) lazy var lock = LockController(calendar: calendar, sources: [jira, todoist])
   private lazy var connect = ConnectDialog(jira: jira, todoist: todoist)
   private let warningPanel = WarningPanel()
   private let badge = IntentionBadge()
   private var statusItem: NSStatusItem?
   private var selfTestFailures: [SelfTestFailure] = []
+  /// When the lock last asked for today's sections; a lift clears it, so the next lock asks at once.
+  internal var todayAskedAt: MonotonicInstant?
 
   /// A refused request leaves the daemon reachable; only an unreachable one can't take the intention.
   private var daemonUnreachable: Bool {
@@ -135,7 +137,7 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
     case .failure(let error):
       daemonError = error
 
-    case .ok, .settings, .context:
+    case .ok, .settings, .context, .today:
       return
     }
     render()
@@ -157,6 +159,7 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
       warningPanel.hide()
       // An app-modal dialog blocks clicks on the shields, so the intention field and buttons couldn't be reached.
       if NSApp.modalWindow != nil { NSApp.abortModal() }
+      showToday(breakLeft: remaining)
       lock.lock(
         lines: Display.lockLines(label: section.label, remaining: remaining, holdsForIntention: holdsForIntention)
       )
@@ -173,6 +176,7 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
       showStartLock()
       return
     }
+    if lock.isLocked { lockLifted() }
     lock.unlock()
     guard phase == .warning, let remaining, let rules = status?.rules else {
       // Every section follows idle or a break, so this resets the warnings once per section.
@@ -196,6 +200,7 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
   private func showStartLock() {
     warningPanel.hide()
     if NSApp.modalWindow != nil { NSApp.abortModal() }
+    showToday(breakLeft: nil)
     lock.lock(lines: Display.startLockLines)
     lock.showCheckIn(false)
     lock.showPrompts(review: nil, intentionDue: true, prefill: nil)

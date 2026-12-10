@@ -51,6 +51,8 @@ public struct JournalSync: Codable, Equatable, Sendable {
   internal var newestCheckIn: LocalCheckIn?
   /// The last time the picker was answered or skipped.
   internal var lastCheckInPrompt: Date?
+  /// The Stand-up note last queued, so an unchanged note goes up once.
+  internal var loggedStandupNote: String?
 
   /// Creates an empty sync state.
   public init() {
@@ -137,6 +139,16 @@ public struct JournalSync: Codable, Equatable, Sendable {
     events = Self.capped(events + [JournalEvent(clientID: UUID(), at: at, type: type, detail: detail)])
   }
 
+  /// Queues the note as a `standup-note` event when it changed since the last one; a blank note stays local.
+  internal mutating func standupNote(_ text: String, at: Date) {
+    let note = text.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !note.isEmpty, note != loggedStandupNote else {
+      return
+    }
+    loggedStandupNote = note
+    log("standup-note", detail: note, at: at)
+  }
+
   /// The picker shows at most once per interval, answered or skipped.
   internal func checkInDue(at now: Date, intervalHours: Int) -> Bool {
     guard let last = lastCheckInPrompt else {
@@ -198,7 +210,7 @@ public struct JournalSync: Codable, Equatable, Sendable {
     case .checkIn(let checkIn):
       checkIns.removeAll { $0.clientID == checkIn.clientID }
 
-    case .busy:
+    case .busy, .day:
       break
     }
   }

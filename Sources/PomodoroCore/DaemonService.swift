@@ -22,6 +22,8 @@ public final class DaemonService: Sendable {
     internal var journal = JournalSync()
     internal var busy = BusyTimes.unread
     internal var busyCheckedAt: MonotonicInstant?
+    /// The Journal's last sections for the Day timeline, and when they were last asked for.
+    internal var journalToday: (sections: [DaySection], askedAt: MonotonicInstant)?
     internal var journalRetryAt: MonotonicInstant?
     /// The password hash can't be trusted, so every password-guarded request is refused.
     internal var configLost = false
@@ -177,7 +179,7 @@ public final class DaemonService: Sendable {
       tamper(Self.tamper(for: report), in: &state)
       return .ok
 
-    case .checkIn, .skipCheckIn, .setIntention, .review, .extendBreak:
+    case .checkIn, .skipCheckIn, .setIntention, .review, .extendBreak, .today, .standupNote:
       return answerLock(request, in: &state)
 
     case .context:
@@ -212,7 +214,7 @@ public final class DaemonService: Sendable {
       return setMeetingPatterns(patterns, password: password, in: &state)
 
     case .status, .attachApp, .start, .plan, .done, .report, .checkIn, .skipCheckIn, .context, .setIntention, .review,
-      .extendBreak:
+      .extendBreak, .today, .standupNote:
       preconditionFailure("answer(_:in:) handles every request that isn't about settings")
     }
   }
