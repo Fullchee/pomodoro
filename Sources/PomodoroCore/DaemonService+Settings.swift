@@ -6,9 +6,9 @@ extension DaemonService {
 
   /// nil turns sync off.
   ///
-  /// Queued uploads stay for when it's back on.
+  /// Queued uploads stay for when it's back on. With no password set yet there is no holder to ask, like uninstall.
   internal func setJournal(_ journal: JournalConfig?, password: String, in state: inout State) -> DaemonResponse {
-    if let refusal = checkPassword(password, in: &state) {
+    if state.config.password != nil, let refusal = checkPassword(password, in: &state) {
       return .failure(refusal)
     }
     do {

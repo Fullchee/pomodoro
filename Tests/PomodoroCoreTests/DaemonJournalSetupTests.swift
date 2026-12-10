@@ -5,9 +5,15 @@ import Testing
 
 internal struct DaemonJournalSetupTests {
   @Test
-  internal func needsThePassword() async throws {
+  internal func savedWithoutAPasswordYet() async throws {
     let daemon = try Harness()
-    #expect(await daemon.cli(.setJournal(kJournalConfig, password: "x")) == .failure(.passwordNotSet))
+    #expect(await daemon.cli(.setJournal(kJournalConfig, password: "")) == .ok)
+    #expect(try daemon.store.loadConfig()?.journal == kJournalConfig)
+  }
+
+  @Test
+  internal func needsThePasswordOnceSet() async throws {
+    let daemon = try Harness()
     _ = await daemon.cli(.setPassword(current: nil, new: "holder"))
     #expect(await daemon.cli(.setJournal(kJournalConfig, password: "x")) == .failure(.wrongPassword))
   }
