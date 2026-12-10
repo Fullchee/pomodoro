@@ -341,8 +341,18 @@ read_token() {
   [[ -n "${pasted}" ]]
 }
 
+# token_saved SERVICE: the app keeps each config as a login Keychain item named SERVICE.
+# Without -w, security reads only the item's attributes, so macOS shows no Keychain prompt.
+token_saved() {
+  security find-generic-password -s "$1" >/dev/null 2>&1
+}
+
 connect_jira() {
   local site email token fields default_site="https://citylitics.atlassian.net" default_email="fullcheez@citylitics.com"
+  if token_saved local.pomodoro.jira; then
+    say "${GREEN}✓ Jira is already connected.${RESET} To replace its token, pick Connect Jira in Pomodoro's menu."
+    return
+  fi
   open_url "https://id.atlassian.com/manage-profile/security/api-tokens"
   step "Create an API token on that page and copy it."
   read -r -p "  Jira site [${default_site}]: " site || true
@@ -356,6 +366,10 @@ connect_jira() {
 
 connect_todoist() {
   local token
+  if token_saved local.pomodoro.todoist; then
+    say "${GREEN}✓ Todoist is already connected.${RESET} To replace its token, pick Connect Todoist in Pomodoro's menu."
+    return
+  fi
   open_url "https://app.todoist.com/app/settings/integrations/developer"
   step "Copy the API token from that page."
   while read_token token Todoist; do
