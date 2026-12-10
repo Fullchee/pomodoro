@@ -16,10 +16,6 @@ Default five-role vocabulary: `needs-triage`, `needs-info`, `ready-for-agent`, `
 
 Single-context: one root `GLOSSARY.md` plus `docs/adr/`. See `docs/agents/domain.md`.
 
-## Landing changes
-
-Push new work straight to `main` (`git push origin HEAD:main` from a worktree), not through a PR. Open a PR only when asked. CI and the `Bump version` workflow run on every push to `main`.
-
 ## Versioning
 
 Never edit the version in `App/Info.plist` in a PR: the `Bump version` workflow opens one PR (`chore/bump-version`) after merges to `main`. `scripts/bump-version.sh` picks the bump from the conventional commits since the last version change.
