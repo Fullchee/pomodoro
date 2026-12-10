@@ -1,13 +1,15 @@
 import AppKit
 
-/// A plain-text field editor with no context menu and no system text services.
-internal final class LockFieldEditor: NSTextView {
+/// A text view with no context menu and no system text services, which activate other apps.
+internal final class LockTextView: NSTextView {
   override internal static var defaultMenu: NSMenu? { nil }
 
   override internal init(frame: NSRect, textContainer: NSTextContainer?) {
     super.init(frame: frame, textContainer: textContainer)
-    isFieldEditor = true
-    isRichText = false
+    isAutomaticLinkDetectionEnabled = false
+    isAutomaticDataDetectionEnabled = false
+    usesFontPanel = false
+    usesFindBar = false
     isAutomaticTextCompletionEnabled = false
     isAutomaticSpellingCorrectionEnabled = false
     isContinuousSpellCheckingEnabled = false
@@ -19,13 +21,17 @@ internal final class LockFieldEditor: NSTextView {
     super.init(frame: frame)
   }
 
-  internal convenience init() {
-    self.init(frame: .zero)
-  }
-
   @available(*, unavailable)
   internal required init?(coder _: NSCoder) {
-    preconditionFailure("the lock builds its field editor in code")
+    preconditionFailure("the lock builds its text views in code")
+  }
+
+  /// The plain-text editor for the lock's text fields.
+  internal static func makeFieldEditor() -> LockTextView {
+    let editor = LockTextView(frame: .zero)
+    editor.isFieldEditor = true
+    editor.isRichText = false
+    return editor
   }
 
   override internal func menu(for _: NSEvent) -> NSMenu? {

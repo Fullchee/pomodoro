@@ -15,9 +15,10 @@ internal final class LockController {
   private var lines: [String] = []
   private var checkInShown = false
   private let tap = KeyTap()
-  private let picker = CheckInPicker()
+  internal let picker = CheckInPicker()
   /// The review, extend and intention controls; the app sets their handlers.
   internal let prompt = IntentionPrompt()
+  internal let standup = StandupNote(file: StandupNote.defaultFile)
   private let agenda: LockAgenda
   private let tickets: LockPickList
   private var selfTestRun = 0
@@ -33,11 +34,6 @@ internal final class LockController {
   /// Tamper trigger 7.
   internal var onSelfTestFailed: ([SelfTestFailure]) -> Void = { _ in
     // Failures before the app sets a handler go unreported.
-  }
-  /// A Storm to Sun score, or nil for Skip.
-  internal var onCheckIn: (Int?) -> Void {
-    get { picker.onPick }
-    set { picker.onPick = newValue }
   }
 
   internal init(calendar: LocalCalendar, sources: [any PickSource]) {
@@ -229,7 +225,7 @@ internal final class LockController {
     let checkIn = picker.makeRow()
     checkIn.isHidden = !checkInShown
     checkInRows.append(checkIn)
-    let prompts: [NSView] = withPrompt ? [prompt.reviewRow, prompt.intentionRow, prompt.extendButton] : []
+    let prompts = withPrompt ? [prompt.reviewRow, prompt.intentionRow, prompt.extendButton, standup.view] : []
     let stack = NSStackView(views: fields + [checkIn] + prompts)
     stack.orientation = .vertical
     stack.alignment = .centerX
