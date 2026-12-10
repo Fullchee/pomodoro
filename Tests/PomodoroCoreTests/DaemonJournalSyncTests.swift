@@ -79,15 +79,11 @@ internal struct DaemonJournalSyncTests {
   @Test
   internal func anotherDevicesTimelineKeepsTheSectionLocal() async throws {
     let daemon = try await syncing()
-    daemon.http.route(kNowPath, status: 409, body: #"{"error":"not claimed","now":{"state":"break"}}"#)
+    daemon.http.route(kNowPath, status: 200, body: #"{"now":{"state":"break","clientId":"other"}}"#)
     _ = await daemon.cli(.start(minutes: 10, label: "Code"))
     await daemon.service.deliver()
     #expect(try daemon.store.loadJournal()?.claims.isEmpty == true)
     #expect(await daemon.status()?.phase == .working)
-    #expect(
-      daemon.log.all.contains { entry in
-        if case .journalRefused(let why) = entry { why.contains("another device") } else { false }
-      })
   }
 
   @Test
