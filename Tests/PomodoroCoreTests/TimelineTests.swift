@@ -215,4 +215,34 @@ internal struct TimelineTests {
     _ = timeline.systemSlept(from: asleep, to: clock.now)
     #expect(timeline.state == .idle)
   }
+
+  @Test
+  internal func endSectionMovesTheEndUpToTheDeadline() throws {
+    var timeline = try startedTimeline()
+    timeline.endSection(by: instant(minutes: 15), at: instant(minutes: 1))
+    #expect(timeline.remaining(at: instant(minutes: 1)) == .seconds(14 * 60))
+  }
+
+  @Test
+  internal func endSectionNeverAddsTime() throws {
+    var timeline = try startedTimeline()
+    timeline.endSection(by: instant(minutes: 30), at: instant(minutes: 1))
+    #expect(timeline.remaining(at: instant(minutes: 0)) == .seconds(kDraftMinutes * 60))
+  }
+
+  @Test
+  internal func endSectionKeepsTheShortestSection() throws {
+    var timeline = try startedTimeline()
+    timeline.endSection(by: instant(minutes: 3), at: instant(minutes: 1))
+    #expect(timeline.remaining(at: instant(minutes: 0)) == .seconds(Rules.sectionMinutes.lowerBound * 60))
+  }
+
+  @Test
+  internal func endSectionNeverEndsInThePast() throws {
+    var timeline = try startedTimeline()
+    timeline.endSection(by: instant(minutes: 11), at: instant(minutes: 12))
+    #expect(timeline.remaining(at: instant(minutes: 12)) == .zero)
+    let events = timeline.advance(to: instant(minutes: 12))
+    #expect(events.contains(.breakStarted(length: Rules.breakLength, at: instant(minutes: 12))))
+  }
 }

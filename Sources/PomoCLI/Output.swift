@@ -132,7 +132,7 @@ internal enum Output {
       \(text(context.status))
       Day \(context.day). Busy (Toronto): \(busy)\(calendar)
       \(held)\(zone) Sections: \(context.minSectionMinutes)-\(context.maxSectionMinutes) min, \
-      ending \(context.calendarGapMinutes) min before an event.
+      each break ending \(context.calendarGapMinutes) min before an event.
       Last 30 days: \(context.history.count) sections, \(done) on time, \(context.history.count - done) missed; \
       \(planned) min planned, \(actual) min actual.
       """

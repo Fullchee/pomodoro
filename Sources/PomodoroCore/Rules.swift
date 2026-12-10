@@ -40,8 +40,13 @@ public struct Rules: Codable, Equatable, Sendable {
   public var checkInIntervalHours = 2
   /// The longest section allowed on a Storm or Rain Day, in minutes.
   public var stormOrRainCapMinutes = 25
-  /// Minutes a section must end before a calendar event.
+  /// Minutes a section's break must end before a calendar event.
   public var calendarGapMinutes = 5
+
+  /// Minutes a section must end before a calendar event, so its break also ends before it.
+  public var minutesBeforeEvent: Int {
+    calendarGapMinutes + Self.breakMinutes
+  }
 
   /// Creates the default settings.
   public init() {

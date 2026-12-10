@@ -30,7 +30,7 @@ All of these are constants in one Swift file, `Rules.swift`. Constants marked **
 | Idle that counts as a break | ≥ the break length with no input | **fixed** |
 | Check-in prompt | at most once every 2 hours, skippable | setting |
 | Storm or Rain cap | sections ≤ 25 min while the Day's newest Check-in is Rain or Storm | setting |
-| Calendar gap | sections end ≥ 5 min before an event | setting |
+| Calendar gap | breaks end ≥ 5 min before an event, so Work sessions end ≥ 10 min before it | setting |
 
 ## State model
 
