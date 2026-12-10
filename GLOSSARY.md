@@ -23,3 +23,7 @@ _Avoid_: Stop, lockout, hard stop
 **Bedtime**:
 A nightly **Scheduled break** that starts at a time set behind the settings password and ends at a fixed morning hour. Only the password holder can change it.
 _Avoid_: Curfew, nightly break
+
+**Stand-up note**:
+A rich-text box on the **Break** lock for what you did today. You copy it from there or the menu bar and paste it into the stand-up channel. It stays until you clear it.
+_Avoid_: Daily summary, journal

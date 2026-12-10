@@ -54,7 +54,7 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
       self?.report(.lockEscaped(reason: reason))
     }
     // A failed answer (already answered, or the break ended) needs no alert over the lock.
-    lock.onCheckIn = { [weak self] score in self?.answerLock(score.map { .checkIn(score: $0) } ?? .skipCheckIn) }
+    lock.picker.onPick = { [weak self] score in self?.answerLock(score.map { .checkIn(score: $0) } ?? .skipCheckIn) }
     lock.prompt.onIntention = { [weak self] intention in self?.answerLock(.setIntention(intention)) }
     lock.prompt.onReview = { [weak self] review in self?.answerLock(.review(review)) }
     lock.prompt.onExtend = { [weak self] in self?.answerLock(.extendBreak) }
@@ -244,6 +244,7 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
     for failure in selfTestFailures {
       menu.addItem(disabled("Lock check: \(failure)"))
     }
+    menu.addItem(item("Copy stand-up for Slack", #selector(StandupNote.copyForSlack(_:)), target: lock.standup))
     connect.addItems(to: menu)
     menu.addItem(item("Check lock", #selector(checkLock)))
   }
