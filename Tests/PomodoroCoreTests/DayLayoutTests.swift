@@ -34,21 +34,18 @@ internal struct DayLayoutTests {
   }
 
   @Test
-  internal func hoursRunFromTheFirstSectionToAnHourPastNow() {
-    let layout = Self.layout([Self.section("Early", from: 300, to: 325)])
-    #expect(layout.hours.first == DayLayout.Hour(top: 0, text: "08:00 AM"))
+  internal func hoursRunFromMidnightToAnHourPastNow() {
+    let layout = Self.layout([])
+    #expect(layout.hours.first == DayLayout.Hour(top: 0, text: "12:00 AM"))
     #expect(layout.hours.map(\.text).last == "01:00 PM")
-    #expect(layout.height == 360)
+    #expect(layout.height == 840)
   }
 
   @Test
-  internal func withNoSectionsTheHoursStartTwoBeforeNow() {
-    #expect(Self.layout([]).hours.first?.text == "11:00 AM")
-  }
-
-  @Test
-  internal func hoursNeverStartBeforeMidnight() {
-    #expect(Self.layout([], now: minutes(-150)).hours.first?.text == "12:00 AM")
+  internal func aTopMapsBackToItsTime() {
+    let layout = Self.layout([])
+    #expect(layout.top(of: minutes(540)) == 720)
+    #expect(layout.date(atTop: 720) == minutes(540))
   }
 
   @Test
@@ -57,8 +54,9 @@ internal struct DayLayoutTests {
       Self.section("Missed", from: 300, to: 325, .missed), Self.section("Code", from: 540, to: 580),
     ])
     let code = DayLayout.Block(
+      clientID: "Code",
       kind: .done,
-      top: 240,
+      top: 720,
       height: 40,
       start: "12:00 PM",
       label: "Code",
@@ -67,7 +65,7 @@ internal struct DayLayoutTests {
     )
     #expect(layout.blocks.last == code)
     #expect(layout.blocks.first?.kind == .missed)
-    #expect(layout.blocks.first?.top == 0)
+    #expect(layout.blocks.first?.top == 480)
   }
 
   @Test
@@ -79,7 +77,7 @@ internal struct DayLayoutTests {
   @Test
   internal func theNowLineRoundsDownToTheMinute() {
     let layout = Self.layout([], now: minutes(600.5))
-    #expect(layout.nowTop == 120)
+    #expect(layout.nowTop == 780)
     #expect(layout.nowText == "1:00 PM")
     #expect(layout == Self.layout([], now: minutes(600.9)))
   }
@@ -89,8 +87,9 @@ internal struct DayLayoutTests {
     let upcoming = DayLayout.Upcoming(label: "Test", task: "Ship", start: minutes(630), minutes: 45)
     let layout = Self.layout([Self.section("Code", from: 540, to: 580)], upcoming: upcoming)
     let test = DayLayout.Block(
+      clientID: nil,
       kind: .upcoming,
-      top: 150,
+      top: 810,
       height: 45,
       start: "1:30 PM",
       label: "Test",
@@ -99,12 +98,12 @@ internal struct DayLayoutTests {
     )
     #expect(layout.blocks.last == test)
     #expect(layout.hours.map(\.text).last == "02:00 PM")
-    #expect(layout.height == 240)
+    #expect(layout.height == 900)
   }
 
-  @Test(arguments: [(100.0, 45.0), (1_000.0, 0.0)])
+  @Test(arguments: [(100.0, 705.0), (1_000.0, 0.0)])
   internal func scrollsToShowTheHoursBeforeNow(visible: Double, top: Double) {
-    // Hours 11 AM to 2 PM: 180 points, now at 120.
+    // Hours midnight to 2 PM: 840 points, now at 780.
     #expect(Self.layout([]).scrollTop(visibleHeight: visible) == top)
   }
 

@@ -53,6 +53,14 @@ public struct JournalSync: Codable, Equatable, Sendable {
   internal var lastCheckInPrompt: Date?
   /// The Stand-up note last queued, so an unchanged note goes up once.
   internal var loggedStandupNote: String?
+  /// Optional so a save from before Day timeline edits still decodes.
+  private var savedEdits: [SectionEdit]?  // swiftlint:disable:this discouraged_optional_collection
+
+  /// Day timeline edits not yet sent, oldest first, at most one per section.
+  internal private(set) var edits: [SectionEdit] {
+    get { savedEdits ?? [] }
+    set { savedEdits = newValue }
+  }
 
   /// Creates an empty sync state.
   public init() {
@@ -149,6 +157,21 @@ public struct JournalSync: Codable, Equatable, Sendable {
     log("standup-note", detail: note, at: at)
   }
 
+  /// A section saved on the Day timeline: this Mac's copies change with it, and the Journal hears on the next pass.
+  internal mutating func save(_ section: DaySection) {
+    let own = (history + sections).first { $0.clientID.wireID == section.clientID }
+    history = history.map { $0.clientID.wireID == section.clientID ? $0.edited(section) : $0 }
+    sections = sections.map { $0.clientID.wireID == section.clientID ? $0.edited(section) : $0 }
+    queue(.saved(section, planID: own?.planID))
+  }
+
+  /// A section deleted on the Day timeline; one not yet uploaded never goes up.
+  internal mutating func delete(clientID: String) {
+    history.removeAll { $0.clientID.wireID == clientID }
+    sections.removeAll { $0.clientID.wireID == clientID }
+    queue(.deleted(clientID: clientID))
+  }
+
   /// The picker shows at most once per interval, answered or skipped.
   internal func checkInDue(at now: Date, intervalHours: Int) -> Bool {
     guard let last = lastCheckInPrompt else {
@@ -189,6 +212,9 @@ public struct JournalSync: Codable, Equatable, Sendable {
       )
     }
     calls += checkIns.map(JournalCall.checkIn)
+    if !edits.isEmpty {
+      calls.append(.edits(Array(edits.prefix(Self.batchLimit))))
+    }
     return calls
   }
 
@@ -210,6 +236,10 @@ public struct JournalSync: Codable, Equatable, Sendable {
     case .checkIn(let checkIn):
       checkIns.removeAll { $0.clientID == checkIn.clientID }
 
+    case .edits(let sent):
+      // An edit changed again while this one was out stays for the next pass.
+      edits.removeAll(where: sent.contains)
+
     case .busy, .day:
       break
     }
@@ -225,6 +255,11 @@ public struct JournalSync: Codable, Equatable, Sendable {
       endedAt: endedAt,
       sendAfter: sendAfter
     )
+  }
+
+  /// The latest edit of a section replaces one still waiting, and goes to the back so edits stay in order.
+  private mutating func queue(_ edit: SectionEdit) {
+    edits = Self.capped(edits.filter { $0.clientID != edit.clientID } + [edit])
   }
 
   /// A newer claim for the same section replaces one still waiting: the server only needs the latest.
