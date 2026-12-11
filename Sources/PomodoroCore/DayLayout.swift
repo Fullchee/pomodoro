@@ -2,7 +2,7 @@ public import Foundation
 
 /// Where the Break lock's Day timeline draws each hour, section and the now line, in points from its top.
 ///
-/// The hours run from two before now, or the first section if earlier, to one past now or the last block.
+/// The hours run from midnight, so a section can be added anywhere in the day, to one past now or the last block.
 public struct DayLayout: Equatable, Sendable {
   /// The next section of the plan, drawn striped after the break.
   public struct Upcoming: Equatable, Sendable {
@@ -40,6 +40,8 @@ public struct DayLayout: Equatable, Sendable {
 
   /// One section as a rounded block.
   public struct Block: Equatable, Sendable {
+    /// The section's ID; nil for the upcoming block, which can't be edited.
+    public var clientID: String?
     /// How the block is drawn.
     public var kind: Kind
     /// Its top edge.
@@ -67,7 +69,6 @@ public struct DayLayout: Equatable, Sendable {
   /// A block never draws shorter than this, so its label stays readable.
   public static let minimumBlockHeight = 14.0
 
-  private static let hoursBefore = 2.0
   private static let hoursAfter = 1.0
   private static let secondsPerHour = Double(TimeUnits.minutesPerHour * TimeUnits.secondsPerMinute)
   private static let noonHour = 12
@@ -84,27 +85,30 @@ public struct DayLayout: Equatable, Sendable {
   public var nowTop: Double
   /// The now pill's text, such as "1:42 PM".
   public var nowText: String
+  /// Midnight, at the top.
+  public var dayStart: Date
+  /// Now, rounded down to the minute.
+  public var now: Date
+  private var pointsPerSecond: Double
 
   /// Lays out today's sections around `now` at `pointsPerHour`.
   ///
   /// Now and the upcoming start round down to the minute, so a layout redrawn every tick only changes once a minute.
   public init(sections: [DaySection], upcoming rawUpcoming: Upcoming?, now rawNow: Date, pointsPerHour: Double) {
-    let now = Self.minute(rawNow)
+    now = Self.minute(rawNow)
     var upcoming = rawUpcoming
     upcoming?.start = Self.minute(rawUpcoming?.start ?? rawNow)
     let calendar = JournalDay.calendar
-    let dayStart = calendar.startOfDay(for: now)
+    dayStart = calendar.startOfDay(for: now)
     let dayEnd = calendar.date(byAdding: .day, value: 1, to: dayStart) ?? dayStart
     let upcomingEnd = upcoming.map { $0.start.addingTimeInterval(Double($0.minutes * TimeUnits.secondsPerMinute)) }
-    let earliest =
-      ([now.addingTimeInterval(-Self.hoursBefore * Self.secondsPerHour)] + sections.map(\.startedAt))
-      .min() ?? now
     let latest =
       ([now.addingTimeInterval(Self.hoursAfter * Self.secondsPerHour)] + sections.map(\.endedAt))
       .max() ?? now
-    let first = Self.hourFloor(max(earliest, dayStart))
+    let first = dayStart
     let last = Self.hourCeiling(min(max(latest, upcomingEnd ?? latest), dayEnd))
     let scale = pointsPerHour / Self.secondsPerHour
+    pointsPerSecond = scale
     func top(_ date: Date) -> Double { max(date.timeIntervalSince(first), 0) * scale }
 
     height = top(last)
@@ -114,6 +118,7 @@ public struct DayLayout: Equatable, Sendable {
     }
     var drawn = sections.map { section in
       Block(
+        clientID: section.clientID,
         kind: section.outcome == .missed ? .missed : .done,
         top: top(section.startedAt),
         height: max((top(section.endedAt) - top(section.startedAt)), Self.minimumBlockHeight),
@@ -126,6 +131,7 @@ public struct DayLayout: Equatable, Sendable {
     if let upcoming, let upcomingEnd {
       drawn.append(
         Block(
+          clientID: nil,
           kind: .upcoming,
           top: top(upcoming.start),
           height: max(top(upcomingEnd) - top(upcoming.start), Self.minimumBlockHeight),
@@ -167,6 +173,16 @@ public struct DayLayout: Equatable, Sendable {
   private static func hourCeiling(_ date: Date) -> Date {
     let floor = hourFloor(date)
     return floor == date ? date : floor.addingTimeInterval(secondsPerHour)
+  }
+
+  /// The time at `top` points from the top: the inverse of where blocks are drawn.
+  public func date(atTop top: Double) -> Date {
+    dayStart.addingTimeInterval(top / pointsPerSecond)
+  }
+
+  /// Where `date` is drawn, in points from the top.
+  public func top(of date: Date) -> Double {
+    date.timeIntervalSince(dayStart) * pointsPerSecond
   }
 
   /// The scroll offset that shows the hours before now, with now three quarters of the way down.

@@ -86,6 +86,12 @@ extension DaemonService {
     case .standupNote(let text):
       standupNote(text, in: &state)
 
+    case .saveSection(let section):
+      saveSection(section, in: &state)
+
+    case .deleteSection(let clientID):
+      deleteSection(clientID: clientID, in: &state)
+
     default:
       preconditionFailure("answer(_:in:) sends only the lock's requests here")
     }
@@ -143,7 +149,40 @@ extension DaemonService {
   internal func today(_ state: State) -> [DaySection] {
     let journal = state.journalToday?.sections ?? []
     let local = state.journal.history + state.journal.sections
-    return DaySection.merge(journal: journal, local: local, day: JournalDay.of(host.wallClock))
+    let day = JournalDay.of(host.wallClock)
+    // Edits still waiting override the Journal's answer, which may predate them.
+    return SectionEdit.apply(state.journal.edits, to: DaySection.merge(journal: journal, local: local, day: day))
+      .filter { JournalDay.of($0.startedAt) == day }
+  }
+
+  /// Only today's sections are drawn, and only time already past can hold work.
+  internal func saveSection(_ raw: DaySection, in state: inout State) -> DaemonResponse {
+    var section = raw
+    section.label = raw.label.trimmingCharacters(in: .whitespacesAndNewlines)
+    section.task = raw.task.trimmingCharacters(in: .whitespacesAndNewlines)
+    let now = host.wallClock
+    if section.label.isEmpty {
+      return .failure(.invalidSection("it needs a label."))
+    }
+    if section.endedAt <= section.startedAt {
+      return .failure(.invalidSection("it must end after it starts."))
+    }
+    if JournalDay.of(section.startedAt) != JournalDay.of(now) || section.endedAt > now {
+      return .failure(.invalidSection("it must start today and end by now."))
+    }
+    state.journal.save(section)
+    if let cached = state.journalToday?.sections {
+      state.journalToday?.sections = SectionEdit.apply([.saved(section, planID: nil)], to: cached)
+    }
+    saveJournal(state)
+    return .today(today(state))
+  }
+
+  internal func deleteSection(clientID: String, in state: inout State) -> DaemonResponse {
+    state.journal.delete(clientID: clientID)
+    state.journalToday?.sections.removeAll { $0.clientID == clientID }
+    saveJournal(state)
+    return .today(today(state))
   }
 
   internal func standupNote(_ text: String, in state: inout State) -> DaemonResponse {

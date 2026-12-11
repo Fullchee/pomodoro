@@ -50,6 +50,21 @@ public struct DaySection: Codable, Equatable, Sendable {
     self.outcome = outcome
   }
 
+  /// A section added by hand on the Day timeline: done, and planned for as long as it ran.
+  public static func added(task: String, label: String, startedAt: Date, endedAt: Date) -> Self {
+    var section = Self(
+      clientID: UUID().wireID,
+      task: task,
+      label: label,
+      plannedMinutes: 0,
+      startedAt: startedAt,
+      endedAt: endedAt,
+      outcome: .done
+    )
+    section.plannedMinutes = section.actualMinutes
+    return section
+  }
+
   /// The sections that started on `day`, by start time.
   ///
   /// This Mac's copy wins over the Journal's: it holds sections not yet uploaded and works offline.

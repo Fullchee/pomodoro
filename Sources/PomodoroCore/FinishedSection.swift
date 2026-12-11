@@ -23,4 +23,14 @@ public struct FinishedSection: Codable, Equatable, Sendable {
   public var actualMinutes: Int {
     Int((endedAt.timeIntervalSince(startedAt) / Double(TimeUnits.secondsPerMinute)).rounded())
   }
+
+  /// This section with the text and times a Day timeline edit gave it.
+  internal func edited(_ section: DaySection) -> Self {
+    var copy = self
+    copy.task = section.task
+    copy.label = section.label
+    copy.startedAt = section.startedAt
+    copy.endedAt = section.endedAt
+    return copy
+  }
 }

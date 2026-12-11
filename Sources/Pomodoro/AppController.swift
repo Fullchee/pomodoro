@@ -61,6 +61,8 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
     lock.prompt.onIntention = { [weak self] intention in self?.answerLock(.setIntention(intention)) }
     lock.prompt.onReview = { [weak self] review in self?.answerLock(.review(review)) }
     lock.prompt.onExtend = { [weak self] in self?.answerLock(.extendBreak) }
+    lock.day.onSave = { [weak self] section in self?.editDay(.saveSection(section)) }
+    lock.day.onDelete = { [weak self] clientID in self?.editDay(.deleteSection(clientID: clientID)) }
     lock.onSelfTestFailed = { [weak self] failures in
       self?.selfTestFailures = failures
       self?.log.error("tamper 7, lock check failed: \(failures.description, privacy: .public)")

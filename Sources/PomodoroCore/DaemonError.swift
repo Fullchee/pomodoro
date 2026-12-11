@@ -10,6 +10,7 @@ public enum DaemonError: Error, Codable, Equatable, Sendable, CustomStringConver
   case invalidJournal(String)
   case invalidPlan(PlanError)
   case invalidScore(Int)
+  case invalidSection(String)
   case invalidSetting(SettingsError)
   case notIdle
   case notLockApp
@@ -78,6 +79,9 @@ public enum DaemonError: Error, Codable, Equatable, Sendable, CustomStringConver
 
     case .reviewNotDue:
       "\"Did you do it?\" is answered once, on the break lock."
+
+    case .invalidSection(let reason):
+      "Section not saved: \(reason)"
 
     case .invalidScore(let score):
       "A Check-in score is 1-8, Storm to Sun: \(score)"
