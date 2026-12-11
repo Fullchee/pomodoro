@@ -2,13 +2,15 @@ import AppKit
 import Carbon.HIToolbox
 import OSLog
 
-/// A floating window with the Stand-up note, opened from any app with Control-Option-S while a session runs.
+/// A floating window with the Stand-up note, opened from any app with Hyper-K while a session runs.
+///
+/// Hyper is Control-Option-Shift-Command.
 ///
 /// It never activates the app, so Escape hands the keyboard straight back to the app you were in.
 @MainActor
 internal final class StandupPanel: NSObject, NSWindowDelegate {
-  private static let hotKeyCode = UInt32(kVK_ANSI_S)
-  private static let hotKeyModifiers = UInt32(controlKey | optionKey)
+  private static let hotKeyCode = UInt32(kVK_ANSI_K)
+  private static let hotKeyModifiers = UInt32(controlKey | optionKey | shiftKey | cmdKey)
   /// "STND": the four-character tag Carbon uses to tell this app's hot keys apart.
   private static let hotKeySignature: OSType = 0x5354_4E44
   private static let escapeKeyCode = UInt16(kVK_Escape)
@@ -52,7 +54,7 @@ internal final class StandupPanel: NSObject, NSWindowDelegate {
     panel.delegate = self
   }
 
-  /// Registers Control-Option-S with macOS; a global hot key needs no Accessibility permission.
+  /// Registers Hyper-K with macOS; a global hot key needs no Accessibility permission.
   ///
   /// The shortcut lasts until the app quits, so the refs that could remove it are dropped.
   internal func registerHotKey() {
@@ -84,15 +86,15 @@ internal final class StandupPanel: NSObject, NSWindowDelegate {
       &hotKey
     )
     if handlerStatus != noErr || keyStatus != noErr {
-      // eventHotKeyExistsErr means another app already took Control-Option-S.
+      // eventHotKeyExistsErr means another app already took Hyper-K.
       log.error("stand-up shortcut not registered: handler \(handlerStatus), key \(keyStatus)")
     }
   }
 
   /// Shows the shortcut beside it, so the menu teaches it.
   internal func menuItem() -> NSMenuItem {
-    let item = NSMenuItem(title: "Edit stand-up note…", action: #selector(toggle), keyEquivalent: "s")
-    item.keyEquivalentModifierMask = [.control, .option]
+    let item = NSMenuItem(title: "Edit stand-up note…", action: #selector(toggle), keyEquivalent: "k")
+    item.keyEquivalentModifierMask = [.control, .option, .shift, .command]
     item.target = self
     return item
   }
