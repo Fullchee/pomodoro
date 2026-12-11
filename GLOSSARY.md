@@ -25,7 +25,7 @@ A nightly **Scheduled break** that starts at a time set behind the settings pass
 _Avoid_: Curfew, nightly break
 
 **Stand-up note**:
-A rich-text box on the **Break** lock for what you did today. You copy it from there or the menu bar and paste it into the stand-up channel. It stays until you clear it. When a lock lifts, a changed note goes to the Journal as a `standup-note` event.
+A rich-text box for what you did today, on the **Break** lock and in a floating window that Control-Option-S opens mid-session. You copy it from the lock or the menu bar and paste it into the stand-up channel. It stays until you clear it. When a lock lifts or the window closes, a changed note goes to the Journal as a `standup-note` event.
 _Avoid_: Daily summary, journal
 
 **Day timeline**:
