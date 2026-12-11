@@ -18,7 +18,8 @@ internal final class LockController {
   internal let picker = CheckInPicker()
   /// The review, extend and intention controls; the app sets their handlers.
   internal let prompt = IntentionPrompt()
-  internal let standup = StandupNote(file: StandupNote.defaultFile)
+  /// Holds the Stand-up note; the lock closes it, because only one window can show the note's view.
+  internal let standup = StandupPanel(note: StandupNote(file: StandupNote.defaultFile))
   private let agenda: LockAgenda
   /// The app fills in its sections and upcoming block.
   internal let day = LockDayTimeline()
@@ -58,6 +59,7 @@ internal final class LockController {
       return
     }
     isLocked = true
+    standup.close()
     NSApp.setActivationPolicy(.regular)
     applyKiosk()
     buildShields(visible: true)
@@ -228,7 +230,7 @@ internal final class LockController {
     let checkIn = picker.makeRow()
     checkIn.isHidden = !checkInShown
     checkInRows.append(checkIn)
-    let prompts = withPrompt ? [prompt.reviewRow, prompt.intentionRow, prompt.extendButton, standup.view] : []
+    let prompts = withPrompt ? [prompt.reviewRow, prompt.intentionRow, prompt.extendButton, standup.note.view] : []
     let stack = NSStackView(views: fields + [checkIn] + prompts)
     stack.orientation = .vertical
     stack.alignment = .centerX

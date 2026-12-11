@@ -66,6 +66,7 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
       self?.log.error("tamper 7, lock check failed: \(failures.description, privacy: .public)")
       self?.report(.selfTestFailed(failures.map(\.description)))
     }
+    setUpStandupPanel()
     runLaunchSelfTest()
     calendar.start()
     jira.start()
@@ -260,7 +261,9 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
     for failure in selfTestFailures {
       menu.addItem(disabled("Lock check: \(failure)"))
     }
-    menu.addItem(item("Copy stand-up for Slack", #selector(StandupNote.copyForSlack(_:)), target: lock.standup))
+    menu.addItem(lock.standup.menuItem())
+    let note = lock.standup.note
+    menu.addItem(item("Copy stand-up for Slack", #selector(StandupNote.copyForSlack(_:)), target: note))
     connect.addItems(to: menu)
     menu.addItem(item("Check lock", #selector(checkLock)))
   }

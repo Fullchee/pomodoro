@@ -20,10 +20,21 @@ extension AppController {
     }
   }
 
-  /// The next lock asks for today's sections at once, and the daemon queues the Stand-up note only if it changed.
+  /// Hyper-K opens the Stand-up note mid-session, and closing it sends the note.
+  internal func setUpStandupPanel() {
+    lock.standup.onClose = { [weak self] in self?.sendStandupNote() }
+    lock.standup.registerHotKey()
+  }
+
+  /// The next lock asks for today's sections at once.
   internal func lockLifted() {
     todayAskedAt = nil
-    let note = lock.standup.textView.string
+    sendStandupNote()
+  }
+
+  /// The daemon queues the Stand-up note for the Journal only if it changed.
+  internal func sendStandupNote() {
+    let note = lock.standup.note.textView.string
     Task {
       if case .failure(let error) = await daemon.send(.standupNote(note)) {
         log.error("stand-up note not sent: \(error.description, privacy: .public)")
