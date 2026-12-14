@@ -309,7 +309,6 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
   }
 }
 
-/// The text typed, or nil on Cancel.
 @MainActor
 private func showRefusal(_ error: DaemonError) {
   let alert = NSAlert()
@@ -319,6 +318,8 @@ private func showRefusal(_ error: DaemonError) {
   alert.runModal()
 }
 
+/// The text typed, or nil on Cancel.
+@MainActor
 private func askForText(_ question: String, button: String, text: String = "") -> String? {
   let alert = NSAlert()
   alert.messageText = question
