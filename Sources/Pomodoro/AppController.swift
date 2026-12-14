@@ -68,6 +68,7 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
       self?.log.error("tamper 7, lock check failed: \(failures.description, privacy: .public)")
       self?.report(.selfTestFailed(failures.map(\.description)))
     }
+    setUpStandupPanel()
     runLaunchSelfTest()
     calendar.start()
     jira.start()
@@ -209,14 +210,6 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
     lock.prompt.extendButton.isHidden = true
   }
 
-  private func showRefusal(_ error: DaemonError) {
-    let alert = NSAlert()
-    alert.messageText = "Pomodoro"
-    alert.informativeText = error.description
-    NSApp.activate(ignoringOtherApps: true)
-    alert.runModal()
-  }
-
   /// An OS update always restarts the Mac and so relaunches the app, so this also covers "after an OS update".
   private func runLaunchSelfTest() {
     lock.runSelfTest { failures in
@@ -262,7 +255,9 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
     for failure in selfTestFailures {
       menu.addItem(disabled("Lock check: \(failure)"))
     }
-    menu.addItem(item("Copy stand-up for Slack", #selector(StandupNote.copyForSlack(_:)), target: lock.standup))
+    menu.addItem(lock.standup.menuItem())
+    let note = lock.standup.note
+    menu.addItem(item("Copy stand-up for Slack", #selector(StandupNote.copyForSlack(_:)), target: note))
     connect.addItems(to: menu)
     menu.addItem(item("Check lock", #selector(checkLock)))
   }
@@ -316,6 +311,14 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
 
 /// The text typed, or nil on Cancel.
 @MainActor
+private func showRefusal(_ error: DaemonError) {
+  let alert = NSAlert()
+  alert.messageText = "Pomodoro"
+  alert.informativeText = error.description
+  NSApp.activate(ignoringOtherApps: true)
+  alert.runModal()
+}
+
 private func askForText(_ question: String, button: String, text: String = "") -> String? {
   let alert = NSAlert()
   alert.messageText = question
