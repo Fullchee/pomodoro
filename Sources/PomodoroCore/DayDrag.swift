@@ -1,4 +1,4 @@
-public import Foundation
+import Foundation
 
 /// A pointer drag on the Break lock's Day timeline, and the section it makes as the pointer moves.
 ///
