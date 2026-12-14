@@ -38,8 +38,8 @@ extension DaemonService {
         return nil
       }
       guard saved.bootSession == bootSession else {
-        // Monotonic instants reset at boot, so only the penalty carries over.
-        state.timeline = Timeline(rules: state.config.rules, penalty: saved.timeline.penalty)
+        // Monotonic instants reset at boot; the used Meeting hold is a Toronto Day, so a reboot keeps it.
+        state.timeline = Timeline(rules: state.config.rules, meetingHoldDay: saved.timeline.meetingHoldDay)
         return saved
       }
       state.timeline = saved.timeline

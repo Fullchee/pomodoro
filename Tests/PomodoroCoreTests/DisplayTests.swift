@@ -26,23 +26,18 @@ internal struct DisplayTests {
   @Test(arguments: [
     (Phase.idle, nil, ""), (.working, Duration.seconds(600), "10m"), (.warning, .seconds(60), "1m"),
     (.onBreak, .seconds(299), "Break 5m"), (.callHold, .seconds(90), "Call 2m"),
+    (.meetingHold, .seconds(90), "Meeting 2m"),
   ])
   internal func menuTitleShowsTimeLeft(phase: Phase, remaining: Duration?, title: String) {
     #expect(Display.menuTitle(phase: phase, remaining: remaining) == title)
   }
 
-  @Test
-  internal func lockShowsMissedSections() {
-    #expect(
-      Display.lockLines(label: "Email", outcome: .missed, remaining: .seconds(300), holdsForIntention: false)
-        == ["Break", "5m", "Email", "Section ran out of time"])
-  }
-
-  @Test
-  internal func lockOmitsTheMissedLineForADoneSection() {
-    #expect(
-      Display.lockLines(label: "Email", outcome: .done, remaining: .seconds(300), holdsForIntention: false)
-        == ["Break", "5m", "Email"])
+  @Test(arguments: [
+    (Phase.working, String?("DEV-1 Fix"), String?("DEV-1 Fix")), (.warning, "DEV-1 Fix", "DEV-1 Fix"),
+    (.callHold, "Notes", "Notes"), (.meetingHold, "Notes", "Notes"), (.onBreak, "DEV-1 Fix", nil), (.idle, nil, nil),
+  ])
+  internal func badgeShowsTheLabelOnlyWhileASessionRuns(phase: Phase, label: String?, text: String?) {
+    #expect(Display.badgeText(phase: phase, label: label) == text)
   }
 
   @Test(arguments: [(Duration.milliseconds(1), 1), (.seconds(60), 60), (.zero, 0), (.seconds(-5), 0)])
@@ -56,6 +51,17 @@ internal struct DisplayTests {
   ])
   internal func warningTextPerLevel(level: WarningLevel, text: String?) {
     #expect(Display.warningText(level, remaining: .seconds(300)) == text)
+  }
+
+  @Test(arguments: [
+    (BusyTimes.Source.ok, nil), (.notSetUp, "Calendar: not set up. Run pomo settings set-journal"),
+    (.notConnected, "Calendar: not connected. Link Google Calendar in the Journal"),
+    (.unreachable, "Calendar: unreachable. The Journal or Google Calendar failed to answer"),
+    (.notAllowed, "Calendar: not allowed. Turn on Pomodoro in Privacy & Security > Calendars"),
+    (.unknown, "Calendar: not read yet"),
+  ])
+  internal func calendarLinePerSource(source: BusyTimes.Source, line: String?) {
+    #expect(Display.calendarLine(source) == line)
   }
 
   @Test

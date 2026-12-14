@@ -25,6 +25,11 @@ public struct CallReading: Codable, Equatable, Sendable {
   /// Optional on purpose: nil (unreadable, counts as a call) differs from [] (nobody recording).
   public var micApps: [String]?  // swiftlint:disable:this discouraged_optional_collection
 
+  /// The recording apps for a log line: "none" for an empty list, "unknown" when it can't be read.
+  public var micAppsText: String {
+    micApps.map { $0.isEmpty ? "none" : $0.joined(separator: ", ") } ?? "unknown"
+  }
+
   /// A device that also plays audio reports "running" for music, so with a process list only recording apps count.
   public var isCall: Bool {
     if cameraInUse {

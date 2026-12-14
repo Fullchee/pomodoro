@@ -6,9 +6,9 @@ extension DaemonService {
 
   /// nil turns sync off.
   ///
-  /// Queued uploads stay for when it's back on.
+  /// Queued uploads stay for when it's back on. With no password set yet there is no holder to ask, like uninstall.
   internal func setJournal(_ journal: JournalConfig?, password: String, in state: inout State) -> DaemonResponse {
-    if let refusal = checkPassword(password, in: &state) {
+    if state.config.password != nil, let refusal = checkPassword(password, in: &state) {
       return .failure(refusal)
     }
     do {
@@ -24,6 +24,21 @@ extension DaemonService {
     return .ok
   }
 
+  /// Trimmed, so a stray space can't make a pattern that never matches.
+  internal func setMeetingPatterns(_ patterns: [String], password: String, in state: inout State) -> DaemonResponse {
+    if let refusal = checkPassword(password, in: &state) {
+      return .failure(refusal)
+    }
+    let trimmed = patterns.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+    if trimmed.contains(where: \.isEmpty) {
+      return .failure(.emptyMeetingPattern)
+    }
+    state.config.meetingPatterns = trimmed
+    saveConfig(state.config)
+    log(.meetingPatternsSet(trimmed))
+    return .settings(state.config.rules, meetingPatterns: trimmed)
+  }
+
   internal func changeSetting(
     _ name: String, to value: Int, password: String, in state: inout State
   ) -> DaemonResponse {
@@ -37,7 +52,7 @@ extension DaemonService {
     }
     saveConfig(state.config)
     log(.settingChanged(name: name, value: value))
-    return .settings(state.config.rules)
+    return .settings(state.config.rules, meetingPatterns: state.config.meetingPatterns)
   }
 
   internal func setPassword(current: String?, new: String, in state: inout State) -> DaemonResponse {

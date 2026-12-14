@@ -86,12 +86,10 @@ internal struct StatusTests {
   }
 
   @Test
-  internal func penaltyShowsInTheNextBreak() throws {
+  internal func theNextBreakShowsFiveMinutes() throws {
     var timeline = Timeline()
-    timeline.addTamperPenalty()
-    #expect(Status(timeline, at: minutes(0)).penaltyMinutes == 5)
     _ = try timeline.start(kPlan, at: minutes(0))
-    #expect(Status(timeline, at: minutes(0)).section?.breakMinutes == 10)
+    #expect(Status(timeline, at: minutes(0)).section?.breakMinutes == 5)
   }
 
   @Test(arguments: [

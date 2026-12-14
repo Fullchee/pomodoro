@@ -58,6 +58,7 @@ private func parseStart(_ rest: inout [String]) throws(UsageError) -> Command {
       throw .unexpected(option)
     }
   }
+  guard let label else { throw .missingLabel }
   return .request(.start(minutes: minutes, label: label))
 }
 
@@ -75,6 +76,11 @@ private func parseSettings(_ rest: inout [String]) throws(UsageError) -> Command
 
   case "set-journal":
     return .setJournal
+
+  case "set-meeting-patterns":
+    let patterns = rest
+    rest = []
+    return .setMeetingPatterns(patterns)
 
   case "set":
     guard rest.count >= kSetArgumentCount else { throw .missingValue("settings set") }

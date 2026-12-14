@@ -7,9 +7,10 @@ internal struct RulesTests {
     #expect(Rules.sectionMinutes == 10...45)
   }
 
-  @Test(arguments: [(10, 5), (30, 5), (31, 10), (45, 10)])
-  internal func breakLengthDependsOnSectionLength(sectionMinutes: Int, breakMinutes: Int) {
-    #expect(Rules().breakLength(afterSectionMinutes: sectionMinutes) == .seconds(60 * breakMinutes))
+  @Test
+  internal func breakIsFixedAtFiveMinutes() {
+    #expect(Rules.breakLength == .seconds(5 * 60))
+    #expect(Rules.settingNames.allSatisfy { !$0.lowercased().contains("break") })
   }
 
   @Test
@@ -18,8 +19,8 @@ internal struct RulesTests {
     #expect(
       [
         rules.warningMinutes, rules.strongWarningMinutes, rules.countdownSeconds, rules.callDelayCapMinutes,
-        rules.checkInIntervalHours, rules.stormOrRainCapMinutes, rules.tamperPenaltyMinutes,
-        rules.tamperPenaltyCapMinutes, rules.calendarGapMinutes, Rules.defaultSectionMinutes,
-      ] == [5, 1, 10, 30, 2, 25, 5, 30, 5, 25])
+        rules.checkInIntervalHours, rules.stormOrRainCapMinutes, rules.calendarGapMinutes,
+        Rules.defaultSectionMinutes,
+      ] == [5, 1, 10, 30, 2, 25, 5, 25])
   }
 }

@@ -4,6 +4,7 @@ public enum DaemonError: Error, Codable, Equatable, Sendable, CustomStringConver
   case checkInNotDue
   case configLost
   case emptyIntention
+  case emptyMeetingPattern
   case emptyPassword
   case invalidAlertURL(String)
   case invalidJournal(String)
@@ -13,6 +14,7 @@ public enum DaemonError: Error, Codable, Equatable, Sendable, CustomStringConver
   case noExtensionsLeft
   case notIdle
   case notLockApp
+  case notOnBreak
   case notWorking
   case onBreak
   case outsideWorkHours(startHour: Int, endHour: Int)
@@ -55,6 +57,9 @@ public enum DaemonError: Error, Codable, Equatable, Sendable, CustomStringConver
     case .outsideWorkHours(let start, let end):
       "Extensions work only Monday to Friday, \(start):00-\(end):00 Toronto time."
 
+    case .notOnBreak:
+      "No break is running."
+
     case .notLockApp:
       "Only the installed app at \(LockApp.executablePath) can attach as the lock."
 
@@ -75,6 +80,9 @@ public enum DaemonError: Error, Codable, Equatable, Sendable, CustomStringConver
 
     case .emptyIntention:
       "An intention can't be empty."
+
+    case .emptyMeetingPattern:
+      "A Meeting pattern can't be empty. Pass no patterns to turn the Meeting hold off."
 
     case .reviewNotDue:
       "\"Did you do it?\" is answered once, on the break lock."

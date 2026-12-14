@@ -20,10 +20,10 @@ internal struct IdleTests {
   @Test
   internal func onlyIdleInsideTheSectionCounts() throws {
     var timeline = Timeline()
-    _ = try timeline.start(.single(minutes: 20), at: at(10))
+    _ = try timeline.start(.single(label: "Code", minutes: 20), at: at(10))
     #expect(timeline.idle(since: at(0), at: at(14)).isEmpty)
     #expect(
-      timeline.idle(since: at(0), at: at(15)) == [.sectionEnded(label: Plan.untitled, outcome: .rested, at: at(10))])
+      timeline.idle(since: at(0), at: at(15)) == [.sectionEnded(label: "Code", outcome: .rested, at: at(10))])
   }
 
   @Test

@@ -1,21 +1,12 @@
 import AppKit
 import PomodoroCore
 
-private let kShieldRed: CGFloat = 0.08
-
-private let kShieldGreen: CGFloat = 0.1
-
-private let kShieldBlue: CGFloat = 0.14
-
 /// The break lock, built exactly as the `prototype/lock-probe` run proved:
 /// one shield-level window per screen, kiosk options, a key event tap and a front check.
 @MainActor
 internal final class LockController {
-  private static let headingFontSize: CGFloat = 28
-  private static let timerFontSize: CGFloat = 96
-  private static let detailFontSize: CGFloat = 24
-  private static let noteFontSize: CGFloat = 20
   private static let lineSpacing: CGFloat = 20
+  private static let screenUnlockedNotification = Notification.Name("com.apple.screenIsUnlocked")
 
   internal private(set) var isLocked = false
   private var windows: [ShieldWindow] = []
@@ -24,9 +15,15 @@ internal final class LockController {
   private var lines: [String] = []
   private var checkInShown = false
   private let tap = KeyTap()
-  private let picker = CheckInPicker()
-  private let prompt = IntentionPrompt()
-  internal let extendButtons = ExtendButtons()
+  internal let picker = CheckInPicker()
+  /// The review, extend and intention controls; the app sets their handlers.
+  internal let prompt = IntentionPrompt()
+  /// Holds the Stand-up note; the lock closes it, because only one window can show the note's view.
+  internal let standup = StandupPanel(note: StandupNote(file: StandupNote.defaultFile))
+  private let agenda: LockAgenda
+  /// The app fills in its sections and upcoming block.
+  internal let day = LockDayTimeline()
+  private let tickets: LockPickList
   private var selfTestRun = 0
   private var selfTestCompletions: [@MainActor ([SelfTestFailure]) -> Void] = []
   private var observers: [any NSObjectProtocol] = []
@@ -41,24 +38,11 @@ internal final class LockController {
   internal var onSelfTestFailed: ([SelfTestFailure]) -> Void = { _ in
     // Failures before the app sets a handler go unreported.
   }
-  /// A Storm to Sun score, or nil for Skip.
-  internal var onCheckIn: (Int?) -> Void {
-    get { picker.onPick }
-    set { picker.onPick = newValue }
-  }
 
-  /// The next section's intention, typed on the lock.
-  internal var onIntention: (String) -> Void {
-    get { prompt.onIntention }
-    set { prompt.onIntention = newValue }
-  }
-  /// The answer to "Did you do it?".
-  internal var onReview: (SectionReview) -> Void {
-    get { prompt.onReview }
-    set { prompt.onReview = newValue }
-  }
-
-  internal init() {
+  internal init(calendar: LocalCalendar, sources: [any PickSource]) {
+    agenda = LockAgenda(calendar: calendar)
+    tickets = LockPickList(sources: sources, defaults: .standard)
+    tickets.onPick = { [prompt] intention in prompt.choose(intention) }
     observeEscapes()
   }
 
@@ -66,17 +50,21 @@ internal final class LockController {
   ///
   /// Activation is async, so the front check starts on the tick after the lock.
   internal func lock(lines: [String]) {
-    self.lines = lines
+    update(lines: lines)
+    agenda.refresh(now: Date())
+    day.refresh(now: Date())
+    tickets.refresh()
     guard !isLocked else {
-      update(lines: lines)
       checkFront()
       return
     }
     isLocked = true
+    standup.close()
     NSApp.setActivationPolicy(.regular)
     applyKiosk()
     buildShields(visible: true)
-    if !tap.start() { onSelfTestFailed([.tapOff]) }
+    // The event form shows for the whole break, and the filter still drops every shortcut.
+    if !tap.start(allowsTyping: true) { onSelfTestFailed([.tapOff]) }
     NSApp.activate(ignoringOtherApps: true)
   }
 
@@ -101,7 +89,7 @@ internal final class LockController {
   internal func showPrompts(review: String?, intentionDue: Bool, prefill: String?) {
     let wasAsking = prompt.isAskingForIntention
     prompt.show(review: review, intentionDue: intentionDue, prefill: prefill)
-    unsafe KeyTap.allowsTyping = prompt.isAskingForIntention
+    tickets.show(prompt.isAskingForIntention)
     if prompt.isAskingForIntention, !wasAsking { focusPrompt() }
   }
 
@@ -110,7 +98,6 @@ internal final class LockController {
       return
     }
     isLocked = false
-    unsafe KeyTap.allowsTyping = false
     prompt.show(review: nil, intentionDue: false, prefill: nil)
     tap.stop()
     removeShields()
@@ -130,7 +117,7 @@ internal final class LockController {
     selfTestRun += 1
     let run = selfTestRun
     buildShields(visible: false)
-    tap.start()
+    tap.start(allowsTyping: false)
     Task { @MainActor in
       try? await Task.sleep(for: .seconds(1))
       guard run == self.selfTestRun else {
@@ -161,7 +148,9 @@ internal final class LockController {
 
   /// Catches a lost front that no notification reported.
   private func checkFront() {
-    if !NSApp.isActive { reclaimFront("app inactive at tick") }
+    if !NSApp.isActive {
+      reclaimFront("app inactive at tick", from: NSWorkspace.shared.frontmostApplication?.bundleIdentifier)
+    }
   }
 
   private func applyKiosk() {
@@ -171,8 +160,21 @@ internal final class LockController {
     ]
   }
 
-  private func reclaimFront(_ reason: String) {
-    onEscape(reason)
+  /// The lock screen keeps the front while the session is locked; the unlock observer takes it back.
+  ///
+  /// A loginwindow dialog on an unlocked screen is no escape, but the front still comes back.
+  private func reclaimFront(_ reason: String, from frontmost: String?) {
+    let sessionLocked = ScreenLock.sessionIsLocked()
+    if !ScreenLock.tookFront(frontmost: frontmost, sessionLocked: sessionLocked) {
+      onEscape(reason)
+    }
+    guard !sessionLocked else {
+      return
+    }
+    takeFront()
+  }
+
+  private func takeFront() {
     NSApp.activate(ignoringOtherApps: true)
     for window in windows {
       window.makeKeyAndOrderFront(nil)
@@ -196,12 +198,7 @@ internal final class LockController {
       let window = ShieldWindow(contentRect: screen.frame, styleMask: .borderless, backing: .buffered, defer: false)
       window.level = NSWindow.Level(rawValue: Int(CGShieldingWindowLevel()))
       window.collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]
-      window.backgroundColor = NSColor(
-        calibratedRed: kShieldRed,
-        green: kShieldGreen,
-        blue: kShieldBlue,
-        alpha: 1
-      )
+      window.backgroundColor = ShieldWindow.color
       window.isReleasedWhenClosed = false
       if visible {
         lineFields.append(addLines(to: window, withPrompt: windows.isEmpty))
@@ -226,25 +223,15 @@ internal final class LockController {
     windows = []
     lineFields = []
     checkInRows = []
-    extendButtons.removeAll()
   }
 
   private func addLines(to window: NSWindow, withPrompt: Bool) -> [NSTextField] {
-    let sizes = [Self.headingFontSize, Self.timerFontSize, Self.detailFontSize, Self.noteFontSize]
-    let fields = sizes.map { size in
-      let field = NSTextField(labelWithString: "")
-      field.font = .systemFont(ofSize: size, weight: size == Self.timerFontSize ? .light : .semibold)
-      field.textColor = .white
-      // Selectable text opens Look Up, which activates another app.
-      field.isSelectable = false
-      field.alignment = .center
-      return field
-    }
+    let fields = ShieldLines.makeFields()
     let checkIn = picker.makeRow()
     checkIn.isHidden = !checkInShown
     checkInRows.append(checkIn)
-    let prompts: [NSView] = withPrompt ? [prompt.reviewRow, prompt.intentionRow] : []
-    let stack = NSStackView(views: fields + [checkIn] + prompts + [extendButtons.makeButton()])
+    let prompts = withPrompt ? [prompt.reviewRow, prompt.intentionRow, prompt.extendRow, standup.note.view] : []
+    let stack = NSStackView(views: fields + [checkIn] + prompts)
     stack.orientation = .vertical
     stack.alignment = .centerX
     stack.spacing = Self.lineSpacing
@@ -257,6 +244,10 @@ internal final class LockController {
       stack.centerXAnchor.constraint(equalTo: content.centerXAnchor),
       stack.centerYAnchor.constraint(equalTo: content.centerYAnchor),
     ])
+    if withPrompt {
+      agenda.attach(to: content, above: day.view)
+      tickets.attach(to: content)
+    }
     return fields
   }
 
@@ -270,7 +261,7 @@ internal final class LockController {
         guard self.isLocked, pid != getpid() else {
           return
         }
-        self.reclaimFront("app activated: \(name)")
+        self.reclaimFront("app activated: \(name)", from: app?.bundleIdentifier)
       }
     }
     observe(workspace, NSWorkspace.sessionDidResignActiveNotification) { _ in
@@ -280,7 +271,14 @@ internal final class LockController {
     }
     observe(NotificationCenter.default, NSApplication.didResignActiveNotification) { _ in
       MainActor.assumeIsolated {
-        if self.isLocked { self.reclaimFront("app resigned active") }
+        if self.isLocked {
+          self.reclaimFront("app resigned active", from: NSWorkspace.shared.frontmostApplication?.bundleIdentifier)
+        }
+      }
+    }
+    observe(DistributedNotificationCenter.default(), Self.screenUnlockedNotification) { _ in
+      MainActor.assumeIsolated {
+        if self.isLocked { self.takeFront() }
       }
     }
     observe(NotificationCenter.default, NSApplication.didChangeScreenParametersNotification) { _ in

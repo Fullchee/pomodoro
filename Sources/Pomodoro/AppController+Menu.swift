@@ -1,12 +1,8 @@
 import AppKit
+import OSLog
 import PomodoroCore
 
 private let kLabelFieldWidth: CGFloat = 260
-
-private let kLabelFieldHeight: CGFloat = 24
-
-// swiftlint:disable:next no_magic_numbers
-private let kStartChoices = [10, 15, 20, 25, 30, 45]  // the menu's section lengths; the list is the constant
 
 extension AppController {
   internal func menuNeedsUpdate(_ menu: NSMenu) {
@@ -14,7 +10,25 @@ extension AppController {
     if let daemonError {
       menu.addItem(disabled(daemonError.description))
     }
-    if status?.canStartPlan ?? true { addStartItems(to: menu) }
+    if let line = status.flatMap({ Display.calendarLine($0.calendar) }) {
+      menu.addItem(disabled(line))
+    }
+    // Idle, or an auto-started section a plan may still replace.
+    if status?.canStartPlan ?? true { menu.addItem(item("Start…", #selector(start))) }
+    addPhaseItems(to: menu)
+    if let extendTitle { menu.addItem(item(extendTitle, #selector(extend))) }
+    menu.addItem(.separator())
+    for failure in selfTestFailures {
+      menu.addItem(disabled("Lock check: \(failure)"))
+    }
+    menu.addItem(lock.standup.menuItem())
+    let note = lock.standup.note
+    menu.addItem(item("Copy stand-up for Slack", #selector(StandupNote.copyForSlack(_:)), target: note))
+    connect.addItems(to: menu)
+    menu.addItem(item("Check lock", #selector(checkLock)))
+  }
+
+  private func addPhaseItems(to menu: NSMenu) {
     switch status?.phase {
     case nil, .idle:
       menu.addItem(item("Set intention for the next session…", #selector(setIntention)))
@@ -26,9 +40,10 @@ extension AppController {
       menu.addItem(item("Change intention…", #selector(setIntention)))
       menu.addItem(item("Done, start break now", #selector(done)))
 
-    case .callHold:
+    case .callHold, .meetingHold:
       if let left = status?.remaining(after: clock.now - polledAt) {
-        menu.addItem(disabled("In a call: the break starts when it ends, or in \(Display.clock(left))"))
+        let held = status?.phase == .meetingHold ? "In a Held meeting" : "In a call"
+        menu.addItem(disabled("\(held): the break starts when it ends, or in \(Display.clock(left))"))
       }
       menu.addItem(item("Change intention…", #selector(setIntention)))
       menu.addItem(item("Done, start break now", #selector(done)))
@@ -36,36 +51,6 @@ extension AppController {
     case .onBreak:
       menu.addItem(disabled("On break"))
     }
-    addExtras(to: menu)
-    menu.addItem(.separator())
-    for failure in selfTestFailures {
-      menu.addItem(disabled("Self-test: \(failure)"))
-    }
-    menu.addItem(item("Run self-test", #selector(selfTest)))
-  }
-
-  private func addExtras(to menu: NSMenu) {
-    if let extendTitle {
-      menu.addItem(item(extendTitle, #selector(extend)))
-    }
-    if let penalty = status?.penaltyMinutes, penalty > 0 {
-      menu.addItem(disabled("Tamper penalty: next break +\(penalty) min"))
-    }
-  }
-
-  /// Idle, or an auto-started section a plan may still replace.
-  private func addStartItems(to menu: NSMenu) {
-    menu.addItem(item("Start \(Rules.defaultSectionMinutes) min", #selector(startDefault)))
-    let more = NSMenuItem(title: "Start for", action: nil, keyEquivalent: "")
-    let choices = NSMenu()
-    for minutes in kStartChoices {
-      let choice = item("\(minutes) min", #selector(startMinutes(_:)))
-      choice.tag = minutes
-      choices.addItem(choice)
-    }
-    more.submenu = choices
-    menu.addItem(more)
-    menu.addItem(item("Start with label…", #selector(startWithLabel)))
   }
 
   private func item(_ title: String, _ action: Selector, target: AnyObject? = nil) -> NSMenuItem {
@@ -74,43 +59,46 @@ extension AppController {
     return item
   }
 
-  private func disabled(_ title: String) -> NSMenuItem {
-    let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
-    item.isEnabled = false
-    return item
-  }
-
   @objc
-  private func startDefault() {
-    start(.single())
-  }
-
-  @objc
-  private func startMinutes(_ sender: NSMenuItem) {
-    start(.single(minutes: sender.tag))
-  }
-
-  @objc
-  private func startWithLabel() {
-    guard let label = askForText("What are you working on?", button: "Start \(Rules.defaultSectionMinutes) min") else {
+  private func start() {
+    let asked = askForText("What are you working on?", button: "Start \(Rules.defaultSectionMinutes) min")
+    // Every work session needs a label, so a blank answer starts nothing.
+    guard let label = asked?.trimmingCharacters(in: .whitespacesAndNewlines), !label.isEmpty else {
       return
     }
-    start(.single(label: label))
+    send(.plan(.single(label: label)))
   }
 
   /// Working, it renames the running section; idle, it labels the next one.
   @objc
   private func setIntention() {
-    let label = status?.phase == .idle ? nil : status?.section?.label
-    let current = label == Plan.untitled ? "" : label ?? ""
+    let current = status?.phase == .idle ? "" : status?.section?.label ?? ""
     guard let intention = askForText("What's your intention for this session?", button: "Set", text: current) else {
       return
     }
     send(.setIntention(intention))
   }
 
-  private func start(_ plan: Plan) {
-    send(.plan(plan))
+  /// On the break lock a refusal alert would sit unseen behind the shield, so there it only logs.
+  @objc
+  internal func extend() {
+    guard !extendPending else {
+      return
+    }
+    extendPending = true
+    render()
+    Task {
+      let response = await daemon.send(.extend)
+      extendPending = false
+      if case .failure(let error) = response {
+        if status?.phase == .onBreak {
+          log.error("extend refused on the lock: \(error.description, privacy: .public)")
+        } else {
+          showRefusal(error)
+        }
+      }
+      apply(response)
+    }
   }
 
   @objc
@@ -119,10 +107,10 @@ extension AppController {
   }
 
   @objc
-  private func selfTest() {
+  private func checkLock() {
     lock.runSelfTest { failures in
       let alert = NSAlert()
-      alert.messageText = failures.isEmpty ? "Self-test passed" : "Self-test failed"
+      alert.messageText = failures.isEmpty ? "Lock check passed" : "Lock check failed"
       alert.informativeText = failures.map(\.description).joined(separator: "\n")
       NSApp.activate(ignoringOtherApps: true)
       alert.runModal()
@@ -135,12 +123,21 @@ extension AppController {
 private func askForText(_ question: String, button: String, text: String = "") -> String? {
   let alert = NSAlert()
   alert.messageText = question
-  let field = NSTextField(frame: NSRect(x: 0, y: 0, width: kLabelFieldWidth, height: kLabelFieldHeight))
+  let field = IntentionField(width: kLabelFieldWidth)
   field.stringValue = text
+  // NSAlert sizes its accessory view from the frame, so the field shows every line it starts with.
+  field.frame.size = NSSize(width: kLabelFieldWidth, height: field.intrinsicContentSize.height)
   alert.accessoryView = field
   alert.addButton(withTitle: button)
   alert.addButton(withTitle: "Cancel")
   NSApp.activate(ignoringOtherApps: true)
   alert.window.initialFirstResponder = field
   return alert.runModal() == .alertFirstButtonReturn ? field.stringValue : nil
+}
+
+@MainActor
+private func disabled(_ title: String) -> NSMenuItem {
+  let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+  item.isEnabled = false
+  return item
 }

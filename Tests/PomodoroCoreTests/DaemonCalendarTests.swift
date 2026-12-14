@@ -12,6 +12,7 @@ internal struct DaemonCalendarTests {
 
   private func autoStart(_ daemon: Harness) async -> Status? {
     await daemon.service.deliver()
+    _ = await daemon.app(.setIntention("Code"))
     _ = await daemon.poll(Activity(idleSeconds: 0, call: .noCall))
     daemon.service.tick()
     return await daemon.status()
@@ -29,26 +30,47 @@ internal struct DaemonCalendarTests {
     let daemon = try await syncing(
       busy: #"{"status":"ok","busy":[{"start":"2027-01-15T08:25:00Z","end":"2027-01-15T09:00:00Z"}]}"#
     )
-    #expect(await autoStart(daemon)?.section?.minutes == 20)
+    #expect(await autoStart(daemon)?.section?.minutes == 15)
   }
 
   @Test
   internal func aFarEventLeavesTheDefault() async throws {
     let daemon = try await syncing(busy: meetingAt9)
-    #expect(await autoStart(daemon)?.section?.minutes == 25)
+    let status = await autoStart(daemon)
+    #expect(status?.section?.minutes == 25)
+    #expect(status?.calendar == .ok)
   }
 
-  @Test(arguments: [#"{"status":"not-connected"}"#, #"{"status":"unreachable"}"#, "<html>"])
-  internal func calendarTroubleMeansNoEvent(body: String) async throws {
+  @Test(arguments: [
+    (#"{"status":"not-connected"}"#, BusyTimes.Source.notConnected), (#"{"status":"unreachable"}"#, .unreachable),
+    ("<html>", .unreachable),
+  ])
+  internal func calendarTroubleMeansNoEvent(body: String, source: BusyTimes.Source) async throws {
     let daemon = try await syncing(busy: body)
-    #expect(await autoStart(daemon)?.section?.minutes == 25)
+    let status = await autoStart(daemon)
+    #expect(status?.section?.minutes == 25)
+    #expect(status?.calendar == source)
   }
 
   @Test
   internal func offlineMeansNoEvent() async throws {
     let daemon = try await syncing()
     daemon.http.goOffline(true)
-    #expect(await autoStart(daemon)?.section?.minutes == 25)
+    let status = await autoStart(daemon)
+    #expect(status?.section?.minutes == 25)
+    #expect(status?.calendar == .unreachable)
+  }
+
+  @Test
+  internal func withoutTheJournalTheCalendarIsNotSetUp() async throws {
+    let daemon = try Harness()
+    #expect(await daemon.poll(.quiet)?.calendar == .notSetUp)
+  }
+
+  @Test
+  internal func beforeTheFirstReadTheCalendarIsUnknown() async throws {
+    let daemon = try await syncing()
+    #expect(await daemon.status()?.calendar == .unknown)
   }
 
   @Test
@@ -94,9 +116,18 @@ internal struct DaemonCalendarTests {
   @Test
   internal func clipsBeforeTheNextMacCalendarEvent() async throws {
     let daemon = try Harness()
+    _ = await daemon.app(.setIntention("Code"))
     _ = await daemon.poll(localCalendar(BusyInterval(start: minutes(25), end: minutes(60))))
     daemon.service.tick()
-    #expect(await daemon.status()?.section?.minutes == 20)
+    #expect(await daemon.status()?.section?.minutes == 15)
+  }
+
+  @Test
+  internal func aManualSectionEndsSoItsBreakEndsBeforeTheNextEvent() async throws {
+    let daemon = try Harness()
+    _ = await daemon.cli(.start(minutes: 25, label: "Code"))
+    _ = await daemon.poll(localCalendar(BusyInterval(start: minutes(25), end: minutes(60))))
+    #expect(await daemon.status()?.remainingSeconds == 15 * 60)
   }
 
   @Test
@@ -123,6 +154,13 @@ internal struct DaemonCalendarTests {
       return
     }
     #expect(context.calendar == .notAllowed)
+  }
+
+  @Test
+  internal func calendarAccessOffShowsOverAMissingJournal() async throws {
+    let daemon = try Harness()
+    let local = BusyTimes(day: JournalDay.of(kMorning), source: .notAllowed)
+    #expect(await daemon.poll(Activity(idleSeconds: 0, call: .noCall, busy: local))?.calendar == .notAllowed)
   }
 
   @Test

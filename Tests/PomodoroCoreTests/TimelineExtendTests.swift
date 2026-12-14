@@ -15,7 +15,7 @@ private let kTwoSections = Plan(
 
 internal struct TimelineExtendTests {
   @Test
-  internal func extendingASectionAddsThirtyMinutesAndALongBreak() throws {
+  internal func extendingASectionAddsThirtyMinutesAndKeepsTheFixedBreak() throws {
     var timeline = Timeline()
     _ = try timeline.start(kTwoSections, at: at(0))
     let events = try timeline.extend(at: at(5))
@@ -23,7 +23,7 @@ internal struct TimelineExtendTests {
     #expect(timeline.remaining(at: at(5)) == .seconds(45 * 60))
     #expect(timeline.advance(to: at(49)).isEmpty)
     let ended = timeline.advance(to: at(50))
-    #expect(ended.last == .breakStarted(length: .seconds(10 * 60), at: at(50)))
+    #expect(ended.last == .breakStarted(length: Rules.breakLength, at: at(50)))
   }
 
   @Test
@@ -38,7 +38,7 @@ internal struct TimelineExtendTests {
   @Test
   internal func extendingEndsTheAutoStartTakeoverWindow() throws {
     var timeline = Timeline()
-    _ = try timeline.start(.single(), at: at(0), autoStarted: true)
+    _ = try timeline.start(.single(label: "Draft"), at: at(0), autoStarted: true)
     _ = try timeline.extend(at: at(1))
     #expect(!timeline.canStartPlan(at: at(2)))
   }
@@ -51,7 +51,7 @@ internal struct TimelineExtendTests {
     let events = try timeline.extend(at: at(25))
     #expect(
       events == [
-        .callHoldEnded(capReached: false, at: at(25)),
+        .callHoldEnded(reason: .call, capReached: false, at: at(25)),
         .sectionExtended(label: "Draft", minutes: 55, at: at(25)),
       ])
     #expect(timeline.phase(at: at(25)) == .working)
@@ -73,28 +73,6 @@ internal struct TimelineExtendTests {
     _ = try timeline.setIntention("Edit", at: at(52))
     let next = timeline.advance(to: at(56))
     #expect(next.last == .sectionStarted(label: "Edit", minutes: 25, at: at(56)))
-  }
-
-  @Test
-  internal func extendingABreakCarriesItsTamperPenaltyToTheNextBreak() throws {
-    var timeline = Timeline()
-    _ = try timeline.start(.single(minutes: 20), at: at(0))
-    timeline.addTamperPenalty()
-    _ = timeline.advance(to: at(20))
-    _ = try timeline.extend(at: at(21))
-    #expect(timeline.penaltyMinutes == 5)
-    let ended = timeline.advance(to: at(51))
-    #expect(ended.last == .breakStarted(length: .seconds(10 * 60), at: at(51)))
-  }
-
-  @Test
-  internal func extendingABreakPastItsTimeCarriesNoServedPenalty() throws {
-    var timeline = Timeline()
-    _ = try timeline.start(.single(minutes: 20), at: at(0))
-    timeline.addTamperPenalty()
-    _ = timeline.advance(to: at(20))
-    _ = try timeline.extend(at: at(40))
-    #expect(timeline.penaltyMinutes == 0)
   }
 
   @Test

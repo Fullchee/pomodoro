@@ -35,7 +35,7 @@ internal struct DaemonStoreTests {
   internal func configRoundTripsAndIsPrivate() throws {
     let store = FileDaemonStore(directory: try temporaryDirectory())
     var config = DaemonConfig()
-    config.rules.shortBreakMinutes = 6
+    config.rules.calendarGapMinutes = 6
     config.password = PasswordHash(password: "pw", iterations: 1_000)
     config.alerts = AlertConfig(ntfyURL: URL(string: "https://ntfy.sh/t"))
     config.journal = JournalConfig(
@@ -68,7 +68,7 @@ internal struct DaemonStoreTests {
   internal func timelineRoundTrips() throws {
     let store = FileDaemonStore(directory: try temporaryDirectory())
     var timeline = Timeline()
-    _ = try timeline.start(.single(minutes: 20, label: "Draft"), at: MonotonicInstant(nanoseconds: 9))
+    _ = try timeline.start(.single(label: "Draft", minutes: 20), at: MonotonicInstant(nanoseconds: 9))
     let saved = SavedTimeline(bootSession: "boot", totalSleepNanoseconds: 42, timeline: timeline)
     try store.save(saved)
     #expect(try store.loadTimeline() == saved)
@@ -79,13 +79,20 @@ internal struct DaemonStoreTests {
   internal func anM2TimelineKeepsItsState() throws {
     let start = MonotonicInstant(nanoseconds: 0)
     var timeline = Timeline()
-    _ = try timeline.start(.single(minutes: 20, label: "Draft"), at: start)
-    #expect(try decodeTimeline(try m2JSON(timeline)).state == timeline.state)
+    _ = try timeline.start(.single(label: "Draft", minutes: 20), at: start)
+    var working = try oldJSON(timeline)
+    let state = try #require(working["state"] as? [String: Any])
+    let workingState = try #require(state["working"] as? [String: Any])
+    var active = try #require(workingState["_0"] as? [String: Any])
+    // A 0.1 save has neither auto-start nor extensions.
+    active["autoStarted"] = nil
+    active["minutes"] = nil
+    working["state"] = ["working": ["_0": active]]
+    #expect(try decodeTimeline(working).state == timeline.state)
 
     _ = timeline.advance(to: start + .seconds(20 * 60))
-    let onBreak = try decodeTimeline(try m2JSON(timeline))
+    let onBreak = try decodeTimeline(try oldJSON(timeline))
     #expect(onBreak.state == timeline.state)
-    #expect(onBreak.penalty == .zero)
   }
 
   /// A daemon restart mid-break must keep the answers already given on the lock.
@@ -93,21 +100,18 @@ internal struct DaemonStoreTests {
   internal func aBreakKeepsItsIntentionAndReview() throws {
     let start = MonotonicInstant(nanoseconds: 0)
     var timeline = Timeline()
-    _ = try timeline.start(.single(minutes: 20, label: "Draft"), at: start)
+    _ = try timeline.start(.single(label: "Draft", minutes: 20), at: start)
     _ = timeline.advance(to: start + .seconds(20 * 60))
     _ = try timeline.setIntention("Edit", at: start + .seconds(21 * 60))
     _ = try timeline.review(.yes, at: start + .seconds(21 * 60))
     #expect(try JSONDecoder().decode(Timeline.self, from: JSONEncoder().encode(timeline)) == timeline)
   }
 
-  private func m2JSON(_ timeline: Timeline) throws -> [String: Any] {
+  private func oldJSON(_ timeline: Timeline) throws -> [String: Any] {
     var json = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(timeline)) as? [String: Any])
-    json["penalty"] = nil
-    let state = try #require(json["state"] as? [String: Any])
-    let (phase, wrapped) = try #require(state.first)
-    var payload = try #require((wrapped as? [String: Any])?["_0"] as? [String: Any])
-    for key in ["autoStarted", "minutes", "penalty"] { payload[key] = nil }
-    json["state"] = [phase: ["_0": payload]]
+    // A 0.1 save still carries the tamper penalty that breaks no longer have.
+    let penalty = try JSONEncoder().encode(Duration.seconds(600))
+    json["penalty"] = try JSONSerialization.jsonObject(with: penalty, options: .fragmentsAllowed)
     return json
   }
 

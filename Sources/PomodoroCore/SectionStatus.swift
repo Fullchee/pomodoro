@@ -12,7 +12,7 @@ public struct SectionStatus: Codable, Equatable, Sendable {
   public var minutes: Int
   /// Only during a break: how the section ended.
   public var outcome: SectionOutcome?
-  /// The break after this section, with any tamper penalty.
+  /// The break after this section.
   public var breakMinutes: Int
   /// Whether the daemon started the section.
   public var autoStarted: Bool

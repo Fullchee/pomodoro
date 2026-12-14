@@ -25,14 +25,14 @@ All of these are constants in one Swift file, `Rules.swift`. Constants marked **
 | Section length | 10–45 min, except through extensions | **fixed** |
 | Extension | +30 min, 3 per Journal Day | **fixed** |
 | Work day | Monday to Friday, 9:00–17:00 Toronto; extensions only then | setting (hours) |
-| Break length | 5 min after a section ≤ 30 min, 10 min after a longer one | setting |
+| Break length | 5 min after every section; the lock's button adds 5 min, and only an extension ends it early | **fixed** |
 | Warning | 5 min, stronger at 1 min, 10 s countdown | setting |
 | Call delay cap | 30 min, then lock anyway | setting |
-| Idle that counts as a break | ≥ the break length with no input | setting |
+| Meeting hold | one per Toronto Day, 30 min cap, for a busy event whose title contains a Meeting pattern | **fixed** (patterns are a setting) |
+| Idle that counts as a break | ≥ the break length with no input | **fixed** |
 | Check-in prompt | at most once every 2 hours, skippable | setting |
 | Storm or Rain cap | sections ≤ 25 min while the Day's newest Check-in is Rain or Storm | setting |
-| Tamper penalty | +5 min on the next break per tamper event, up to 30 min | setting |
-| Calendar gap | sections end ≥ 5 min before an event | setting |
+| Calendar gap | breaks end ≥ 5 min before an event, so Work sessions end ≥ 10 min before it | setting |
 
 ## State model
 
@@ -41,8 +41,8 @@ stateDiagram-v2
   [*] --> Idle
   Idle --> Working: auto-start, pomo start, or plan
   Working --> Warning: 5 min left
-  Warning --> CallHold: section ends during a call
-  CallHold --> Break: call ends or cap reached
+  Warning --> CallHold: section ends during a call, or a Held meeting with today's Meeting hold unused
+  CallHold --> Break: call and Held meeting end, or cap reached
   Warning --> Break: section ends (missed)
   Working --> Break: pomo done (finished early)
   Warning --> Break: pomo done (finished early)
@@ -52,11 +52,12 @@ stateDiagram-v2
 ```
 
 - **Section**: one unit of work with a label, planned minutes and an outcome: `done` (finished early or on time) or `missed` (the lock came down first).
-- **Plan**: an ordered list of sections for one task. A manual or auto-started session is a plan of one section, labelled from the last break's intention or "Untitled".
-- **Intention**: set on the break lock for the next section; the break holds past its time until one is set. It replaces the next planned label. After a plan's last section it waits, and labels the next untitled manual or auto-started section; an agent's plan drops it. In a section, the menu bar renames the running section.
-- **Extension path**: only `pomo extend` adds time to a section or ends a break early, within the limits above. Otherwise re-planning creates a new plan after the break.
+- **Plan**: an ordered list of sections for one task. A manual or auto-started session is a plan of one section. Every section has a label: an auto-start takes the waiting intention, and `pomo start` and the menu refuse a blank one.
+- **Intention**: set on the break lock for the next section; the break holds past its time until one is set. It replaces the next planned label. After a plan's last section, or when set while idle, it waits and labels the next auto-started section; a manual start or an agent's plan drops it. In a section, the menu bar renames the running section.
+- **Extension path**: only `pomo extend` adds time to a section or ends a break early, within the limits above. Otherwise re-planning creates a new plan after the break. A Meeting hold isn't an extension: like a call hold it delays the break, bounded by a fixed 30-minute cap and once a Toronto Day, and never shortens the break.
+- **Meeting hold**: a section that runs out during a Held meeting (a busy Mac Calendar event whose title contains a Meeting pattern, ignoring case) waits in CallHold. The patterns are a password-protected setting; the cap and the once-a-day limit are fixed. A call and a Held meeting share one hold, and the earlier cap wins. A call alone never uses the day's Meeting hold.
 - **Clock**: every duration is measured with `mach_continuous_time`, which keeps running in sleep. The wall clock only stamps events. A gap between the two is trigger 4.
-- **Auto-start**: at any hour, day or night, when I'm in Idle, active (input in the last minute), and the calendar shows no event now, the daemon starts a 25-minute section (or the Storm/Rain cap if lower), clipped to the next event.
+- **Auto-start**: at any hour, day or night, when I'm in Idle, active (input in the last minute), and the calendar shows no event now, the daemon starts a 25-minute section (or the Storm/Rain cap if lower), clipped to the next event. It starts only once an intention waits; until then the lock asks for one. That lock is not a break, so escaping it is not trigger 6.
 - **Offline default**: when the calendar can't be reached, auto-start assumes no event and runs 25-minute sections with 5-minute breaks.
 
 ## CLI (`pomo`)
@@ -70,8 +71,9 @@ The agent-facing contract. Every command prints JSON with `--json`.
 | `pomo plan <file\|->` | Starts a plan from JSON: `{"task": "...", "sections": [{"label": "...", "minutes": 20}]}`. Rejects the whole plan if any section breaks a rule, and says which rule. |
 | `pomo start [--minutes N] [--label "..."]` | One-section plan. Same checks. |
 | `pomo done` | Ends the current section as `done` and starts its break now |
-| `pomo extend` | Adds 30 min to the section or call hold, or ends the break with a 30-min run of the same section. Refused outside the work day and after 3 a day |
+| `pomo extend` | Adds 30 min to the section or call or meeting hold, or ends the break with a 30-min run of the same section. Refused outside the work day and after 3 a day |
 | `pomo settings` | Opens the settings UI; changes need the password |
+| `pomo settings set-meeting-patterns ["..."]` | Replaces the Meeting patterns; none turns the Meeting hold off. Needs the password |
 
 No `skip`, `stop` or `pause` command exists.
 
@@ -83,11 +85,11 @@ Proven by the [lock prototype](../research/macos-break-blocker.md#prototype-resu
 
 - **Windows**: one borderless window per screen at `CGShieldingWindowLevel()`, `[.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]`, rebuilt on screen changes.
 - **Kiosk options**: `hideDock`, `hideMenuBar`, `disableProcessSwitching`, `disableForceQuit`, `disableSessionTermination`, `disableAppleMenu`, `disableHideApplication`.
-- **Event tap**: drops every key event except volume and brightness. While the intention field shows, plain typing keys pass too, with Shift at most (arrows may carry fn). Escape, function keys and every Command, Control or Option shortcut stay dropped. Needs Accessibility for the lock app.
+- **Event tap**: drops every key event except volume and brightness. While the lock is down, plain typing keys pass too, with Shift at most (arrows may carry fn). Escape, function keys and every Command, Control or Option shortcut stay dropped. Needs Accessibility for the lock app.
 - **Intention field**: only on the menu-bar screen. Its field editor has no context menu or text services, since Look Up, Services and web search open other apps.
 - **Front check**: re-activates on `didResignActive` or another app's activation, and logs each one as trigger 6.
 - **Self-test**: on launch, after an OS update and after a screen change, the app shows a 1-second invisible lock and checks every screen is covered and the tap is on. Failure is trigger 7.
-- **Lock screen content**: countdown, the section label, "Section ran out of time" when missed, the Check-in picker when due, "Did you do it?" until answered, and the intention field until set.
+- **Lock screen content**: countdown, the section label, "Section ran out of time" when missed, the Check-in picker when due, "Did you do it?" until answered, the intention field until set, and today's calendar with a form that adds an event to the Mac's default calendar.
 
 ## Call detection
 
@@ -105,7 +107,7 @@ Proven by the [lock prototype](../research/macos-break-blocker.md#prototype-resu
 | 4 | Clock or time zone changed | Wall-clock vs. monotonic gap > 2 min; `NSSystemClockDidChange` |
 | 5 | Shutdown or restart during a break | Daemon finds an unfinished break at boot |
 | 6 | Lock escaped | Front check in the app |
-| 7 | Self-test failed | App reports to the daemon |
+| 7 | Lock check failed | App reports to the daemon |
 | 8 | Wrong password 3 times | Daemon counter |
 | 9 | Network blocked | Missed ping while awake and online |
 | 10 | Settings file deleted or corrupted after a password was set | At start: `config.json` unreadable, or missing while the `password-set` marker exists. Settings stay locked until that folder is removed by hand; a reinstall keeps it. |

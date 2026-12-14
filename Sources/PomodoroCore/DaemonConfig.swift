@@ -10,18 +10,23 @@ public struct DaemonConfig: Codable, Equatable, Sendable {
   public var alerts = AlertConfig()
   /// nil until the holder runs `pomo settings set-journal`; sync is off until then.
   public var journal: JournalConfig?
+  /// A busy event whose title contains one of these, ignoring case, is a Held meeting; empty turns the hold off.
+  public var meetingPatterns: [String] = []
 
   /// Creates a config with default settings and no password.
   public init() {
     // Every property has a default.
   }
 
-  /// A config saved before alerts or the Journal existed still loads, so an upgrade keeps the password hash.
+  /// A config saved before alerts, the Journal or Meeting patterns existed still loads.
+  ///
+  /// An upgrade keeps the password hash.
   public init(from decoder: any Decoder) throws {
     let container = try decoder.container(keyedBy: CodingKeys.self)
     rules = try container.decode(Rules.self, forKey: .rules)
     password = try container.decodeIfPresent(PasswordHash.self, forKey: .password)
     alerts = try container.decodeIfPresent(AlertConfig.self, forKey: .alerts) ?? AlertConfig()
     journal = try container.decodeIfPresent(JournalConfig.self, forKey: .journal)
+    meetingPatterns = try container.decodeIfPresent([String].self, forKey: .meetingPatterns) ?? []
   }
 }

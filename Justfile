@@ -1,8 +1,18 @@
-# Build as yourself, then install (see README):
-#   just sign_identity="Pomodoro Local Signing" all
+# Build and install (see README):
 #   just install
 
-sign_identity := "-"
+# local: the self-signed "Pomodoro Local Signing" certificate. apple: your Personal Team's "Apple Development" identity.
+# release: the self-signed certificate that signs GitHub releases, kept in CI secrets.
+signing := "local"
+sign_identity := if signing == "local" {
+    "Pomodoro Local Signing"
+} else if signing == "apple" {
+    "Apple Development"
+} else if signing == "release" {
+    "Pomodoro Release Signing"
+} else {
+    error("signing must be local, apple or release, not " + signing)
+}
 app := "build/Pomodoro.app"
 sign := 'codesign --force --options runtime --timestamp=none --sign "' + sign_identity + '"'
 
@@ -10,11 +20,11 @@ sign := 'codesign --force --options runtime --timestamp=none --sign "' + sign_id
 default:
     @just --list
 
-# Build the app bundle and both helpers
-all: app helpers
+# Build and sign the app bundle and both helpers into build/
+build: app helpers
 
 # Build and sign build/Pomodoro.app
-app: build
+app: compile
     #!/usr/bin/env bash
     set -euo pipefail
     bin=$(swift build -c release --show-bin-path)
@@ -27,7 +37,7 @@ app: build
     codesign --verify --strict {{ app }}
 
 # Build and sign build/pomodorod and build/pomo
-helpers: build
+helpers: compile
     #!/usr/bin/env bash
     set -euo pipefail
     bin=$(swift build -c release --show-bin-path)
@@ -41,7 +51,8 @@ icon:
     scripts/make-icon.sh
 
 # Release build into .build, plus the build/ output folder
-build:
+[private]
+compile:
     swift build -c release
     mkdir -p build
 
@@ -51,17 +62,23 @@ test:
 
 # Lint the install scripts and launchd plists without running them
 check:
-    shellcheck scripts/*.sh
+    mise x -- shellcheck setup.sh scripts/*.sh
+    mise x -- shfmt -d setup.sh scripts
     plutil -lint launchd/*.plist App/Info.plist App/Pomodoro.entitlements
 
-# Install build/ and walk through the macOS permissions. Only the copy step runs as root, so .build stays yours.
+# On a new clone, run ./setup.sh instead: it installs just. Only the copy step runs as root.
+# Install the dev tools, then build, install and walk through the macOS permissions and tokens
 install:
-    scripts/install-wizard.sh
+    SIGNING={{ signing }} ./setup.sh
 
 # Remove Pomodoro after the daemon allows it (asks for the settings password)
 uninstall:
     sudo scripts/uninstall.sh
 
+# Zip build/ into dist/ with SHA256SUMS for a GitHub release; the tag must match App/Info.plist
+package tag: build
+    scripts/package-release.sh {{ tag }}
+
 # Delete build output
 clean:
-    rm -rf build .build
+    rm -rf build .build dist

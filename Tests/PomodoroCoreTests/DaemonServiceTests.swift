@@ -41,8 +41,8 @@ internal struct DaemonServiceTests {
   @Test
   internal func startWhileWorkingIsRefused() async throws {
     let daemon = try Harness()
-    _ = await daemon.cli(.start(minutes: 20, label: nil))
-    #expect(await daemon.cli(.start(minutes: 20, label: nil)) == .failure(.notIdle))
+    _ = await daemon.cli(.start(minutes: 20, label: "Code"))
+    #expect(await daemon.cli(.start(minutes: 20, label: "Code")) == .failure(.notIdle))
   }
 
   @Test
@@ -71,9 +71,9 @@ internal struct DaemonServiceTests {
     _ = await daemon.cli(.done)
     let afterDone = await daemon.status()
     #expect(afterDone?.section?.outcome == .done)
-    #expect(afterDone?.section?.breakMinutes == 10)
+    #expect(afterDone?.section?.breakMinutes == 5)
     _ = await daemon.app(.setIntention("CLI"))
-    clock.advance(by: .seconds(10 * 60))
+    clock.advance(by: .seconds(5 * 60))
     #expect(await daemon.status()?.section?.label == "CLI")
     clock.advance(by: .seconds(15 * 60))
     _ = await daemon.app(.setIntention("Rest"))
@@ -91,7 +91,7 @@ internal struct DaemonServiceTests {
   @Test
   internal func ticksPassDeadlinesWithNoRequests() throws {
     let daemon = try Harness()
-    _ = daemon.service.handle(.start(minutes: 10, label: nil), from: Harness.appConnection)
+    _ = daemon.service.handle(.start(minutes: 10, label: "Code"), from: Harness.appConnection)
     daemon.fakeClock.advance(by: .seconds(600))
     daemon.service.tick()
     #expect(daemon.log.all.contains(.timeline(.breakStarted(length: .seconds(300), at: daemon.fakeClock.now))))
@@ -121,7 +121,7 @@ internal struct DaemonServiceTests {
   internal func sleepDuringABreakCountsAsBreak() async throws {
     let daemon = try Harness()
     _ = await daemon.app(.attachApp(.quiet))
-    _ = await daemon.cli(.start(minutes: 10, label: nil))
+    _ = await daemon.cli(.start(minutes: 10, label: "Code"))
     _ = await daemon.cli(.done)
     _ = await daemon.app(.setIntention("Next"))
     daemon.fakeClock.sleep(for: .seconds(5 * 60))

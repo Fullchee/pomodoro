@@ -52,7 +52,9 @@ internal struct DaemonWatchTests {
       _ = await daemon.poll(.quiet)
     }
     #expect(daemon.log.tampers == [.networkBlocked(failedPings: 2)])
-    #expect(daemon.log.all.contains { if case .deliveryFailed = $0 { true } else { false } })
+    let failures = daemon.log.all.compactMap { if case .deliveryFailed(let detail) = $0 { detail } else { nil } }
+    #expect(!failures.isEmpty)
+    #expect(failures.allSatisfy { !$0.contains("uuid") })
   }
 
   @Test

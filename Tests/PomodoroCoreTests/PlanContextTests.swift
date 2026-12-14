@@ -9,7 +9,15 @@ internal struct PlanContextTests {
   internal func onlyTodaysBusyTimesCount() {
     let status = Status(Timeline(), at: MonotonicInstant(nanoseconds: 0))
     let stale = BusyTimes(day: "2027-01-14", source: .ok, busy: [BusyInterval(start: kMorning, end: minutes(30))])
-    let context = PlanContext(now: kMorning, busy: stale, zone: .storm, rules: Rules(), status: status, history: [])
+    let context = PlanContext(
+      now: kMorning,
+      busy: stale,
+      zone: .storm,
+      rules: Rules(),
+      meetingPatterns: [],
+      status: status,
+      history: []
+    )
     #expect(context.calendar == .unknown)
     #expect(context.busy.isEmpty)
     #expect(context.day == "2027-01-15")
@@ -34,6 +42,7 @@ internal struct PlanContextTests {
       busy: BusyTimes(day: "2027-01-15", source: .ok),
       zone: nil,
       rules: Rules(),
+      meetingPatterns: [],
       status: Status(Timeline(), at: MonotonicInstant(nanoseconds: 0)),
       history: [finished]
     )
@@ -60,6 +69,7 @@ internal struct PlanContextTests {
       busy: BusyTimes(day: "2027-01-15", source: .ok),
       zone: nil,
       rules: Rules(),
+      meetingPatterns: [],
       status: Status(Timeline(), at: MonotonicInstant(nanoseconds: 0)),
       history: [old]
     )

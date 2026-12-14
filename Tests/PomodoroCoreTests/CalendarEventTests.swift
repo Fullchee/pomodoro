@@ -6,7 +6,13 @@ import Testing
 @Suite
 internal struct CalendarEventTests {
   private static let meeting = CalendarEvent(
-    start: minutes(60), end: minutes(90), isAllDay: false, showsAsFree: false, isDeclined: false, isCanceled: false
+    title: "Standup",
+    start: minutes(60),
+    end: minutes(90),
+    isAllDay: false,
+    showsAsFree: false,
+    isDeclined: false,
+    isCanceled: false,
   )
 
   private static func with(_ change: (inout CalendarEvent) -> Void) -> CalendarEvent {

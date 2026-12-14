@@ -1,6 +1,6 @@
 import CoreGraphics
 
-/// A lock self-test check that failed.
+/// A lock check that failed.
 public enum SelfTestFailure: Equatable, Sendable, CustomStringConvertible {
   case noScreens
   case screenUncovered(index: Int)

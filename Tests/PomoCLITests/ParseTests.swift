@@ -12,19 +12,24 @@ internal struct ParseTests {
     (["status", "--json"], .run(.request(.status), json: true)),
     (["--json", "done"], .run(.request(.done), json: true)),
     (["extend"], .run(.request(.extend), json: false)),
-    (["start"], .run(.request(.start(minutes: 25, label: nil)), json: false)),
+    (["start", "--label", "Email"], .run(.request(.start(minutes: 25, label: "Email")), json: false)),
     (
       ["start", "--minutes", "15", "--label", "Email"], .run(.request(.start(minutes: 15, label: "Email")), json: false)
     ),
     (["plan", "-"], .run(.plan(source: "-"), json: false)),
     (["settings"], .run(.request(.settings), json: false)),
     (
-      ["settings", "set", "shortBreakMinutes", "6"],
-      .run(.setSetting(name: "shortBreakMinutes", value: 6), json: false)
+      ["settings", "set", "calendarGapMinutes", "6"],
+      .run(.setSetting(name: "calendarGapMinutes", value: 6), json: false)
     ),
     (["settings", "set-password"], .run(.setPassword, json: false)),
     (["settings", "set-alerts"], .run(.setAlerts, json: false)),
     (["settings", "set-journal"], .run(.setJournal, json: false)),
+    (
+      ["settings", "set-meeting-patterns", "Sprint planning", "1:1"],
+      .run(.setMeetingPatterns(["Sprint planning", "1:1"]), json: false)
+    ),
+    (["settings", "set-meeting-patterns", "--json"], .run(.setMeetingPatterns([]), json: true)),
     (["context", "--json"], .run(.request(.context), json: true)),
     (["uninstall"], .run(.uninstall, json: false)),
     (["help"], .help),
@@ -43,6 +48,8 @@ internal struct ParseTests {
     (["status", "now"], .unexpected("now")),
     (["start", "--minutes"], .missingValue("--minutes")),
     (["start", "--minutes", "ten"], .notANumber("ten")),
+    (["start"], .missingLabel),
+    (["start", "--minutes", "15"], .missingLabel),
     (["start", "--seconds", "10"], .unexpected("--seconds")),
     (["plan"], .missingValue("plan")),
     (["settings", "set", "x"], .missingValue("settings set")),
@@ -58,7 +65,8 @@ internal struct ParseTests {
   }
 
   @Test(arguments: [
-    UsageError.missingCommand, .unknownCommand("x"), .unexpected("x"), .missingValue("x"), .notANumber("x"),
+    UsageError.missingCommand, .missingLabel, .unknownCommand("x"), .unexpected("x"), .missingValue("x"),
+    .notANumber("x"),
   ])
   internal func everyUsageErrorExplainsItself(error: UsageError) {
     #expect(!error.description.isEmpty)

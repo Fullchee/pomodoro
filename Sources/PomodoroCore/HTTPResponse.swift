@@ -4,8 +4,6 @@ public import Foundation
 public struct HTTPResponse: Equatable, Sendable {
   /// The server refused the request as malformed; resending it won't help.
   internal static let badRequest = 400
-  /// The request clashes with the server's state.
-  internal static let conflict = 409
   /// Every 2xx status means the request went through.
   internal static let successStatuses = firstSuccessStatus..<firstRedirectStatus
   private static let firstSuccessStatus = 200

@@ -42,7 +42,7 @@ internal struct TimelineTests {
   internal func refusesAnInvalidPlan() {
     var timeline = Timeline()
     #expect(throws: TimelineError.invalidPlan(.sectionTooLong(index: 0, minutes: 50))) {
-      try timeline.start(.single(minutes: 50), at: instant(minutes: 0))
+      try timeline.start(.single(label: "Code", minutes: 50), at: instant(minutes: 0))
     }
   }
 
@@ -97,14 +97,14 @@ internal struct TimelineTests {
   }
 
   @Test
-  internal func longSectionGetsATenMinuteBreakThenIdle() throws {
+  internal func longSectionGetsAFiveMinuteBreakThenIdle() throws {
     var timeline = try startedTimeline()
     _ = timeline.advance(to: instant(minutes: 20))
     _ = try timeline.setIntention("Edit", at: instant(minutes: 21))
     _ = timeline.advance(to: instant(minutes: 65))
     _ = try timeline.setIntention("Rest", at: instant(minutes: 66))
-    let events = timeline.advance(to: instant(minutes: 75))
-    #expect(events.last == .breakEnded(at: instant(minutes: 75)))
+    let events = timeline.advance(to: instant(minutes: 70))
+    #expect(events.last == .breakEnded(at: instant(minutes: 70)))
     #expect(timeline.state == .idle)
   }
 
@@ -206,7 +206,7 @@ internal struct TimelineTests {
   internal func sleepWithTheFakeClockReplaysAWholeBreak() throws {
     let clock = FakeClock()
     var timeline = Timeline()
-    _ = try timeline.start(.single(minutes: 10), at: clock.now)
+    _ = try timeline.start(.single(label: "Code", minutes: 10), at: clock.now)
     clock.advance(by: .seconds(10 * 60))
     _ = timeline.advance(to: clock.now)
     _ = try timeline.setIntention("Next", at: clock.now)
@@ -214,5 +214,35 @@ internal struct TimelineTests {
     clock.advance(by: .seconds(3_600))
     _ = timeline.systemSlept(from: asleep, to: clock.now)
     #expect(timeline.state == .idle)
+  }
+
+  @Test
+  internal func endSectionMovesTheEndUpToTheDeadline() throws {
+    var timeline = try startedTimeline()
+    timeline.endSection(by: instant(minutes: 15), at: instant(minutes: 1))
+    #expect(timeline.remaining(at: instant(minutes: 1)) == .seconds(14 * 60))
+  }
+
+  @Test
+  internal func endSectionNeverAddsTime() throws {
+    var timeline = try startedTimeline()
+    timeline.endSection(by: instant(minutes: 30), at: instant(minutes: 1))
+    #expect(timeline.remaining(at: instant(minutes: 0)) == .seconds(kDraftMinutes * 60))
+  }
+
+  @Test
+  internal func endSectionKeepsTheShortestSection() throws {
+    var timeline = try startedTimeline()
+    timeline.endSection(by: instant(minutes: 3), at: instant(minutes: 1))
+    #expect(timeline.remaining(at: instant(minutes: 0)) == .seconds(Rules.sectionMinutes.lowerBound * 60))
+  }
+
+  @Test
+  internal func endSectionNeverEndsInThePast() throws {
+    var timeline = try startedTimeline()
+    timeline.endSection(by: instant(minutes: 11), at: instant(minutes: 12))
+    #expect(timeline.remaining(at: instant(minutes: 12)) == .zero)
+    let events = timeline.advance(to: instant(minutes: 12))
+    #expect(events.contains(.breakStarted(length: Rules.breakLength, at: instant(minutes: 12))))
   }
 }

@@ -5,15 +5,12 @@ import Testing
 
 private let kFirstRecordSeconds: TimeInterval = 1_800_000_000
 
-private let kPenaltyMinutesPerTrigger = 5
-
 private func record(_ trigger: Int, counted: Bool = true) -> TamperRecord {
   TamperRecord(
     at: Date(timeIntervalSince1970: kFirstRecordSeconds + Double(trigger)),
     trigger: trigger,
     detail: "trigger \(trigger)",
-    counted: counted,
-    penaltyMinutes: kPenaltyMinutesPerTrigger * trigger
+    counted: counted
   )
 }
 
@@ -67,6 +64,22 @@ internal struct TamperLogTests {
     try log.append(record(2))
     try log.execute("DROP TRIGGER tamper_events_no_delete; DELETE FROM tamper_events WHERE id = 1")
     #expect(try !log.chainIsIntact())
+  }
+
+  @Test
+  internal func aRowWithAnOldPenaltyStillChains() throws {
+    let (log, _) = try openLog()
+    let at = "2027-01-15T12:00:00.000Z"
+    let old = TamperRecord(at: .distantPast, trigger: 6, detail: "old", counted: true)
+    let hash = TamperLog.hash(previous: "", at: at, record: old, penaltyMinutes: 15)
+    try log.execute(
+      """
+      INSERT INTO tamper_events (at, trigger, detail, counted, penalty_minutes, prev_hash, hash) \
+      VALUES ('\(at)', 6, 'old', 1, 15, '', '\(hash)')
+      """
+    )
+    try log.append(record(1))
+    #expect(try log.chainIsIntact())
   }
 
   @Test

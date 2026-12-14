@@ -10,6 +10,7 @@ internal enum PomodoroDaemon {
   internal static func main() throws {
     let log = Logger(subsystem: "local.pomodoro", category: "daemon")
     try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    let activity = ActivityLog(url: directory.appending(path: ActivityLog.fileName))
 
     let service = DaemonService(
       clock: MachContinuousClock(),
@@ -18,6 +19,11 @@ internal enum PomodoroDaemon {
       store: FileDaemonStore(directory: directory),
       bootSession: BootSession.current()
     ) { entry in
+      do {
+        try activity.append(entry, at: Date())
+      } catch {
+        log.fault("activity log not written: \(error, privacy: .public)")
+      }
       switch entry {
       case .tamper(let tamper):
         log.error("tamper \(tamper.trigger): \(String(describing: tamper), privacy: .public)")

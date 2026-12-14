@@ -6,6 +6,8 @@ internal enum Command: Equatable {
   case request(DaemonRequest)
   case setAlerts
   case setJournal
+  /// The full new list; none turns the Meeting hold off.
+  case setMeetingPatterns([String])
   case setPassword
   case setSetting(name: String, value: Int)
   case uninstall

@@ -11,17 +11,14 @@ public struct TamperRecord: Equatable, Sendable {
   public var trigger: Int
   /// More about the event.
   public var detail: String
-  /// false for a repeat inside a burst: logged, but no penalty or push.
+  /// false for a repeat inside a burst: logged, but no push.
   public var counted: Bool
-  /// The penalty waiting for the next break after this event.
-  public var penaltyMinutes: Int
 
   /// Creates a record from its fields.
-  public init(at: Date, trigger: Int, detail: String, counted: Bool, penaltyMinutes: Int) {
+  public init(at: Date, trigger: Int, detail: String, counted: Bool) {
     self.at = at
     self.trigger = trigger
     self.detail = detail
     self.counted = counted
-    self.penaltyMinutes = penaltyMinutes
   }
 }

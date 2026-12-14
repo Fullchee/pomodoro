@@ -130,7 +130,7 @@ internal struct JournalCallTests {
   }
 
   @Test(arguments: [
-    #"{"status":"unknown"}"#, #"{"status":"weird"}"#, "<html>",
+    #"{"status":"unknown"}"#, #"{"status":"not-set-up"}"#, #"{"status":"weird"}"#, "<html>",
     #"{"status":"ok","busy":[{"start":"soon","end":"x"}]}"#,
   ])
   internal func garbageIsNotBusyTimes(body: String) {

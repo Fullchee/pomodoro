@@ -2,6 +2,10 @@ public import Foundation
 
 /// One event from the Mac's own Calendar, as the app reads it.
 public struct CalendarEvent: Equatable, Sendable {
+  /// EventKit's identifier, which the lock uses to delete the event; empty when EventKit has none.
+  public var id: String
+  /// The event's name; EventKit returns an empty one for an untitled event.
+  public var title: String
   /// When the event starts.
   public var start: Date
   /// When the event ends.
@@ -21,7 +25,18 @@ public struct CalendarEvent: Equatable, Sendable {
   }
 
   /// Creates an event from what EventKit reports.
-  public init(start: Date, end: Date, isAllDay: Bool, showsAsFree: Bool, isDeclined: Bool, isCanceled: Bool) {
+  public init(
+    title: String,
+    start: Date,
+    end: Date,
+    isAllDay: Bool,
+    showsAsFree: Bool,
+    isDeclined: Bool,
+    isCanceled: Bool,
+    id: String = ""
+  ) {
+    self.id = id
+    self.title = title
     self.start = start
     self.end = end
     self.isAllDay = isAllDay

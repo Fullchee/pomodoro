@@ -1,11 +1,11 @@
 import AppKit
 import PomodoroCore
 
-/// The break lock's "Did you do it?" row and the next session's intention field.
+/// The break lock's "Did you do it?" row, the extend buttons and the next session's intention field.
 ///
 /// Only the menu-bar screen shows them, so typing has one target.
 @MainActor
-internal final class IntentionPrompt: NSObject {
+internal final class IntentionPrompt: NSObject, NSTextFieldDelegate {
   private static let fieldFontSize: CGFloat = 18
   private static let fieldWidth: CGFloat = 420
 
@@ -15,13 +15,34 @@ internal final class IntentionPrompt: NSObject {
   internal var onIntention: (String) -> Void = { _ in
     // Intentions before the lock sets a handler go nowhere.
   }
+  internal var onExtend: () -> Void = {
+    // Extensions before the lock sets a handler go nowhere.
+  }
+  internal var onExtendSection: () -> Void = {
+    // Extensions before the lock sets a handler go nowhere.
+  }
 
-  internal let field = NSTextField()
+  internal let field = IntentionField(width: fieldWidth)
   private let reviewPrompt = LockRows.prompt("")
   internal private(set) lazy var reviewRow = makeReviewRow()
   internal private(set) lazy var intentionRow = makeIntentionRow()
+  /// This one only adds time to the break.
+  internal private(set) lazy var extendButton = NSButton(
+    title: Display.extendBreakTitle, target: self, action: #selector(extend(_:))
+  )
+  /// "Add 30 min": ends the break with 30 more minutes of the same section; the app sets its title.
+  internal private(set) lazy var extendSectionButton = NSButton(
+    title: "", target: self, action: #selector(extendSection(_:))
+  )
+  /// Both extend buttons side by side.
+  internal private(set) lazy var extendRow = LockRows.row([extendButton, extendSectionButton])
 
   internal var isAskingForIntention: Bool { !intentionRow.isHidden }
+
+  /// Return submits; Shift-Return starts a new line, since the lock blocks Option.
+  internal static func insertsLineBreak(_ selector: Selector, modifiers: NSEvent.ModifierFlags) -> Bool {
+    selector == #selector(NSResponder.insertNewline(_:)) && modifiers.contains(.shift)
+  }
 
   /// `review` is the label to ask about, or nil once answered; `prefill` seeds the field each time it appears.
   internal func show(review: String?, intentionDue: Bool, prefill: String?) {
@@ -29,6 +50,15 @@ internal final class IntentionPrompt: NSObject {
     reviewRow.isHidden = review == nil
     if intentionDue, intentionRow.isHidden { field.stringValue = prefill ?? "" }
     intentionRow.isHidden = !intentionDue
+  }
+
+  /// Types a picked intention, such as a Jira ticket, into the field so Return or Set sends it.
+  internal func choose(_ intention: String) {
+    field.stringValue = intention
+    // The field sits in a shield window that outlives it, so its unowned window reference is valid.
+    unsafe field.window?.makeFirstResponder(field)
+    field.currentEditor()?.selectedRange = NSRange(location: intention.utf16.count, length: 0)
+    field.invalidateIntrinsicContentSize()
   }
 
   private func makeReviewRow() -> NSStackView {
@@ -44,17 +74,35 @@ internal final class IntentionPrompt: NSObject {
     field.font = .systemFont(ofSize: Self.fieldFontSize)
     field.placeholderString = "One thing this session is for"
     field.target = self
+    field.delegate = self
     field.action = #selector(submit(_:))
-    field.widthAnchor.constraint(equalToConstant: Self.fieldWidth).isActive = true
     let start = NSButton(title: "Set intention", target: self, action: #selector(submit(_:)))
     let row = LockRows.column([LockRows.prompt(Display.intentionPrompt), LockRows.row([field, start])])
     row.isHidden = true
     return row
   }
 
+  internal func control(_: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
+    guard Self.insertsLineBreak(selector, modifiers: NSApp.currentEvent?.modifierFlags ?? []) else {
+      return false
+    }
+    textView.insertNewlineIgnoringFieldEditor(nil)
+    return true
+  }
+
   @objc
   private func review(_ sender: NSButton) {
     onReview(SectionReview.buttonOrder[sender.tag])
+  }
+
+  @objc
+  private func extend(_: NSButton) {
+    onExtend()
+  }
+
+  @objc
+  private func extendSection(_: NSButton) {
+    onExtendSection()
   }
 
   @objc

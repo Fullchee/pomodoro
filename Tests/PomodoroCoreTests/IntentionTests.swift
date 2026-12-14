@@ -74,14 +74,13 @@ internal struct IntentionTests {
   @Test
   internal func afterThePlansLastSectionTheIntentionLabelsTheNextStart() throws {
     var timeline = Timeline()
-    _ = try timeline.start(.single(minutes: 10), at: at(0))
+    _ = try timeline.start(.single(label: "Code", minutes: 10), at: at(0))
     _ = timeline.advance(to: at(10))
     #expect(Status(timeline, at: at(10)).nextLabel == nil)
     _ = try timeline.setIntention("Inbox zero", at: at(15))
     #expect(timeline.state == .idle)
     #expect(timeline.pendingIntention == "Inbox zero")
-    _ = try timeline.start(.single(), at: at(30), autoStarted: true)
-    #expect(Status(timeline, at: at(30)).section?.label == "Inbox zero")
+    _ = try timeline.start(.single(label: "Inbox zero"), at: at(30), autoStarted: true)
     #expect(timeline.pendingIntention == nil)
   }
 
@@ -135,6 +134,28 @@ internal struct IntentionTests {
     #expect(try timeline.review(.partly, at: at(21)) == [.reviewed(label: "Draft", review: .partly, at: at(21))])
     #expect(!Status(timeline, at: at(21)).reviewDue)
     #expect(throws: TimelineError.reviewNotDue) { try timeline.review(.yes, at: at(22)) }
+  }
+
+  @Test
+  internal func extendingABreakAddsFiveMinutes() throws {
+    var timeline = try onBreak()
+    #expect(try timeline.extendBreak(at: at(21)) == [.breakExtended(minutes: 5, at: at(21))])
+    #expect(timeline.remaining(at: at(21)) == .minutes(9))
+  }
+
+  @Test
+  internal func aTimeUpBreakIsExtendedFromNow() throws {
+    var timeline = try onBreak()
+    _ = try timeline.extendBreak(at: at(40))
+    #expect(timeline.remaining(at: at(40)) == .minutes(5))
+  }
+
+  @Test
+  internal func onlyABreakCanBeExtended() throws {
+    var timeline = Timeline()
+    #expect(throws: TimelineError.notOnBreak) { try timeline.extendBreak(at: at(0)) }
+    _ = try timeline.start(kTwoSections, at: at(0))
+    #expect(throws: TimelineError.notOnBreak) { try timeline.extendBreak(at: at(1)) }
   }
 
   @Test

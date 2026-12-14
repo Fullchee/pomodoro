@@ -37,7 +37,7 @@ public enum Pomo {
       status                                 Current state, section, time left, next break
       context                                What an agent plans with: busy times, Check-in zone, \
     30 days of sections
-      start [--minutes N] [--label "..."]    One-section plan (10-45 min, default 25)
+      start --label "..." [--minutes N]    One-section plan (10-45 min, default 25)
       plan <file|->                          Start a plan: \
     {"task": "...", "sections": [{"label": "...", "minutes": 20}]}
       done                                   End the section now and start its break
@@ -48,6 +48,8 @@ public enum Pomo {
       settings set-password                  Set or change the settings password (holder only)
       settings set-alerts                    Set the ntfy topic URL and healthchecks.io ping URL (holder only)
       settings set-journal                   Set the Journal URL and Access service token (asks for the password)
+      settings set-meeting-patterns ["..."]  Hold one break a day for events whose title contains one; none turns \
+    it off (asks for the password)
       uninstall                              Ask the daemon to allow `just uninstall` (asks for the password)
     """
 
@@ -112,6 +114,9 @@ public enum Pomo {
     case .setJournal:
       let current = try password("Settings password: ", io: io)
       return .setJournal(try journal(io: io), password: current)
+
+    case .setMeetingPatterns(let patterns):
+      return .setMeetingPatterns(patterns, password: try password("Settings password: ", io: io))
     }
   }
 

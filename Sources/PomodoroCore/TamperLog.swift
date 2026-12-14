@@ -18,6 +18,8 @@ public final class TamperLog: Sendable {
     /// The stored text, hashed as written.
     var at: String
     var record: TamperRecord
+    /// The stored tamper penalty, hashed as written: 0 in rows written since breaks became fixed.
+    var penaltyMinutes: Int
     var previousHash: String
     var hash: String
   }
@@ -47,6 +49,8 @@ public final class TamperLog: Sendable {
 
   /// Bytes print as two hex digits.
   private static let hexRadix: UInt8 = 16
+  /// New rows store and hash this; the column stays so rows written before breaks became fixed still verify.
+  private static let retiredPenaltyMinutes = 0
 
   private let connection: Mutex<Connection>
 
@@ -96,8 +100,8 @@ public final class TamperLog: Sendable {
     return byte < hexRadix ? "0" + digits : digits
   }
 
-  private static func hash(previous: String, at: String, record: TamperRecord) -> String {
-    let fields = [previous, at, "\(record.trigger)", record.detail, "\(record.counted)", "\(record.penaltyMinutes)"]
+  internal static func hash(previous: String, at: String, record: TamperRecord, penaltyMinutes: Int) -> String {
+    let fields = [previous, at, "\(record.trigger)", record.detail, "\(record.counted)", "\(penaltyMinutes)"]
     return SHA256.hash(data: Data(fields.joined(separator: "\u{1F}").utf8)).map(Self.hex).joined()
   }
 
@@ -105,7 +109,7 @@ public final class TamperLog: Sendable {
   public func append(_ record: TamperRecord) throws(TamperLogError) {
     let previous = try rows().last?.hash ?? ""
     let at = Self.timestamp(record.at)
-    let hash = Self.hash(previous: previous, at: at, record: record)
+    let hash = Self.hash(previous: previous, at: at, record: record, penaltyMinutes: Self.retiredPenaltyMinutes)
     try unsafe withStatement(
       """
       INSERT INTO tamper_events (at, trigger, detail, counted, penalty_minutes, prev_hash, hash) \
@@ -116,7 +120,7 @@ public final class TamperLog: Sendable {
       unsafe sqlite3_bind_int(statement, Column.trigger.parameter, Int32(record.trigger))
       unsafe sqlite3_bind_text(statement, Column.detail.parameter, record.detail, -1, Self.transient)
       unsafe sqlite3_bind_int(statement, Column.counted.parameter, record.counted ? 1 : 0)
-      unsafe sqlite3_bind_int(statement, Column.penaltyMinutes.parameter, Int32(record.penaltyMinutes))
+      unsafe sqlite3_bind_int(statement, Column.penaltyMinutes.parameter, Int32(Self.retiredPenaltyMinutes))
       unsafe sqlite3_bind_text(statement, Column.previousHash.parameter, previous, -1, Self.transient)
       unsafe sqlite3_bind_text(statement, Column.hash.parameter, hash, -1, Self.transient)
       return unsafe sqlite3_step(statement) == SQLITE_DONE
@@ -133,7 +137,7 @@ public final class TamperLog: Sendable {
     var previous = ""
     for row in try rows() {
       guard row.previousHash == previous,
-        row.hash == Self.hash(previous: previous, at: row.at, record: row.record)
+        row.hash == Self.hash(previous: previous, at: row.at, record: row.record, penaltyMinutes: row.penaltyMinutes)
       else { return false }
       previous = row.hash
     }
@@ -165,10 +169,17 @@ public final class TamperLog: Sendable {
             at: Self.date(text(.at)),
             trigger: Int(unsafe sqlite3_column_int(statement, Column.trigger.rawValue)),
             detail: text(.detail),
-            counted: unsafe sqlite3_column_int(statement, Column.counted.rawValue) != 0,
-            penaltyMinutes: Int(unsafe sqlite3_column_int(statement, Column.penaltyMinutes.rawValue))
+            counted: unsafe sqlite3_column_int(statement, Column.counted.rawValue) != 0
           )
-          rows.append(Row(at: text(.at), record: record, previousHash: text(.previousHash), hash: text(.hash)))
+          rows.append(
+            Row(
+              at: text(.at),
+              record: record,
+              penaltyMinutes: Int(unsafe sqlite3_column_int(statement, Column.penaltyMinutes.rawValue)),
+              previousHash: text(.previousHash),
+              hash: text(.hash)
+            )
+          )
 
         case SQLITE_DONE:
           return true

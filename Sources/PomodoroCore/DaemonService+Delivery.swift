@@ -39,7 +39,8 @@ extension DaemonService {
   ///
   /// Logs every failure.
   private func fetch(_ request: URLRequest) async -> HTTPResponse? {
-    let target = "\(request.httpMethod ?? "GET") \(request.url?.host() ?? "?")\(request.url?.path() ?? "")"
+    // The path holds the ntfy topic and the healthchecks UUID, which are secrets.
+    let target = "\(request.httpMethod ?? "GET") \(request.url?.host() ?? "?")"
     do {
       let response = try await http.send(request)
       if !response.succeeded { log(.deliveryFailed("\(target) answered \(response.status)")) }
@@ -66,6 +67,12 @@ extension DaemonService {
         state.busyCheckedAt = now
         calls.insert(.busy(day: today), at: 0)
       }
+      // Last, so the answer holds what this pass uploaded.
+      let todayStale = state.journalToday.map { now - $0.askedAt >= Self.busyRefresh } ?? true
+      if case .onBreak = state.timeline.state, todayStale {
+        state.journalToday = (state.journalToday?.sections ?? [], now)
+        calls.append(.day(today))
+      }
       return (calls, config)
     }
     guard let pass else {
@@ -84,7 +91,14 @@ extension DaemonService {
 
   /// Applies one Journal answer; false when the pass should stop and retry later.
   private func finished(_ call: JournalCall, _ response: HTTPResponse?, in state: inout State) -> Bool {
-    let result = result(of: call, response)
+    let result = result(of: response)
+    if case .day(let day) = call {
+      // The timeline is only for show, so a failure never holds back uploads.
+      if result == .sent, let answer = response.flatMap({ JournalCall.decodeDay($0.body, day: day) }) {
+        state.journalToday?.sections = answer.daySections
+      }
+      return true
+    }
     if case .busy(let day) = call {
       updateBusy(day: day, result: result, response: response, in: &state)
     }
@@ -98,16 +112,12 @@ extension DaemonService {
     return false
   }
 
-  private func result(of call: JournalCall, _ response: HTTPResponse?) -> JournalSync.Result {
+  private func result(of response: HTTPResponse?) -> JournalSync.Result {
     switch response?.status {
     case nil:
       return .retry
 
     case let status? where HTTPResponse.successStatuses.contains(status):
-      return .sent
-
-    case HTTPResponse.conflict where { if case .claim = call { true } else { false } }():
-      log(.journalRefused("the shared timeline belongs to another device; this section stays a log entry"))
       return .sent
 
     case HTTPResponse.badRequest:
@@ -122,11 +132,11 @@ extension DaemonService {
     switch result {
     case .sent:
       state.busy =
-        response.flatMap { JournalCall.decodeBusy($0.body, day: day) } ?? BusyTimes(day: day, source: .unknown)
+        response.flatMap { JournalCall.decodeBusy($0.body, day: day) } ?? BusyTimes(day: day, source: .unreachable)
 
     case .rejected, .retry:
       // The offline default: no event. Keep busy times read earlier today.
-      if state.busy.day != day { state.busy = BusyTimes(day: day, source: .unknown) }
+      if state.busy.day != day { state.busy = BusyTimes(day: day, source: .unreachable) }
     }
   }
 }

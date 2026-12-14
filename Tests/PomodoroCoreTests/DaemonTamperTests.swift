@@ -9,7 +9,7 @@ internal struct DaemonTamperTests {
   internal func appDroppingDuringABreakIsTrigger1() async throws {
     let daemon = try Harness()
     _ = await daemon.app(.attachApp(.quiet))
-    _ = await daemon.cli(.start(minutes: 10, label: nil))
+    _ = await daemon.cli(.start(minutes: 10, label: "Code"))
     _ = await daemon.cli(.done)
     daemon.service.disconnected(Harness.appConnection)
     #expect(daemon.log.tampers == [.appGoneDuringBreak])
@@ -19,7 +19,7 @@ internal struct DaemonTamperTests {
   internal func appDroppingWhileWorkingIsFine() async throws {
     let daemon = try Harness()
     _ = await daemon.app(.attachApp(.quiet))
-    _ = await daemon.cli(.start(minutes: 10, label: nil))
+    _ = await daemon.cli(.start(minutes: 10, label: "Code"))
     daemon.service.disconnected(Harness.appConnection)
     #expect(daemon.log.tampers.isEmpty)
   }
@@ -28,7 +28,7 @@ internal struct DaemonTamperTests {
   internal func cliDroppingDuringABreakIsFine() async throws {
     let daemon = try Harness()
     _ = await daemon.app(.attachApp(.quiet))
-    _ = await daemon.cli(.start(minutes: 10, label: nil))
+    _ = await daemon.cli(.start(minutes: 10, label: "Code"))
     _ = await daemon.cli(.done)
     daemon.service.disconnected(Harness.cliConnection)
     #expect(daemon.log.tampers.isEmpty)
@@ -37,7 +37,7 @@ internal struct DaemonTamperTests {
   @Test
   internal func breakWithNoAppIsTrigger1() async throws {
     let daemon = try Harness()
-    _ = await daemon.cli(.start(minutes: 10, label: nil))
+    _ = await daemon.cli(.start(minutes: 10, label: "Code"))
     _ = await daemon.cli(.done)
     #expect(daemon.log.tampers == [.appGoneDuringBreak])
   }
@@ -47,7 +47,7 @@ internal struct DaemonTamperTests {
   internal func breakWhileLoggedOutIsNotTampering() async throws {
     let daemon = try Harness()
     daemon.host.setLoggedIn(false)
-    _ = await daemon.cli(.start(minutes: 10, label: nil))
+    _ = await daemon.cli(.start(minutes: 10, label: "Code"))
     _ = await daemon.cli(.done)
     #expect(daemon.log.tampers.isEmpty)
     #expect(await daemon.status()?.phase == .onBreak)

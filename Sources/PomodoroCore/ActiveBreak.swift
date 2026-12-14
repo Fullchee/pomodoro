@@ -16,8 +16,6 @@ public struct ActiveBreak: Codable, Equatable, Sendable {
   public var intention: String?
   /// How long the run before this break lasted, with any extensions.
   public var minutes: Int
-  /// The tamper penalty this break serves; an extension that ends the break carries it to the next one.
-  public var penalty: Duration
   /// The answer to "Did you do it?"; nil until answered.
   public var review: SectionReview?
 
@@ -28,14 +26,18 @@ public struct ActiveBreak: Codable, Equatable, Sendable {
     plan.sections.indices.contains(index + 1) ? plan.sections[index + 1] : nil
   }
 
+  /// The lock asks "Did you do it?" once per break.
+  internal var reviewDue: Bool {
+    review == nil
+  }
+
   internal init(
     plan: Plan,
     index: Int,
     minutes: Int,
     outcome: SectionOutcome,
     startedAt: MonotonicInstant,
-    endsAt: MonotonicInstant,
-    penalty: Duration
+    endsAt: MonotonicInstant
   ) {
     self.plan = plan
     self.index = index
@@ -43,7 +45,6 @@ public struct ActiveBreak: Codable, Equatable, Sendable {
     self.outcome = outcome
     self.startedAt = startedAt
     self.endsAt = endsAt
-    self.penalty = penalty
   }
 
   /// Decodes a break, including one saved before extensions existed.
@@ -54,7 +55,6 @@ public struct ActiveBreak: Codable, Equatable, Sendable {
     outcome = try container.decode(SectionOutcome.self, forKey: .outcome)
     startedAt = try container.decode(MonotonicInstant.self, forKey: .startedAt)
     endsAt = try container.decode(MonotonicInstant.self, forKey: .endsAt)
-    penalty = try container.decodeIfPresent(Duration.self, forKey: .penalty) ?? .zero
     minutes = try container.decodeIfPresent(Int.self, forKey: .minutes) ?? plan.sections[index].minutes
     intention = try container.decodeIfPresent(String.self, forKey: .intention)
     review = try container.decodeIfPresent(SectionReview.self, forKey: .review)

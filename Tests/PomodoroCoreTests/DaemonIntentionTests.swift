@@ -42,6 +42,18 @@ internal struct DaemonIntentionTests {
   }
 
   @Test
+  internal func theLockExtendsTheBreak() async throws {
+    let daemon = try Harness()
+    #expect(await daemon.app(.extendBreak) == .failure(.notOnBreak))
+    await onBreak(daemon)
+    guard case .status(let status) = await daemon.app(.extendBreak) else {
+      Issue.record("expected a status")
+      return
+    }
+    #expect(status.remainingSeconds == 10 * 60)
+  }
+
+  @Test
   internal func intentionsAndReviewsGoToTheJournal() async throws {
     let daemon = try await syncing()
     await onBreak(daemon, label: "Code")
@@ -58,7 +70,7 @@ internal struct DaemonIntentionTests {
   internal func aRenamedSectionUploadsUnderItsNewLabel() async throws {
     let daemon = try await syncing()
     _ = await daemon.poll(.quiet)
-    _ = await daemon.cli(.start(minutes: 10, label: nil))
+    _ = await daemon.cli(.start(minutes: 10, label: "Code"))
     _ = await daemon.app(.setIntention("Refactor the parser"))
     _ = await daemon.cli(.done)
     await daemon.service.deliver()
@@ -71,7 +83,8 @@ internal struct DaemonIntentionTests {
     let daemon = try await syncing()
     _ = await daemon.poll(.quiet)
     _ = await daemon.app(.setIntention("Inbox zero"))
-    _ = await daemon.cli(.start(minutes: 10, label: nil))
+    _ = await daemon.poll(Activity(idleSeconds: 0, call: .noCall))
+    daemon.service.tick()
     _ = await daemon.cli(.done)
     await daemon.service.deliver()
     let sections = try bodies(daemon.http, kUploadPath).flatMap { ($0["sections"] as? [[String: Any]]) ?? [] }
@@ -82,7 +95,8 @@ internal struct DaemonIntentionTests {
   internal func idleIntentionSurvivesTheRulesReset() async throws {
     let daemon = try Harness()
     _ = await daemon.app(.setIntention("Inbox zero"))
-    _ = await daemon.cli(.start(minutes: 10, label: nil))
+    _ = await daemon.poll(Activity(idleSeconds: 0, call: .noCall))
+    daemon.service.tick()
     #expect(await daemon.status()?.section?.label == "Inbox zero")
   }
 }

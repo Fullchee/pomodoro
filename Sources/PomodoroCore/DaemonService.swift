@@ -22,6 +22,8 @@ public final class DaemonService: Sendable {
     internal var journal = JournalSync()
     internal var busy = BusyTimes.unread
     internal var busyCheckedAt: MonotonicInstant?
+    /// The Journal's last sections for the Day timeline, and when they were last asked for.
+    internal var journalToday: (sections: [DaySection], askedAt: MonotonicInstant)?
     internal var journalRetryAt: MonotonicInstant?
     /// The password hash can't be trusted, so every password-guarded request is refused.
     internal var configLost = false
@@ -165,7 +167,7 @@ public final class DaemonService: Sendable {
       return .status(status(state))
 
     case .start(let minutes, let label):
-      return start(.single(minutes: minutes, label: label), in: &state)
+      return start(.single(label: label, minutes: minutes), in: &state)
 
     case .plan(let plan):
       return start(plan, in: &state)
@@ -180,13 +182,13 @@ public final class DaemonService: Sendable {
       tamper(Self.tamper(for: report), in: &state)
       return .ok
 
-    case .checkIn, .skipCheckIn, .setIntention, .review:
+    case .checkIn, .skipCheckIn, .setIntention, .review, .extendBreak, .today, .standupNote:
       return answerLock(request, in: &state)
 
     case .context:
       return .context(context(state))
 
-    case .settings, .changeSetting, .setPassword, .setAlerts, .authorizeUninstall, .setJournal:
+    case .settings, .changeSetting, .setPassword, .setAlerts, .authorizeUninstall, .setJournal, .setMeetingPatterns:
       return answerSettings(request, in: &state)
     }
   }
@@ -194,7 +196,7 @@ public final class DaemonService: Sendable {
   private func answerSettings(_ request: DaemonRequest, in state: inout State) -> DaemonResponse {
     switch request {
     case .settings:
-      return .settings(state.config.rules)
+      return .settings(state.config.rules, meetingPatterns: state.config.meetingPatterns)
 
     case .changeSetting(let name, let value, let password):
       return changeSetting(name, to: value, password: password, in: &state)
@@ -211,8 +213,11 @@ public final class DaemonService: Sendable {
     case .setJournal(let journal, let password):
       return setJournal(journal, password: password, in: &state)
 
+    case .setMeetingPatterns(let patterns, let password):
+      return setMeetingPatterns(patterns, password: password, in: &state)
+
     case .status, .attachApp, .start, .plan, .done, .extend, .report, .checkIn, .skipCheckIn, .context, .setIntention,
-      .review:
+      .review, .extendBreak, .today, .standupNote:
       preconditionFailure("answer(_:in:) handles every request that isn't about settings")
     }
   }
@@ -224,43 +229,53 @@ public final class DaemonService: Sendable {
     state.lastTotalSleep = totalSleep
     let activity = freshActivity(state)
     let inCall = activity?.report.call.isCall ?? false
+    let before = state.timeline
     var events: [TimelineEvent]
     let didSleep = slept >= Self.minimumSleep
     if didSleep {
       events = state.timeline.systemSlept(from: now - slept, to: now)
       state.pings.wokeUp()
     } else {
-      events = state.timeline.advance(to: now, inCall: inCall)
+      events = state.timeline.advance(to: now, inCall: inCall, heldMeetingDay: heldMeetingDay(activity, in: state))
+    }
+    if let event = busy(state).nextStart(after: host.wallClock) {
+      let untilEvent = Duration.seconds(event.timeIntervalSince(host.wallClock))
+      state.timeline.endSection(by: now + untilEvent - .minutes(state.timeline.rules.minutesBeforeEvent), at: now)
     }
     // Calls look idle, so idle only counts with no call.
     if let activity, !inCall {
       events += state.timeline.idle(since: activity.at - .seconds(activity.report.idleSeconds), at: now)
     }
-    if let activity, events.contains(where: { if case .callHoldStarted = $0 { true } else { false } }) {
+    // A call inside a Held meeting makes a Meeting hold, and its mic apps still go in the log.
+    if let activity, inCall, events.contains(where: { if case .callHoldStarted = $0 { true } else { false } }) {
       log(.callHeld(activity.report.call))
     }
     record(events, autoStarted: false, in: &state)
     // A restart replays sleep since the saved total, so an unsaved short sleep would join the next one.
-    if didSleep, events.isEmpty {
+    // A meeting outlasting a call uses today's Meeting hold with no event, and a restart must not give it back.
+    if events.isEmpty, didSleep || state.timeline != before {
       saveTimeline(state)
     }
   }
 
-  /// Idle and active with no event now: start the default section, capped on a Storm or Rain Day and clipped to
-  /// end before the next event.
-  ///
-  /// Unknown busy times mean no event.
+  /// Starts the waiting intention as a section; with none, `status` asks for one on the lock.
   private func autoStart(_ state: inout State) {
+    guard let minutes = autoStartMinutes(state), let intention = state.timeline.pendingIntention else {
+      return
+    }
+    begin(.single(label: intention, minutes: minutes), autoStarted: true, in: &state)
+  }
+
+  /// Idle and active with no event now: the default length, capped on a Storm or Rain Day.
+  ///
+  /// It ends before the next event. Unknown busy times mean no event.
+  internal func autoStartMinutes(_ state: State) -> Int? {
     guard state.timeline.state == .idle, let activity = freshActivity(state), activity.report.isActive else {
-      return
+      return nil
     }
-    let wall = host.wallClock
     let base = min(Rules.defaultSectionMinutes, state.config.rules.maxSectionMinutes(zone: zone(state)))
-    let gap = state.config.rules.calendarGapMinutes
-    guard let minutes = busy(state).autoStartMinutes(at: wall, base: base, gapMinutes: gap) else {
-      return
-    }
-    begin(.single(minutes: minutes), autoStarted: true, in: &state)
+    let gap = state.config.rules.minutesBeforeEvent
+    return busy(state).autoStartMinutes(at: host.wallClock, base: base, gapMinutes: gap)
   }
 
   /// Today's busy times from the Journal and the Mac's own Calendar together.
@@ -268,8 +283,10 @@ public final class DaemonService: Sendable {
   /// The app's last read stays after it quits, as the Journal's does after a failed refresh. The Mac's reason comes
   /// first: only the user can turn Calendar access back on, while a Journal outage passes.
   internal func busy(_ state: State) -> BusyTimes {
+    let today = JournalDay.of(host.wallClock)
     let local = state.activity?.report.busy ?? .unread
-    return local.merged(with: state.busy, on: JournalDay.of(host.wallClock))
+    let journal = state.config.journal == nil ? BusyTimes(day: today, source: .notSetUp) : state.busy
+    return local.merged(with: journal, on: today)
   }
 
   internal func zone(_ state: State) -> CheckInZone? {
@@ -295,22 +312,6 @@ public final class DaemonService: Sendable {
     } catch {
       log(.storeFailed("journal queue not saved: \(error)"))
     }
-  }
-
-  internal func status(_ state: State) -> Status {
-    var status = Status(state.timeline, at: clock.now)
-    status.checkInDue = checkInDue(state)
-    status.extensionsLeft = extensionsLeft(state)
-    status.canExtend = extensionRefusal(state) == nil
-    return status
-  }
-
-  /// On the break lock, with the Journal set up, at most once per interval.
-  internal func checkInDue(_ state: State) -> Bool {
-    guard state.config.journal != nil, case .onBreak = state.timeline.state else {
-      return false
-    }
-    return state.journal.checkInDue(at: host.wallClock, intervalHours: state.config.rules.checkInIntervalHours)
   }
 
   deinit {

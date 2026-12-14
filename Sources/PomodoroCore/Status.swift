@@ -8,8 +8,6 @@ public struct Status: Codable, Equatable, Sendable {
   public var section: SectionStatus?
   /// The current settings.
   public var rules: Rules
-  /// Tamper minutes the next break will add.
-  public var penaltyMinutes: Int
   /// `start` and `plan` would be accepted now: idle, or an auto-started section in its takeover window.
   public var canStartPlan: Bool
   /// The break lock shows the Storm to Sun picker.
@@ -18,32 +16,38 @@ public struct Status: Codable, Equatable, Sendable {
   public var extensionsLeft = 0
   /// `extend` would be accepted now: a section or break is on, in the work day, with an extension left.
   public var canExtend = false
-  /// The break lock asks for the next section's intention; once the break's time is up, the lock holds until it's set.
+  /// The lock asks for the next section's intention: on a break, and while idle when auto-start waits for one.
+  ///
+  /// Once a break's time is up, the lock holds until it's set.
   public var intentionDue = false
   /// The plan's label for the section after this break, offered as its intention; nil after a plan's last section.
   public var nextLabel: String?
+  /// The planned minutes of the section after this break; nil after a plan's last section.
+  public var nextMinutes: Int?
   /// The break lock asks "Did you do it?" about the section it follows.
   public var reviewDue = false
+  /// Whether auto-start can see today's calendar; the daemon fills it in.
+  public var calendar = BusyTimes.Source.ok
+  /// Whether a Held meeting can still hold today's break; the daemon fills it in.
+  public var meetingHoldToday = MeetingHoldToday.off
 
   /// Reads the status of a timeline at the given instant.
   public init(_ timeline: Timeline, at now: MonotonicInstant) {
     phase = timeline.phase(at: now)
     rules = timeline.rules
     remainingSeconds = timeline.remaining(at: now).map(Display.wholeSeconds)
-    penaltyMinutes = timeline.penaltyMinutes
     canStartPlan = timeline.canStartPlan(at: now)
     switch timeline.state {
     case .idle:
       section = nil
 
-    case .working(let active), .callHold(let active):
-      let length = timeline.breakLength(afterSectionMinutes: active.minutes)
+    case .working(let active), .callHold(let active, _):
       section = SectionStatus(
         active.plan,
         index: active.index,
         minutes: active.minutes,
         outcome: nil,
-        breakLength: length,
+        breakLength: Rules.breakLength,
         autoStarted: active.autoStarted
       )
 
@@ -57,8 +61,9 @@ public struct Status: Codable, Equatable, Sendable {
         autoStarted: false
       )
       intentionDue = rest.intention == nil
-      reviewDue = rest.review == nil
+      reviewDue = rest.reviewDue
       nextLabel = rest.nextSection?.label
+      nextMinutes = rest.nextSection?.minutes
     }
   }
 

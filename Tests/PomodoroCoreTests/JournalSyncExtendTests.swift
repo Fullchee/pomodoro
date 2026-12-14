@@ -7,12 +7,12 @@ internal struct JournalSyncExtendTests {
   @Test
   internal func anExtensionRepostsTheClaimWithTheNewLength() throws {
     var sync = started()
-    sync.openSectionExtended(minutes: 55, breakMinutes: 10)
+    sync.openSectionExtended(minutes: 55, breakMinutes: Rules.breakMinutes)
     let calls = sync.due(at: kMorning)
     #expect(claims(calls).count == 1)
     let claim = try #require(claims(calls).first)
     #expect(claim.plannedMinutes == 55)
-    #expect(claim.breakMinutes == 10)
+    #expect(claim.breakMinutes == Rules.breakMinutes)
     #expect(claim.endedAt == nil)
   }
 

@@ -15,8 +15,8 @@ extension DaemonService {
     if state.timeline.state == .idle {
       state.timeline = Timeline(
         rules: state.config.rules,
-        penalty: state.timeline.penalty,
-        pendingIntention: state.timeline.pendingIntention
+        pendingIntention: state.timeline.pendingIntention,
+        meetingHoldDay: state.timeline.meetingHoldDay
       )
     }
     // Only a plan that could start otherwise hears about the cap, so "not idle" and fixed rules come first.
@@ -96,7 +96,7 @@ extension DaemonService {
     return .status(status(state))
   }
 
-  /// The break lock's prompts and the intention the menu bar sets.
+  /// The break lock's prompts, its Day timeline and Stand-up note, and the intention the menu bar sets.
   internal func answerLock(_ request: DaemonRequest, in state: inout State) -> DaemonResponse {
     switch request {
     case .checkIn(let score):
@@ -110,6 +110,15 @@ extension DaemonService {
 
     case .review(let answer):
       review(answer, in: &state)
+
+    case .extendBreak:
+      extendBreak(in: &state)
+
+    case .today:
+      .today(today(state))
+
+    case .standupNote(let text):
+      standupNote(text, in: &state)
 
     default:
       preconditionFailure("answer(_:in:) sends only the lock's requests here")
@@ -134,6 +143,15 @@ extension DaemonService {
     return .status(status(state))
   }
 
+  internal func extendBreak(in state: inout State) -> DaemonResponse {
+    do {
+      record(try state.timeline.extendBreak(at: clock.now), autoStarted: false, in: &state)
+    } catch {
+      return .failure(.notOnBreak)
+    }
+    return .status(status(state))
+  }
+
   internal func skipCheckIn(in state: inout State) -> DaemonResponse {
     guard checkInDue(state) else {
       return .failure(.checkInNotDue)
@@ -149,8 +167,43 @@ extension DaemonService {
       busy: busy(state),
       zone: zone(state),
       rules: state.config.rules,
+      meetingPatterns: state.config.meetingPatterns,
       status: status(state),
       history: state.journal.history
     )
+  }
+
+  /// The Journal's sections for today with this Mac's, so the timeline works offline and before an upload.
+  internal func today(_ state: State) -> [DaySection] {
+    let journal = state.journalToday?.sections ?? []
+    let local = state.journal.history + state.journal.sections
+    return DaySection.merge(journal: journal, local: local, day: JournalDay.of(host.wallClock))
+  }
+
+  internal func standupNote(_ text: String, in state: inout State) -> DaemonResponse {
+    state.journal.standupNote(text, at: host.wallClock)
+    saveJournal(state)
+    return .ok
+  }
+
+  /// On the break lock, with the Journal set up, at most once per interval.
+  internal func checkInDue(_ state: State) -> Bool {
+    guard state.config.journal != nil, case .onBreak = state.timeline.state else {
+      return false
+    }
+    return state.journal.checkInDue(at: host.wallClock, intervalHours: state.config.rules.checkInIntervalHours)
+  }
+
+  internal func status(_ state: State) -> Status {
+    var status = Status(state.timeline, at: clock.now)
+    status.checkInDue = checkInDue(state)
+    status.extensionsLeft = extensionsLeft(state)
+    status.canExtend = extensionRefusal(state) == nil
+    if state.timeline.state == .idle {
+      status.intentionDue = autoStartMinutes(state) != nil && state.timeline.pendingIntention == nil
+    }
+    status.calendar = busy(state).source
+    status.meetingHoldToday = meetingHoldToday(state)
+    return status
   }
 }

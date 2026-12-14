@@ -36,13 +36,21 @@ public struct PlanContext: Codable, Equatable, Sendable {
   public var calendarGapMinutes: Int
   /// The current settings.
   public var rules: Rules
+  /// A busy event whose title contains one of these is a Held meeting; `status.meetingHoldToday` says if one can hold.
+  public var meetingPatterns: [String]
   /// The daemon's status when the context was read.
   public var status: Status
   /// The last 30 days, oldest first.
   public var history: [PastSection]
 
   internal init(
-    now: Date, busy: BusyTimes, zone: CheckInZone?, rules: Rules, status: Status, history: [FinishedSection]
+    now: Date,
+    busy: BusyTimes,
+    zone: CheckInZone?,
+    rules: Rules,
+    meetingPatterns: [String],
+    status: Status,
+    history: [FinishedSection]
   ) {
     self.now = now
     day = JournalDay.of(now)
@@ -54,6 +62,7 @@ public struct PlanContext: Codable, Equatable, Sendable {
     maxSectionMinutes = rules.maxSectionMinutes(zone: zone)
     calendarGapMinutes = rules.calendarGapMinutes
     self.rules = rules
+    self.meetingPatterns = meetingPatterns
     self.status = status
     // History is pruned only when a section ends, so a Mac unused for a month still holds older sections.
     self.history = history.filter { now.timeIntervalSince($0.startedAt) <= JournalSync.historyLength }.map { section in

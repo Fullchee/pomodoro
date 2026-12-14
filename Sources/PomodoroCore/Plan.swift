@@ -2,9 +2,6 @@ import Foundation
 
 /// An ordered list of sections for one task: `{"task": "...", "sections": [...]}`.
 public struct Plan: Codable, Equatable, Sendable {
-  /// The task and label used when none is given.
-  public static let untitled = "Untitled"
-
   /// The task the plan works on.
   public var task: String
   /// The sections, in the order they run.
@@ -16,10 +13,11 @@ public struct Plan: Codable, Equatable, Sendable {
     self.sections = sections
   }
 
-  /// A manual session: a plan of one section.
-  public static func single(minutes: Int = Rules.defaultSectionMinutes, label: String? = nil) -> Self {
-    let trimmed = label?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-    let name = trimmed.isEmpty ? untitled : trimmed
+  /// A manual or auto-started session: a plan of one section.
+  ///
+  /// A blank label fails `validate()`, so no session starts untitled.
+  public static func single(label: String, minutes: Int = Rules.defaultSectionMinutes) -> Self {
+    let name = label.trimmingCharacters(in: .whitespacesAndNewlines)
     return Self(task: name, sections: [PlannedSection(label: name, minutes: minutes)])
   }
 

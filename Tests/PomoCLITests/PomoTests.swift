@@ -43,7 +43,7 @@ internal struct PomoTests {
   @Test
   internal func ruleBreakingStartNamesTheRule() async throws {
     let terminal = try Terminal()
-    #expect(await terminal.run("start", "--minutes", "60", "--json") == 1)
+    #expect(await terminal.run("start", "--label", "Email", "--minutes", "60", "--json") == 1)
     #expect(terminal.err.contains("\"error\""))
     #expect(terminal.err.contains("10-45 min"))
   }
@@ -68,7 +68,7 @@ internal struct PomoTests {
   @Test
   internal func statusSaysTheLockWaitsForAnIntention() async throws {
     let terminal = try Terminal()
-    #expect(await terminal.run("start", "--minutes", "10") == 0)
+    #expect(await terminal.run("start", "--label", "Email", "--minutes", "10") == 0)
     terminal.clock.advance(by: .seconds(30 * 60))
     _ = await terminal.run("status")
     #expect(terminal.out.hasSuffix("time is up. The lock waits for your next intention."))
@@ -95,15 +95,15 @@ internal struct PomoTests {
   @Test
   internal func doneShowsTheBreak() async throws {
     let terminal = try Terminal()
-    _ = await terminal.run("start", "--minutes", "10")
+    _ = await terminal.run("start", "--label", "Email", "--minutes", "10")
     #expect(await terminal.run("done") == 0)
-    #expect(terminal.out == "On break after Untitled (1 of 1, task Untitled): 5:00 left.")
+    #expect(terminal.out == "On break after Email (1 of 1, task Email): 5:00 left.")
   }
 
   @Test
   internal func missedBreakSaysSo() async throws {
     let terminal = try Terminal()
-    _ = await terminal.run("start", "--minutes", "10")
+    _ = await terminal.run("start", "--label", "Email", "--minutes", "10")
     terminal.clock.advance(by: .seconds(600))
     _ = await terminal.run("status")
     #expect(terminal.out.hasSuffix("5:00 left. Section ran out of time."))
@@ -113,8 +113,8 @@ internal struct PomoTests {
   internal func settingsListsEveryValue() async throws {
     let terminal = try Terminal()
     #expect(await terminal.run("settings") == 0)
-    #expect(terminal.out.contains("shortBreakMinutes = 5"))
-    #expect(terminal.out.split(separator: "\n").count == Rules.settingNames.count)
+    #expect(terminal.out.contains("calendarGapMinutes = 5"))
+    #expect(terminal.out.split(separator: "\n").count == Rules.settingNames.count + 1)
     #expect(await terminal.run("settings", "--json") == 0)
     #expect(try JSONDecoder().decode(Rules.self, from: Data(terminal.out.utf8)) == Rules())
   }
@@ -126,10 +126,10 @@ internal struct PomoTests {
     #expect(await terminal.run("settings", "set-password") == 0)
     #expect(terminal.out == "OK")
     terminal.type("holder")
-    #expect(await terminal.run("settings", "set", "shortBreakMinutes", "6") == 0)
-    #expect(terminal.out.contains("shortBreakMinutes = 6"))
+    #expect(await terminal.run("settings", "set", "calendarGapMinutes", "6") == 0)
+    #expect(terminal.out.contains("calendarGapMinutes = 6"))
     terminal.type("guess")
-    #expect(await terminal.run("settings", "set", "shortBreakMinutes", "7") == 1)
+    #expect(await terminal.run("settings", "set", "calendarGapMinutes", "7") == 1)
     #expect(terminal.err == "Wrong settings password.")
     terminal.type("holder", "next", "next")
     #expect(await terminal.run("settings", "set-password", "--json") == 0)
@@ -156,7 +156,7 @@ internal struct PomoTests {
     let terminal = try Terminal()
     terminal.type("anything")
     #expect(await terminal.run("uninstall") == 0)
-    _ = await terminal.run("start", "--minutes", "10")
+    _ = await terminal.run("start", "--label", "Email", "--minutes", "10")
     _ = await terminal.run("done")
     terminal.type("anything")
     #expect(await terminal.run("uninstall") == 1)
@@ -197,9 +197,9 @@ internal struct PomoTests {
 
   @Test
   internal func contextAsTextAndJSON() async throws {
-    let terminal = try Terminal()
+    let terminal = try Terminal(macCalendarRead: false)
     #expect(await terminal.run("context") == 0)
-    #expect(terminal.out.contains("(calendar unknown: plan as if there are no events)"))
+    #expect(terminal.out.contains("(calendar not-set-up: plan as if there are no events)"))
     #expect(terminal.out.contains("No Check-in from the lock screen today. Sections: 10-45 min"))
     #expect(await terminal.run("context", "--json") == 0)
     #expect(terminal.out.contains(#""now" : "1970-01-01T00:00:00Z""#))
@@ -207,7 +207,7 @@ internal struct PomoTests {
     decoder.dateDecodingStrategy = .iso8601
     let context = try decoder.decode(PlanContext.self, from: Data(terminal.out.utf8))
     #expect(context.maxSectionMinutes == 45)
-    #expect(context.calendar == .unknown)
+    #expect(context.calendar == .notSetUp)
   }
 
   @Test
@@ -245,30 +245,28 @@ internal struct PomoTests {
       busy: busy,
       zone: .storm,
       rules: Rules(),
+      meetingPatterns: ["Sprint planning"],
       status: Status(Timeline(), at: MonotonicInstant(nanoseconds: 0)),
       history: history
     )
     let text = Output.text(context)
+    #expect(text.contains("Held meetings: titles containing \"Sprint planning\".\n"))
     #expect(text.contains("Day 2027-01-15. Busy (Toronto): 07:00-07:30\n"))
     #expect(text.contains("Today's newest Check-in: Storm. Sections: 10-25 min"))
     #expect(text.contains("Last 30 days: 2 sections, 1 on time, 1 missed; 50 min planned, 45 min actual."))
   }
 
   @Test
-  internal func callHoldAutoStartAndPenaltyText() throws {
+  internal func callHoldAndAutoStartText() throws {
     var timeline = Timeline()
     #expect(Output.text(Status(timeline, at: MonotonicInstant(nanoseconds: 0))) == "Idle.")
-    timeline.addTamperPenalty()
-    #expect(
-      Output.text(Status(timeline, at: MonotonicInstant(nanoseconds: 0)))
-        == "Idle. Tamper penalty: next break +5 min.")
-    _ = try timeline.start(.single(minutes: 10, label: "Code"), at: MonotonicInstant(nanoseconds: 0), autoStarted: true)
+    _ = try timeline.start(.single(label: "Code", minutes: 10), at: MonotonicInstant(nanoseconds: 0), autoStarted: true)
     let start = MonotonicInstant(nanoseconds: 0)
-    #expect(Output.text(Status(timeline, at: start)).hasSuffix("Then a 10 min break. Auto-started."))
+    #expect(Output.text(Status(timeline, at: start)).hasSuffix("Then a 5 min break. Auto-started."))
     _ = timeline.advance(to: start + .seconds(600), inCall: true)
     #expect(
       Output.text(Status(timeline, at: start + .seconds(600)))
-        == "Code ran out during a call (1 of 1, task Code). The 10 min break starts when the call ends, or in 30:00.")
+        == "Code ran out during a call (1 of 1, task Code). The 5 min break starts when the call ends, or in 30:00.")
   }
 
   @Test

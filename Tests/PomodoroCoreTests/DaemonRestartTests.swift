@@ -29,7 +29,7 @@ internal struct DaemonRestartTests {
   internal func rebootDuringABreakIsTrigger5() async throws {
     let first = try Harness()
     _ = await first.app(.attachApp(.quiet))
-    _ = await first.cli(.start(minutes: 20, label: nil))
+    _ = await first.cli(.start(minutes: 20, label: "Code"))
     _ = await first.cli(.done)
     let second = try Harness(store: first.store, bootSession: "boot-2")
     #expect(second.log.tampers == [.restartDuringBreak])
@@ -41,7 +41,7 @@ internal struct DaemonRestartTests {
   @Test
   internal func rebootWhileWorkingStartsIdleQuietly() async throws {
     let first = try Harness()
-    _ = await first.cli(.start(minutes: 20, label: nil))
+    _ = await first.cli(.start(minutes: 20, label: "Code"))
     let second = try Harness(store: first.store, bootSession: "boot-2")
     #expect(second.log.all.isEmpty)
     #expect(await second.status()?.phase == .idle)
@@ -66,7 +66,7 @@ internal struct DaemonRestartTests {
   internal func failedSavesAreLogged() async throws {
     let missing = FileDaemonStore(directory: try temporaryDirectory().appending(path: "gone"))
     let daemon = try Harness(store: missing)
-    _ = await daemon.cli(.start(minutes: 20, label: nil))
+    _ = await daemon.cli(.start(minutes: 20, label: "Code"))
     _ = await daemon.cli(.setPassword(current: nil, new: "pw"))
     let failures = daemon.log.all.compactMap { if case .storeFailed(let detail) = $0 { detail } else { nil } }
     #expect(failures.count == 5)
