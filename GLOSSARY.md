@@ -24,6 +24,10 @@ _Avoid_: Stop, lockout, hard stop
 A nightly **Scheduled break** that starts at a time set behind the settings password and ends at a fixed morning hour. Only the password holder can change it.
 _Avoid_: Curfew, nightly break
 
+**Busy account**:
+A Mac Calendar account whose events count as busy for auto-start and section ends. With none set, every calendar counts.
+_Avoid_: Work calendar, busy calendar
+
 **Stand-up note**:
 A rich-text box for what you did today, on the **Break** lock and in a floating window that Hyper-K (Control-Option-Shift-Command-K) opens mid-session. You copy it from the lock or the menu bar and paste it into the stand-up channel. It stays until you clear it. When a lock lifts or the window closes, a changed note goes to the Journal as a `standup-note` event.
 _Avoid_: Daily summary, journal

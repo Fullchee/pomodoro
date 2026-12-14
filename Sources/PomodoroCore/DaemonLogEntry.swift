@@ -1,6 +1,7 @@
 /// Everything the daemon logs.
 public enum DaemonLogEntry: Equatable, Sendable {
   case alertsSet
+  case busyAccountsSet([String])
   /// A section ran out during a call; the reading shows which apps held the mic.
   case callHeld(CallReading)
   case deliveryFailed(String)

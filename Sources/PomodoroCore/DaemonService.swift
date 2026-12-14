@@ -186,7 +186,8 @@ public final class DaemonService: Sendable {
     case .context:
       return .context(context(state))
 
-    case .settings, .changeSetting, .setPassword, .setAlerts, .authorizeUninstall, .setJournal, .setMeetingPatterns:
+    case .settings, .changeSetting, .setPassword, .setAlerts, .authorizeUninstall, .setJournal, .setMeetingPatterns,
+      .setBusyAccounts:
       return answerSettings(request, in: &state)
     }
   }
@@ -194,7 +195,7 @@ public final class DaemonService: Sendable {
   private func answerSettings(_ request: DaemonRequest, in state: inout State) -> DaemonResponse {
     switch request {
     case .settings:
-      return .settings(state.config.rules, meetingPatterns: state.config.meetingPatterns)
+      return settings(state.config)
 
     case .changeSetting(let name, let value, let password):
       return changeSetting(name, to: value, password: password, in: &state)
@@ -213,6 +214,9 @@ public final class DaemonService: Sendable {
 
     case .setMeetingPatterns(let patterns, let password):
       return setMeetingPatterns(patterns, password: password, in: &state)
+
+    case .setBusyAccounts(let accounts, let password):
+      return setBusyAccounts(accounts, password: password, in: &state)
 
     default:
       preconditionFailure("answer(_:in:) handles every request that isn't about settings")
@@ -273,17 +277,6 @@ public final class DaemonService: Sendable {
     let base = min(Rules.defaultSectionMinutes, state.config.rules.maxSectionMinutes(zone: zone(state)))
     let gap = state.config.rules.minutesBeforeEvent
     return busy(state).autoStartMinutes(at: host.wallClock, base: base, gapMinutes: gap)
-  }
-
-  /// Today's busy times from the Journal and the Mac's own Calendar together.
-  ///
-  /// The app's last read stays after it quits, as the Journal's does after a failed refresh. The Mac's reason comes
-  /// first: only the user can turn Calendar access back on, while a Journal outage passes.
-  internal func busy(_ state: State) -> BusyTimes {
-    let today = JournalDay.of(host.wallClock)
-    let local = state.activity?.report.busy ?? .unread
-    let journal = state.config.journal == nil ? BusyTimes(day: today, source: .notSetUp) : state.busy
-    return local.merged(with: journal, on: today)
   }
 
   internal func zone(_ state: State) -> CheckInZone? {
