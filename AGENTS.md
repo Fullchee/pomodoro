@@ -16,6 +16,10 @@ Default five-role vocabulary: `needs-triage`, `needs-info`, `ready-for-agent`, `
 
 Single-context: one root `GLOSSARY.md` plus `docs/adr/`. See `docs/agents/domain.md`.
 
+## Merging
+
+Push finished work straight to `main`. Do not open a PR. Work in a worktree off `origin/main`, then `git push origin HEAD:main`.
+
 ## Versioning
 
 Never edit the version in `App/Info.plist` in a PR: the `Bump version` workflow opens one PR (`chore/bump-version`) after merges to `main`. `scripts/bump-version.sh` picks the bump from the conventional commits since the last version change.
