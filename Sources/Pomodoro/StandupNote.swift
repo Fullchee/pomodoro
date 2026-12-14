@@ -2,9 +2,10 @@ import AppKit
 import OSLog
 import PomodoroCore
 
-/// A rich-text box on the break lock for what you did today, copied out as your stand-up message.
+/// A rich-text box for what you did today, copied out as your stand-up message.
 ///
-/// Only the menu-bar screen shows it. The lock blocks Command, so buttons apply bold and italics.
+/// The break lock shows it on the menu-bar screen, and `StandupPanel` shows it mid-session.
+/// The lock blocks Command, so buttons apply bold and italics.
 @MainActor
 internal final class StandupNote: NSObject, NSTextViewDelegate {
   internal static var defaultFile: URL {
