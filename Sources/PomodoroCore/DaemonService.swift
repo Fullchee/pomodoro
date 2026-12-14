@@ -179,7 +179,8 @@ public final class DaemonService: Sendable {
       tamper(Self.tamper(for: report), in: &state)
       return .ok
 
-    case .checkIn, .skipCheckIn, .setIntention, .review, .extendBreak, .today, .standupNote:
+    case .checkIn, .skipCheckIn, .setIntention, .review, .extendBreak, .today, .standupNote, .saveSection,
+      .deleteSection:
       return answerLock(request, in: &state)
 
     case .context:
@@ -213,8 +214,7 @@ public final class DaemonService: Sendable {
     case .setMeetingPatterns(let patterns, let password):
       return setMeetingPatterns(patterns, password: password, in: &state)
 
-    case .status, .attachApp, .start, .plan, .done, .report, .checkIn, .skipCheckIn, .context, .setIntention, .review,
-      .extendBreak, .today, .standupNote:
+    default:
       preconditionFailure("answer(_:in:) handles every request that isn't about settings")
     }
   }

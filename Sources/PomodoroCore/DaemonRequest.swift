@@ -12,6 +12,8 @@ public enum DaemonRequest: Codable, Equatable, Sendable {
   case checkIn(score: Int)
   /// `pomo context`.
   case context
+  /// Deletes a section from today's Day timeline. Answers with `today`.
+  case deleteSection(clientID: String)
   case done
   /// The break lock's extend button: adds `Rules.breakExtensionMinutes` to the break.
   case extendBreak
@@ -19,6 +21,8 @@ public enum DaemonRequest: Codable, Equatable, Sendable {
   case report(AppReport)
   /// The break lock's "Did you do it?" about the section the break follows.
   case review(SectionReview)
+  /// Adds a section to today's Day timeline, or changes one from any device. Answers with `today`.
+  case saveSection(DaySection)
   case setAlerts(AlertConfig, password: String)
   /// Labels the next section from the break lock or while idle, or renames the running one.
   ///

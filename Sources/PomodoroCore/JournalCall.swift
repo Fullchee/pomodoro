@@ -7,6 +7,8 @@ internal enum JournalCall: Equatable, Sendable {
   case claim(NowClaim)
   /// Every device's sections on one Day, for the Break lock's Day timeline.
   case day(String)
+  /// Day timeline edits: saved and deleted sections.
+  case edits([SectionEdit])
   case upload(sections: [FinishedSection], events: [JournalEvent])
 
   /// The Worker caps labels at 200 and details at 2000 characters.
@@ -92,6 +94,10 @@ internal enum JournalCall: Equatable, Sendable {
         clientId: checkIn.clientID.wireID
       )
       return config.request("POST", "api/check-ins/mac", query: [], body: Self.encode(body))
+
+    case .edits(let edits):
+      let body = WireEdits(edits, device: config.device)
+      return config.request("POST", "api/pomodoro/sections/mac", query: [], body: Self.encode(body))
 
     case .busy(let day):
       return config.request("GET", "api/plan/busy/mac", query: [URLQueryItem(name: "day", value: day)], body: nil)

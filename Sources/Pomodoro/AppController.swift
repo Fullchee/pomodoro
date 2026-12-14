@@ -61,6 +61,8 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
     lock.prompt.onIntention = { [weak self] intention in self?.answerLock(.setIntention(intention)) }
     lock.prompt.onReview = { [weak self] review in self?.answerLock(.review(review)) }
     lock.prompt.onExtend = { [weak self] in self?.answerLock(.extendBreak) }
+    lock.day.onSave = { [weak self] section in self?.editDay(.saveSection(section)) }
+    lock.day.onDelete = { [weak self] clientID in self?.editDay(.deleteSection(clientID: clientID)) }
     lock.onSelfTestFailed = { [weak self] failures in
       self?.selfTestFailures = failures
       self?.log.error("tamper 7, lock check failed: \(failures.description, privacy: .public)")
@@ -208,14 +210,6 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
     lock.prompt.extendButton.isHidden = true
   }
 
-  private func showRefusal(_ error: DaemonError) {
-    let alert = NSAlert()
-    alert.messageText = "Pomodoro"
-    alert.informativeText = error.description
-    NSApp.activate(ignoringOtherApps: true)
-    alert.runModal()
-  }
-
   /// An OS update always restarts the Mac and so relaunches the app, so this also covers "after an OS update".
   private func runLaunchSelfTest() {
     lock.runSelfTest { failures in
@@ -313,6 +307,15 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
   deinit {
     // Lives as long as the app; nothing to release.
   }
+}
+
+@MainActor
+private func showRefusal(_ error: DaemonError) {
+  let alert = NSAlert()
+  alert.messageText = "Pomodoro"
+  alert.informativeText = error.description
+  NSApp.activate(ignoringOtherApps: true)
+  alert.runModal()
 }
 
 /// The text typed, or nil on Cancel.

@@ -20,6 +20,22 @@ extension AppController {
     }
   }
 
+  /// Saves or deletes a section from the Day timeline; a refusal shows in its editor.
+  internal func editDay(_ request: DaemonRequest) {
+    Task {
+      switch await daemon.send(request) {
+      case .today(let sections):
+        lock.day.saved(sections)
+
+      case .failure(let error):
+        lock.day.refused(error.description)
+
+      case .ok, .settings, .context, .status:
+        break
+      }
+    }
+  }
+
   /// Hyper-K opens the Stand-up note mid-session, and closing it sends the note.
   internal func setUpStandupPanel() {
     lock.standup.onClose = { [weak self] in self?.sendStandupNote() }
@@ -29,6 +45,7 @@ extension AppController {
   /// The next lock asks for today's sections at once.
   internal func lockLifted() {
     todayAskedAt = nil
+    lock.day.reset()
     sendStandupNote()
   }
 
