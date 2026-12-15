@@ -19,11 +19,6 @@ public struct JournalSync: Codable, Equatable, Sendable {
     internal var startedAt: Date
   }
 
-  internal struct ExtensionCount: Codable, Equatable, Sendable {
-    internal var day: String
-    internal var count: Int
-  }
-
   internal struct LocalCheckIn: Codable, Equatable, Sendable {
     internal var at: Date
     internal var score: Int
@@ -56,8 +51,8 @@ public struct JournalSync: Codable, Equatable, Sendable {
   internal var newestCheckIn: LocalCheckIn?
   /// The last time the picker was answered or skipped.
   internal var lastCheckInPrompt: Date?
-  /// Extensions on the newest Day one ran; nil in a file saved before extensions existed.
-  internal var extensionsOnDay: ExtensionCount?
+  /// Nil in a file saved before extensions existed.
+  private var extensionsOnDay: ExtensionAllowance?
   /// The Stand-up note last queued, so an unchanged note goes up once.
   internal var loggedStandupNote: String?
   /// Optional so a save from before Day timeline edits still decodes.
@@ -67,6 +62,12 @@ public struct JournalSync: Codable, Equatable, Sendable {
   internal private(set) var edits: [SectionEdit] {
     get { savedEdits ?? [] }
     set { savedEdits = newValue }
+  }
+
+  /// Saved here so a restart keeps the day's count.
+  internal var extensions: ExtensionAllowance {
+    get { extensionsOnDay ?? ExtensionAllowance() }
+    set { extensionsOnDay = newValue }
   }
 
   /// Creates an empty sync state.
@@ -137,20 +138,8 @@ public struct JournalSync: Codable, Equatable, Sendable {
     lastCheckInPrompt = at
   }
 
-  /// Extensions run on that Day.
-  ///
-  /// A Day before the newest counted one has none left, so moving the clock back can't reset the count.
-  internal func extensions(on day: String) -> Int {
-    guard let extensionsOnDay, extensionsOnDay.day >= day else {
-      return 0
-    }
-    return extensionsOnDay.day == day ? extensionsOnDay.count : Rules.extensionsPerDay
-  }
-
-  /// Counts toward the daily limit and goes up as an `extended` event.
+  /// Goes up as an `extended` event; `extensions` keeps the count.
   internal mutating func extended(label: String, at: Date) {
-    let today = JournalDay.of(at)
-    extensionsOnDay = ExtensionCount(day: today, count: extensions(on: today) + 1)
     log("extended", detail: "\(label) +\(Rules.extensionMinutes) min", at: at)
   }
 

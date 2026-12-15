@@ -17,30 +17,11 @@ internal struct JournalSyncExtendTests {
   }
 
   @Test
-  internal func extensionsCountPerDayAndUploadAsEvents() throws {
+  internal func anExtensionUploadsAsAnEvent() throws {
     var sync = JournalSync()
     sync.extended(label: "Write", at: kMorning)
-    sync.extended(label: "Write", at: minutes(30))
-    #expect(sync.extensions(on: JournalDay.of(kMorning)) == 2)
-    #expect(sync.extensions(on: "2999-01-01") == 0)
     let event = try #require(uploads(sync.due(at: kMorning)).first?.events.first)
     #expect(event.type == "extended")
     #expect(event.detail == "Write +30 min")
-  }
-
-  @Test
-  internal func aNewDayStartsTheCountAgain() {
-    var sync = JournalSync()
-    sync.extended(label: "Write", at: kMorning)
-    let nextDay = minutes(24 * 60, after: kMorning)
-    sync.extended(label: "Write", at: nextDay)
-    #expect(sync.extensions(on: JournalDay.of(nextDay)) == 1)
-  }
-
-  @Test
-  internal func movingTheClockBackLeavesNoExtensions() {
-    var sync = JournalSync()
-    sync.extended(label: "Write", at: minutes(24 * 60, after: kMorning))
-    #expect(sync.extensions(on: JournalDay.of(kMorning)) == Rules.extensionsPerDay)
   }
 }

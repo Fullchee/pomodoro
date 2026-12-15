@@ -35,3 +35,11 @@ _Avoid_: Daily summary, journal
 **Day timeline**:
 Today's **Work sessions** from every device, drawn as a calendar day on the **Break** lock. The plan's next Work session shows striped. You can add, move, relabel and delete past Work sessions on it; the changes go to the Journal.
 _Avoid_: History, agenda
+
+**Extension**:
+Thirty more minutes for the running **Work session**, or the **Work session** a **Break** follows, which ends that Break.
+_Avoid_: Snooze, overtime
+
+**Extension allowance**:
+The three **Extensions** each Journal Day allows, Monday to Friday in work hours. Moving the clock back to an earlier Day leaves none.
+_Avoid_: Extension count, extension limit

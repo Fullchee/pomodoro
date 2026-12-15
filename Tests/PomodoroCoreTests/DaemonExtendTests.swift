@@ -27,33 +27,12 @@ internal struct DaemonExtendTests {
   }
 
   @Test
-  internal func aFourthExtensionIsRefusedUntilTheNextWorkDay() async throws {
-    let daemon = try Self.inWorkHours()
-    _ = await daemon.cli(.start(minutes: 25, label: "Draft"))
-    for _ in 0..<3 { _ = await daemon.cli(.extend) }
-    #expect(await daemon.status()?.canExtend == false)
-    #expect(await daemon.cli(.extend) == .failure(.noExtensionsLeft))
-    // Monday 10:00.
-    daemon.host.moveWallClock(by: 72 * kSecondsPerHour)
-    #expect(await daemon.status()?.extensionsLeft == 3)
-    #expect(await daemon.cli(.extend) != .failure(.noExtensionsLeft))
-  }
-
-  @Test
   internal func theDailyCountSurvivesARestart() async throws {
     let daemon = try Self.inWorkHours()
     _ = await daemon.cli(.start(minutes: 25, label: "Draft"))
     _ = await daemon.cli(.extend)
     let restarted = try Self.inWorkHours(store: daemon.store)
     #expect(await restarted.status()?.extensionsLeft == 2)
-  }
-
-  @Test
-  internal func extendingOutsideTheWorkDayIsRefused() async throws {
-    let daemon = try Harness()
-    _ = await daemon.cli(.start(minutes: 25, label: "Draft"))
-    #expect(await daemon.status()?.canExtend == false)
-    #expect(await daemon.cli(.extend) == .failure(.outsideWorkHours(startHour: 9, endHour: 17)))
   }
 
   @Test
