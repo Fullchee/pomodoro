@@ -43,9 +43,10 @@ extension DaemonService {
   }
 
   internal func extend(in state: inout State) -> DaemonResponse {
-    let allowance = state.journal.extensions
+    // One reading: the wall clock can step back past midnight between reads, and `spend` traps with none left.
+    let now = host.wallClock
     let idle = state.timeline.state == .idle
-    if let refusal = allowance.refusal(at: host.wallClock, rules: state.config.rules, timelineIdle: idle) {
+    if let refusal = state.journal.extensions.refusal(at: now, rules: state.config.rules, timelineIdle: idle) {
       return .failure(refusal)
     }
     guard let events = try? state.timeline.extend(at: clock.now) else {
@@ -54,8 +55,8 @@ extension DaemonService {
     guard case .working(let active) = state.timeline.state else {
       preconditionFailure("extend always leaves a running section")
     }
-    state.journal.extensions.spend(at: host.wallClock)
-    state.journal.extended(label: active.section.label, at: host.wallClock)
+    state.journal.extensions.spend(at: now)
+    state.journal.extended(label: active.section.label, at: now)
     record(events, autoStarted: false, in: &state)
     return .status(status(state))
   }
