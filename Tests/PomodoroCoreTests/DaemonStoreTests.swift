@@ -84,13 +84,27 @@ internal struct DaemonStoreTests {
     let state = try #require(working["state"] as? [String: Any])
     let workingState = try #require(state["working"] as? [String: Any])
     var active = try #require(workingState["_0"] as? [String: Any])
+    // A 0.1 save has neither auto-start nor extensions.
     active["autoStarted"] = nil
+    active["minutes"] = nil
     working["state"] = ["working": ["_0": active]]
     #expect(try decodeTimeline(working).state == timeline.state)
 
     _ = timeline.advance(to: start + .seconds(20 * 60))
     let onBreak = try decodeTimeline(try oldJSON(timeline))
     #expect(onBreak.state == timeline.state)
+  }
+
+  /// A daemon restart mid-break must keep the answers already given on the lock.
+  @Test
+  internal func aBreakKeepsItsIntentionAndReview() throws {
+    let start = MonotonicInstant(nanoseconds: 0)
+    var timeline = Timeline()
+    _ = try timeline.start(.single(label: "Draft", minutes: 20), at: start)
+    _ = timeline.advance(to: start + .seconds(20 * 60))
+    _ = try timeline.setIntention("Edit", at: start + .seconds(21 * 60))
+    _ = try timeline.review(.yes, at: start + .seconds(21 * 60))
+    #expect(try JSONDecoder().decode(Timeline.self, from: JSONEncoder().encode(timeline)) == timeline)
   }
 
   private func oldJSON(_ timeline: Timeline) throws -> [String: Any] {

@@ -49,6 +49,40 @@ extension DaemonService {
     return .status(status(state))
   }
 
+  internal func extend(in state: inout State) -> DaemonResponse {
+    if let refusal = extensionRefusal(state) {
+      return .failure(refusal)
+    }
+    guard let events = try? state.timeline.extend(at: clock.now) else {
+      preconditionFailure("extensionRefusal refuses an idle timeline, the only one extend throws for")
+    }
+    guard case .working(let active) = state.timeline.state else {
+      preconditionFailure("extend always leaves a running section")
+    }
+    state.journal.extended(label: active.section.label, at: host.wallClock)
+    record(events, autoStarted: false, in: &state)
+    return .status(status(state))
+  }
+
+  /// Limits extensions so extending stays the exception.
+  internal func extensionRefusal(_ state: State) -> DaemonError? {
+    let rules = state.config.rules
+    if state.timeline.state == .idle {
+      return .notWorking
+    }
+    if !rules.isWorkHours(at: host.wallClock) {
+      return .outsideWorkHours(startHour: rules.workDayStartHour, endHour: rules.workDayEndHour)
+    }
+    if extensionsLeft(state) == 0 {
+      return .noExtensionsLeft
+    }
+    return nil
+  }
+
+  internal func extensionsLeft(_ state: State) -> Int {
+    max(Rules.extensionsPerDay - state.journal.extensions(on: JournalDay.of(host.wallClock)), 0)
+  }
+
   /// Answers the lock screen's picker. `doing` is the label of the section the break follows.
   internal func checkIn(score: Int, in state: inout State) -> DaemonResponse {
     guard CheckInZone(score: score) != nil else {
@@ -197,5 +231,18 @@ extension DaemonService {
       return false
     }
     return state.journal.checkInDue(at: host.wallClock, intervalHours: state.config.rules.checkInIntervalHours)
+  }
+
+  internal func status(_ state: State) -> Status {
+    var status = Status(state.timeline, at: clock.now)
+    status.checkInDue = checkInDue(state)
+    status.extensionsLeft = extensionsLeft(state)
+    status.canExtend = extensionRefusal(state) == nil
+    if state.timeline.state == .idle {
+      status.intentionDue = autoStartMinutes(state) != nil && state.timeline.pendingIntention == nil
+    }
+    status.calendar = busy(state).source
+    status.meetingHoldToday = meetingHoldToday(state)
+    return status
   }
 }

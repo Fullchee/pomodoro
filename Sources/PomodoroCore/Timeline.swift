@@ -2,7 +2,7 @@ import Foundation
 
 /// The state model.
 ///
-/// No transition adds time to a section or shortens a break.
+/// Only `extend` adds time to a section or ends a break early; the daemon limits when it may run.
 public struct Timeline: Codable, Equatable, Sendable {
   /// The settings the timeline runs by.
   public let rules: Rules
@@ -149,6 +149,43 @@ public struct Timeline: Codable, Equatable, Sendable {
     }
   }
 
+  /// Adds `Rules.extensionMinutes` to the section, or ends the break with a run of that length.
+  ///
+  /// In a call or meeting hold the section already ran out, so the extension counts from now.
+  public mutating func extend(at now: MonotonicInstant) throws(TimelineError) -> [TimelineEvent] {
+    let added = Rules.extensionMinutes
+    switch state {
+    case .idle:
+      throw .notWorking
+
+    case .working(var active):
+      // Extending commits to the section, so a plan can no longer take it over.
+      active.autoStarted = false
+      active.minutes += added
+      active.endsAt += .minutes(added)
+      state = .working(active)
+      return [.sectionExtended(label: active.section.label, minutes: active.minutes, at: now)]
+
+    case .callHold(var active, let reason):
+      // The run's length includes the time held, so the Journal's end matches `endsAt`.
+      active.minutes = Display.wholeMinutes(now - active.startedAt) + added
+      active.endsAt = now + .minutes(added)
+      state = .working(active)
+      return [
+        .callHoldEnded(reason: reason, capReached: false, at: now),
+        .sectionExtended(label: active.section.label, minutes: active.minutes, at: now),
+      ]
+
+    case .onBreak(let rest):
+      // The intention set on this break still names the next section, so the next break offers it again.
+      var plan = rest.plan
+      if let intention = rest.intention, rest.nextSection != nil { plan.sections[rest.index + 1].label = intention }
+      let run = ActiveSection(plan: plan, index: rest.index, minutes: added, startedAt: now, autoStarted: false)
+      state = .working(run)
+      return [.breakEnded(at: now), .sectionStarted(label: run.section.label, minutes: added, at: now)]
+    }
+  }
+
   /// Applies every deadline up to `now`, so one call catches up after a long sleep.
   ///
   /// `inCall` is the call state now, and `heldMeetingDay` the Toronto Day when a Held meeting is on now.
@@ -241,55 +278,12 @@ public struct Timeline: Codable, Equatable, Sendable {
     state = .working(active)
   }
 
-  /// Time left in the current section or break; in a call hold, time until the cap.
-  public func remaining(at now: MonotonicInstant) -> Duration? {
-    switch state {
-    case .idle:
-      nil
-
-    case .working(let active):
-      max(active.endsAt - now, .zero)
-
-    case .callHold(let active, let reason):
-      max(holdCap(active, reason: reason) - now, .zero)
-
-    case .onBreak(let rest):
-      max(rest.endsAt - now, .zero)
-    }
-  }
-
-  /// What the menu bar and lock show at the given instant.
-  public func phase(at now: MonotonicInstant) -> Phase {
-    switch state {
-    case .idle:
-      .idle
-
-    case .onBreak:
-      .onBreak
-
-    case .callHold(_, .call):
-      .callHold
-
-    case .callHold(_, .meeting):
-      .meetingHold
-
-    case .working(let active):
-      active.endsAt - now <= .minutes(rules.warningMinutes) ? .warning : .working
-    }
-  }
-
   private mutating func startSection(
     _ plan: Plan, index: Int, autoStarted: Bool, at now: MonotonicInstant
   ) -> TimelineEvent {
     let section = plan.sections[index]
     state = .working(
-      ActiveSection(
-        plan: plan,
-        index: index,
-        startedAt: now,
-        endsAt: now + .minutes(section.minutes),
-        autoStarted: autoStarted
-      )
+      ActiveSection(plan: plan, index: index, minutes: section.minutes, startedAt: now, autoStarted: autoStarted)
     )
     return .sectionStarted(label: section.label, minutes: section.minutes, at: now)
   }
@@ -304,7 +298,12 @@ public struct Timeline: Codable, Equatable, Sendable {
   ) -> [TimelineEvent] {
     state = .onBreak(
       ActiveBreak(
-        plan: active.plan, index: active.index, outcome: outcome, startedAt: now, endsAt: now + Rules.breakLength
+        plan: active.plan,
+        index: active.index,
+        minutes: active.minutes,
+        outcome: outcome,
+        startedAt: now,
+        endsAt: now + Rules.breakLength
       )
     )
     return [

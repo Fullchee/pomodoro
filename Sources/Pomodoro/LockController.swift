@@ -230,7 +230,7 @@ internal final class LockController {
     let checkIn = picker.makeRow()
     checkIn.isHidden = !checkInShown
     checkInRows.append(checkIn)
-    let prompts = withPrompt ? [prompt.reviewRow, prompt.intentionRow, prompt.extendButton, standup.note.view] : []
+    let prompts = withPrompt ? [prompt.reviewRow, prompt.intentionRow, prompt.extendRow, standup.note.view] : []
     let stack = NSStackView(views: fields + [checkIn] + prompts)
     stack.orientation = .vertical
     stack.alignment = .centerX

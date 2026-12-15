@@ -1,3 +1,5 @@
+public import Foundation
+
 /// Every rule from the spec's rules table.
 ///
 /// `static` constants are fixed: no setting or password changes them.
@@ -18,6 +20,12 @@ public struct Rules: Codable, Equatable, Sendable {
   public static let autoStartTakeoverMinutes = 5
   /// Minutes of every break; fixed.
   public static let breakMinutes = 5
+  /// Minutes one extension adds; fixed.
+  public static let extensionMinutes = 30
+  /// Extensions allowed per Journal Day; fixed, so no setting turns the limit off.
+  public static let extensionsPerDay = 3
+  /// Monday to Friday, as Gregorian weekdays (Sunday is 1).
+  private static let workWeekdays = 2...6
   /// `breakMinutes` as a duration.
   public static let breakLength: Duration = .minutes(breakMinutes)
   /// Minutes the break lock's extend button adds; fixed.
@@ -50,9 +58,25 @@ public struct Rules: Codable, Equatable, Sendable {
     calendarGapMinutes + Self.breakMinutes
   }
 
+  /// The hour the work day starts, Monday to Friday in Toronto; extensions work only in the work day.
+  public var workDayStartHour = 9
+  /// The hour the work day ends, exclusive.
+  public var workDayEndHour = 17
+
   /// Creates the default settings.
   public init() {
     // Every setting has its default.
+  }
+
+  /// Monday to Friday, from `workDayStartHour` up to `workDayEndHour`, in the Journal's Toronto time.
+  public func isWorkHours(at date: Date) -> Bool {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = JournalDay.timeZone
+    let parts = calendar.dateComponents([.weekday, .hour], from: date)
+    guard let weekday = parts.weekday, let hour = parts.hour else {
+      preconditionFailure("a Gregorian date always has a weekday and an hour")
+    }
+    return Self.workWeekdays.contains(weekday) && (workDayStartHour..<workDayEndHour).contains(hour)
   }
 
   /// Storm or Rain lowers the fixed cap to the Storm or Rain setting; it never raises it.

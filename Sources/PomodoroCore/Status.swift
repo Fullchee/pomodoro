@@ -12,6 +12,10 @@ public struct Status: Codable, Equatable, Sendable {
   public var canStartPlan: Bool
   /// The break lock shows the Storm to Sun picker.
   public var checkInDue = false
+  /// Extensions left today.
+  public var extensionsLeft = 0
+  /// `extend` would be accepted now: a section or break is on, in the work day, with an extension left.
+  public var canExtend = false
   /// The lock asks for the next section's intention: on a break, and while idle when auto-start waits for one.
   ///
   /// Once a break's time is up, the lock holds until it's set.
@@ -41,6 +45,7 @@ public struct Status: Codable, Equatable, Sendable {
       section = SectionStatus(
         active.plan,
         index: active.index,
+        minutes: active.minutes,
         outcome: nil,
         breakLength: Rules.breakLength,
         autoStarted: active.autoStarted
@@ -50,6 +55,7 @@ public struct Status: Codable, Equatable, Sendable {
       section = SectionStatus(
         rest.plan,
         index: rest.index,
+        minutes: rest.minutes,
         outcome: rest.outcome,
         breakLength: rest.endsAt - rest.startedAt,
         autoStarted: false

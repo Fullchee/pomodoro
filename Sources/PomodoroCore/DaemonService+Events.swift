@@ -54,6 +54,9 @@ extension DaemonService {
         at: wall(at)
       )
 
+    case .sectionExtended(_, let minutes, _):
+      state.journal.openSectionExtended(minutes: minutes, breakMinutes: Rules.breakMinutes)
+
     case .sectionEnded(_, let outcome, let at):
       state.journal.sectionEnded(outcome: outcome, at: wall(at))
 

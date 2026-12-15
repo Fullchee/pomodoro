@@ -2,8 +2,6 @@ import AppKit
 import OSLog
 import PomodoroCore
 
-private let kLabelFieldWidth: CGFloat = 260
-
 /// Menu-bar timer. `pomodorod` owns the timeline; the app polls it and draws the warning and the lock.
 @MainActor
 internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
@@ -16,21 +14,31 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
   internal let log = Logger(subsystem: "local.pomodoro", category: "app")
   internal let daemon = DaemonClient(transport: XPCTransport.daemon())
   internal private(set) var status: Status?
-  private var polledAt = MonotonicInstant(nanoseconds: 0)
+  internal private(set) var polledAt = MonotonicInstant(nanoseconds: 0)
   private var polling = false
-  private var daemonError: DaemonError?
+  internal private(set) var daemonError: DaemonError?
   private var warnings = WarningTracker()
   private let calendar = LocalCalendar()
   private let jira = TaskSource.jira()
   private let todoist = TaskSource.todoist()
   internal private(set) lazy var lock = LockController(calendar: calendar, sources: [jira, todoist])
-  private lazy var connect = ConnectDialog(jira: jira, todoist: todoist)
+  internal private(set) lazy var connect = ConnectDialog(jira: jira, todoist: todoist)
   private let warningPanel = WarningPanel()
   private let badge = IntentionBadge()
   private var statusItem: NSStatusItem?
-  private var selfTestFailures: [SelfTestFailure] = []
+  internal private(set) var selfTestFailures: [SelfTestFailure] = []
   /// When the lock last asked for today's sections; a lift clears it, so the next lock asks at once.
   internal var todayAskedAt: MonotonicInstant?
+  /// A poll answered before the extension still shows the old break, so a second click would spend another one.
+  internal var extendPending = false
+
+  /// The "Add 30 min" title, or nil when the daemon would refuse `extend`.
+  internal var extendTitle: String? {
+    guard !extendPending, let status, status.canExtend else {
+      return nil
+    }
+    return Display.extendTitle(left: status.extensionsLeft)
+  }
 
   /// A refused request leaves the daemon reachable; only an unreachable one can't take the intention.
   private var daemonUnreachable: Bool {
@@ -61,6 +69,7 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
     lock.prompt.onIntention = { [weak self] intention in self?.answerLock(.setIntention(intention)) }
     lock.prompt.onReview = { [weak self] review in self?.answerLock(.review(review)) }
     lock.prompt.onExtend = { [weak self] in self?.answerLock(.extendBreak) }
+    lock.prompt.onExtendSection = { [weak self] in self?.extend() }
     lock.day.onSave = { [weak self] section in self?.editDay(.saveSection(section)) }
     lock.day.onDelete = { [weak self] clientID in self?.editDay(.deleteSection(clientID: clientID)) }
     lock.onSelfTestFailed = { [weak self] failures in
@@ -112,7 +121,7 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
     Task { apply(await daemon.send(request)) }
   }
 
-  private func send(_ request: DaemonRequest) {
+  internal func send(_ request: DaemonRequest) {
     Task {
       let response = await daemon.send(request)
       if case .failure(let error) = response { showRefusal(error) }
@@ -130,7 +139,7 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
   }
 
   /// Keeps the last status when the daemon is unreachable, so the lock stays up until the break's own end.
-  private func apply(_ response: DaemonResponse) {
+  internal func apply(_ response: DaemonResponse) {
     switch response {
     case .status(let fresh):
       status = fresh
@@ -147,7 +156,7 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
   }
 
   /// Once the break's time is up, the lock holds for an intention, but only while the daemon can take one.
-  private func render() {
+  internal func render() {
     let remaining = status?.remaining(after: clock.now - polledAt)
     let holdsForIntention =
       remaining.map { status?.holdsForIntention(remaining: $0) == true } == true
@@ -173,6 +182,8 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
         prefill: status?.nextLabel
       )
       lock.prompt.extendButton.isHidden = false
+      lock.prompt.extendSectionButton.title = extendTitle ?? ""
+      lock.prompt.extendSectionButton.isHidden = extendTitle == nil
       return
     }
     if phase == .idle, status?.intentionDue == true, !daemonUnreachable {
@@ -208,6 +219,7 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
     lock.showCheckIn(false)
     lock.showPrompts(review: nil, intentionDue: true, prefill: nil)
     lock.prompt.extendButton.isHidden = true
+    lock.prompt.extendSectionButton.isHidden = true
   }
 
   /// An OS update always restarts the Mac and so relaunches the app, so this also covers "after an OS update".
@@ -217,127 +229,16 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
     }
   }
 
-  // MARK: Menu
-
-  internal func menuNeedsUpdate(_ menu: NSMenu) {
-    menu.removeAllItems()
-    if let daemonError {
-      menu.addItem(disabled(daemonError.description))
-    }
-    if let line = status.flatMap({ Display.calendarLine($0.calendar) }) {
-      menu.addItem(disabled(line))
-    }
-    // Idle, or an auto-started section a plan may still replace.
-    if status?.canStartPlan ?? true { menu.addItem(item("Start…", #selector(start))) }
-    switch status?.phase {
-    case nil, .idle:
-      menu.addItem(item("Set intention for the next session…", #selector(setIntention)))
-
-    case .working, .warning:
-      if let section = status?.section, let left = status?.remaining(after: clock.now - polledAt) {
-        menu.addItem(disabled("\(section.label): \(Display.clock(left)) left"))
-      }
-      menu.addItem(item("Change intention…", #selector(setIntention)))
-      menu.addItem(item("Done, start break now", #selector(done)))
-
-    case .callHold, .meetingHold:
-      if let left = status?.remaining(after: clock.now - polledAt) {
-        let held = status?.phase == .meetingHold ? "In a Held meeting" : "In a call"
-        menu.addItem(disabled("\(held): the break starts when it ends, or in \(Display.clock(left))"))
-      }
-      menu.addItem(item("Change intention…", #selector(setIntention)))
-      menu.addItem(item("Done, start break now", #selector(done)))
-
-    case .onBreak:
-      menu.addItem(disabled("On break"))
-    }
-    menu.addItem(.separator())
-    for failure in selfTestFailures {
-      menu.addItem(disabled("Lock check: \(failure)"))
-    }
-    menu.addItem(lock.standup.menuItem())
-    let note = lock.standup.note
-    menu.addItem(item("Copy stand-up for Slack", #selector(StandupNote.copyForSlack(_:)), target: note))
-    connect.addItems(to: menu)
-    menu.addItem(item("Check lock", #selector(checkLock)))
-  }
-
-  private func item(_ title: String, _ action: Selector, target: AnyObject? = nil) -> NSMenuItem {
-    let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
-    item.target = target ?? self
-    return item
-  }
-
-  @objc
-  private func start() {
-    let asked = askForText("What are you working on?", button: "Start \(Rules.defaultSectionMinutes) min")
-    // Every work session needs a label, so a blank answer starts nothing.
-    guard let label = asked?.trimmingCharacters(in: .whitespacesAndNewlines), !label.isEmpty else {
-      return
-    }
-    send(.plan(.single(label: label)))
-  }
-
-  /// Working, it renames the running section; idle, it labels the next one.
-  @objc
-  private func setIntention() {
-    let current = status?.phase == .idle ? "" : status?.section?.label ?? ""
-    guard let intention = askForText("What's your intention for this session?", button: "Set", text: current) else {
-      return
-    }
-    send(.setIntention(intention))
-  }
-
-  @objc
-  private func done() {
-    send(.done)
-  }
-
-  @objc
-  private func checkLock() {
-    lock.runSelfTest { failures in
-      let alert = NSAlert()
-      alert.messageText = failures.isEmpty ? "Lock check passed" : "Lock check failed"
-      alert.informativeText = failures.map(\.description).joined(separator: "\n")
-      NSApp.activate(ignoringOtherApps: true)
-      alert.runModal()
-    }
-  }
-
   deinit {
     // Lives as long as the app; nothing to release.
   }
 }
 
 @MainActor
-private func showRefusal(_ error: DaemonError) {
+internal func showRefusal(_ error: DaemonError) {
   let alert = NSAlert()
   alert.messageText = "Pomodoro"
   alert.informativeText = error.description
   NSApp.activate(ignoringOtherApps: true)
   alert.runModal()
-}
-
-/// The text typed, or nil on Cancel.
-@MainActor
-private func askForText(_ question: String, button: String, text: String = "") -> String? {
-  let alert = NSAlert()
-  alert.messageText = question
-  let field = IntentionField(width: kLabelFieldWidth)
-  field.stringValue = text
-  // NSAlert sizes its accessory view from the frame, so the field shows every line it starts with.
-  field.frame.size = NSSize(width: kLabelFieldWidth, height: field.intrinsicContentSize.height)
-  alert.accessoryView = field
-  alert.addButton(withTitle: button)
-  alert.addButton(withTitle: "Cancel")
-  NSApp.activate(ignoringOtherApps: true)
-  alert.window.initialFirstResponder = field
-  return alert.runModal() == .alertFirstButtonReturn ? field.stringValue : nil
-}
-
-@MainActor
-private func disabled(_ title: String) -> NSMenuItem {
-  let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
-  item.isEnabled = false
-  return item
 }

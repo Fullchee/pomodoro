@@ -3,6 +3,7 @@ public enum SettingsError: Error, Codable, Equatable, Sendable, CustomStringConv
   case notPositive(String)
   case outOfOrder(earlier: String, later: String)
   case outOfSectionRange(String)
+  case pastMidnight(String)
   case unknown(String)
 
   /// A message naming the setting and the rule it broke.
@@ -17,8 +18,11 @@ public enum SettingsError: Error, Codable, Equatable, Sendable, CustomStringConv
     case .outOfSectionRange(let name):
       "\(name) must be \(Rules.sectionMinutes.lowerBound)-\(Rules.sectionMinutes.upperBound), the fixed section range."
 
+    case .pastMidnight(let name):
+      "\(name) must be at most \(TimeUnits.hoursPerDay), midnight."
+
     case .outOfOrder(let earlier, let later):
-      "\(earlier) must come before \(later), so it must be shorter."
+      "\(earlier) must be less than \(later)."
     }
   }
 }

@@ -1,7 +1,7 @@
 import AppKit
 import PomodoroCore
 
-/// The break lock's "Did you do it?" row, the extend button and the next session's intention field.
+/// The break lock's "Did you do it?" row, the extend buttons and the next session's intention field.
 ///
 /// Only the menu-bar screen shows them, so typing has one target.
 @MainActor
@@ -18,15 +18,24 @@ internal final class IntentionPrompt: NSObject, NSTextFieldDelegate {
   internal var onExtend: () -> Void = {
     // Extensions before the lock sets a handler go nowhere.
   }
+  internal var onExtendSection: () -> Void = {
+    // Extensions before the lock sets a handler go nowhere.
+  }
 
   internal let field = IntentionField(width: fieldWidth)
   private let reviewPrompt = LockRows.prompt("")
   internal private(set) lazy var reviewRow = makeReviewRow()
   internal private(set) lazy var intentionRow = makeIntentionRow()
-  /// No button shortens a break, so this one only adds time.
+  /// This one only adds time to the break.
   internal private(set) lazy var extendButton = NSButton(
     title: Display.extendBreakTitle, target: self, action: #selector(extend(_:))
   )
+  /// "Add 30 min": ends the break with 30 more minutes of the same section; the app sets its title.
+  internal private(set) lazy var extendSectionButton = NSButton(
+    title: "", target: self, action: #selector(extendSection(_:))
+  )
+  /// Both extend buttons side by side.
+  internal private(set) lazy var extendRow = LockRows.row([extendButton, extendSectionButton])
 
   internal var isAskingForIntention: Bool { !intentionRow.isHidden }
 
@@ -89,6 +98,11 @@ internal final class IntentionPrompt: NSObject, NSTextFieldDelegate {
   @objc
   private func extend(_: NSButton) {
     onExtend()
+  }
+
+  @objc
+  private func extendSection(_: NSButton) {
+    onExtendSection()
   }
 
   @objc

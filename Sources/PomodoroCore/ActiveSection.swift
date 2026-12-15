@@ -10,21 +10,27 @@ public struct ActiveSection: Codable, Equatable, Sendable {
   public var endsAt: MonotonicInstant
   /// Started by the daemon because I was active with nothing running.
   public var autoStarted: Bool
+  /// How long this run of the section lasts: its planned minutes plus any extensions,
+  /// or one extension's minutes when an extension ended its break.
+  public var minutes: Int
 
   /// The planned section that is running.
   public var section: PlannedSection { plan.sections[index] }
 
-  internal init(plan: Plan, index: Int, startedAt: MonotonicInstant, endsAt: MonotonicInstant, autoStarted: Bool) {
+  internal init(
+    plan: Plan, index: Int, minutes: Int, startedAt: MonotonicInstant, autoStarted: Bool
+  ) {
     self.plan = plan
     self.index = index
+    self.minutes = minutes
     self.startedAt = startedAt
-    self.endsAt = endsAt
+    endsAt = startedAt + .minutes(minutes)
     self.autoStarted = autoStarted
   }
 
-  /// Decodes a section, including one saved before auto-start existed.
+  /// Decodes a section, including one saved before auto-start or extensions existed.
   ///
-  /// A timeline saved before auto-start still loads, so an upgrade keeps the running section.
+  /// An older timeline still loads, so an upgrade keeps the running section.
   public init(from decoder: any Decoder) throws {
     let container = try decoder.container(keyedBy: CodingKeys.self)
     plan = try container.decode(Plan.self, forKey: .plan)
@@ -32,5 +38,6 @@ public struct ActiveSection: Codable, Equatable, Sendable {
     startedAt = try container.decode(MonotonicInstant.self, forKey: .startedAt)
     endsAt = try container.decode(MonotonicInstant.self, forKey: .endsAt)
     autoStarted = try container.decodeIfPresent(Bool.self, forKey: .autoStarted) ?? false
+    minutes = try container.decodeIfPresent(Int.self, forKey: .minutes) ?? plan.sections[index].minutes
   }
 }

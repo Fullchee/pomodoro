@@ -1,6 +1,6 @@
 # Pomodoro
 
-A macOS menu-bar Pomodoro timer that locks every screen for the whole break. Nothing ends a break early.
+A macOS menu-bar Pomodoro timer that locks every screen for the whole break. Only an extension, 3 a work day, ends a break early.
 
 - **Why and what**: [intent](docs/intent/pomodoro-lock.md), [spec and build plan](docs/spec/pomodoro-lock.md), [research](docs/research/macos-break-blocker.md).
 - **Status**: milestones M5 and M6. Sections, breaks and tamper events sync to the Journal, auto-start follows the calendar, the break lock asks for a Check-in, and an agent plans with `pomo context` and the [`plan-pomodoro`](.claude/skills/plan-pomodoro/SKILL.md) skill.
@@ -62,12 +62,13 @@ To cut a release, merge the open "bump version" PR, then push a tag that matches
 | `pomo start [--minutes N] [--label "..."]` | One-section plan, 10-45 min |
 | `pomo plan <file\|->` | Starts `{"task": "...", "sections": [{"label": "...", "minutes": 20}]}`; rejects the whole plan and names the broken rule |
 | `pomo done` | Ends the section and starts its break now |
+| `pomo extend` | Adds 30 min to the section, or ends the break with 30 more min of the same section. 3 a day, Monday to Friday in work hours |
 | `pomo settings` | Lists settings; `pomo settings set <name> <value>` changes one with the password |
 | `pomo settings set-alerts` | Holder only: the ntfy topic URL and healthchecks.io ping URL, typed without echo |
 | `pomo settings set-meeting-patterns ["..."]` | Replaces the Meeting patterns: events whose title contains one hold one break a day. Needs the password; no patterns turns it off |
 | `pomo settings set-journal` | The Journal URL, device name and Access service token, typed without echo. Needs the password once one is set; a blank URL turns sync off |
 
-Add `--json` to any command. Exit codes: 0 success, 1 refused, 2 bad usage. There is no `extend`, `skip`, `stop` or `pause`.
+Add `--json` to any command. Exit codes: 0 success, 1 refused, 2 bad usage. There is no `skip`, `stop` or `pause`.
 
 ## Signing identity
 
@@ -84,7 +85,7 @@ Use one stable local identity for every build. No paid Apple Developer account i
 
 - **Start**: the menu's **Start…** asks what you are working on and runs 25 minutes. A blank answer starts nothing. `pomo start --label "..."` takes 10–45 minutes; it refuses a missing label. The 45-minute cap is fixed in `Rules.swift`.
 - **Warnings**: a banner at 5 minutes left, a red banner and beep at 1 minute, then a 10-second countdown.
-- **Break**: borderless shield-level windows on every screen, kiosk options and a key tap that lets only volume and brightness through, plus plain typing while the lock asks for your next intention. The break ends only once its time is up and an intention is set. Every break is 5 minutes, fixed in `Rules.swift`. The lock's "+5 min break" button extends it; nothing shortens it.
+- **Break**: borderless shield-level windows on every screen, kiosk options and a key tap that lets only volume and brightness through, plus plain typing while the lock asks for your next intention. The break ends only once its time is up and an intention is set. Every break is 5 minutes, fixed in `Rules.swift`. The lock's "+5 min break" button extends it. Only **Add 30 min** ends it early.
 - **Stand-up note**: the break lock has a box for what you did today. Type "- " to start a bullet; Tab and Shift-Tab nest it. The B and I buttons bold and italicize, because the lock blocks Command. **Copy for Slack**, on the lock or in the menu bar, copies it with its formatting for the stand-up channel. The note stays until you click **Clear** twice. Mid-session, press Hyper-K (Control-Option-Shift-Command-K) in any app, or click **Edit stand-up note…** in the menu, to open the whole note in a floating window. Escape or Hyper-K closes it. When a lock lifts or the window closes, a changed note goes to the Journal as plain text.
 - **Day timeline**: under the agenda, the break lock draws today's sessions from every device as a calendar day, from midnight, scrolled to the last few hours. Done sessions are solid red, missed ones are dashed outlines, and the plan's next session is striped. A red line marks now. It shows this Mac's sessions even offline.
 - **Editing the Day timeline**: you drag over empty time to add a session, or click it for a 25-minute one. Then you type a label and press Save. You click a session to change its label or task, or to delete it. You drag a session to move it, or drag its top or bottom edge to change its times. Times snap to 5 minutes and stay between midnight and now. Every change goes to the Journal, so other devices see it.
@@ -103,6 +104,7 @@ Use one stable local identity for every build. No paid Apple Developer account i
 - **Calls**: when a section runs out while the mic or camera is in use, the break waits (menu bar shows `Call 2m`, in whole minutes). It starts when the call ends, or after 30 minutes. Dictation apps (Wispr Flow, macOS Dictation, Hex) don't count. Each hold logs the apps holding the mic.
 - **Held meetings**: `pomo settings set-meeting-patterns "Sprint planning" "1:1"` (with the password) names the meetings that matter. When a section runs out during a busy Mac Calendar event whose title contains one, ignoring case, the break waits (menu bar shows `Meeting 2m`). It starts when the meeting ends, or after 30 minutes, fixed. Only one Meeting hold per Toronto Day; later Held meetings get a normal break, and so does every event with no matching title. A call during a Held meeting shares the same hold. `pomo status` says whether today's Meeting hold is unused; `pomo settings set-meeting-patterns` with no patterns turns it off.
 - **Walking away**: idle at least as long as the break ends the section as `rested`. Idle during a call never counts.
+- **Add 30 min**: in the menu during a section, and on the break lock. A section, call or meeting hold, or break gets 30 more minutes of the same section; past 45 minutes is fine, even on a Storm or Rain day. Allowed 3 times a Journal Day, Monday to Friday, between the `workDayStartHour` and `workDayEndHour` settings (default 9-17, Toronto). The count survives restarts.
 
 ## Activity log
 

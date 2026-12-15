@@ -1,4 +1,4 @@
-/// The Meeting hold: one per Toronto Day, sharing CallHold and its cap with calls.
+/// The Meeting hold: one per Toronto Day, sharing CallHold and its cap with calls; and the countdown it caps.
 extension Timeline {
   /// Whether a Held meeting on `day` can still hold a break.
   public func meetingHoldUnused(on day: String) -> Bool {
@@ -31,6 +31,43 @@ extension Timeline {
 
     case .call:
       return meetingHoldUnused(on: day) && now < active.endsAt + .minutes(Rules.meetingHoldCapMinutes)
+    }
+  }
+
+  /// Time left in the current section or break; in a call hold, time until the cap.
+  public func remaining(at now: MonotonicInstant) -> Duration? {
+    switch state {
+    case .idle:
+      nil
+
+    case .working(let active):
+      max(active.endsAt - now, .zero)
+
+    case .callHold(let active, let reason):
+      max(holdCap(active, reason: reason) - now, .zero)
+
+    case .onBreak(let rest):
+      max(rest.endsAt - now, .zero)
+    }
+  }
+
+  /// What the menu bar and lock show at the given instant.
+  public func phase(at now: MonotonicInstant) -> Phase {
+    switch state {
+    case .idle:
+      .idle
+
+    case .onBreak:
+      .onBreak
+
+    case .callHold(_, .call):
+      .callHold
+
+    case .callHold(_, .meeting):
+      .meetingHold
+
+    case .working(let active):
+      active.endsAt - now <= .minutes(rules.warningMinutes) ? .warning : .working
     }
   }
 }

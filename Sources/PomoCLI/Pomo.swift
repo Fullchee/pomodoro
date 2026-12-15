@@ -41,6 +41,8 @@ public enum Pomo {
       plan <file|->                          Start a plan: \
     {"task": "...", "sections": [{"label": "...", "minutes": 20}]}
       done                                   End the section now and start its break
+      extend                                 Add 30 min to the section, or end the break with 30 min \
+    (3 a day, work hours only)
       settings                               Show the settings
       settings set <name> <value>            Change a setting (asks for the settings password)
       settings set-password                  Set or change the settings password (holder only)

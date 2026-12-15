@@ -16,8 +16,8 @@ internal struct PomoTests {
   @Test
   internal func badUsageExitsTwo() async throws {
     let terminal = try Terminal()
-    #expect(await terminal.run("extend") == 2)
-    #expect(terminal.err.contains("no command adds time"))
+    #expect(await terminal.run("skip") == 2)
+    #expect(terminal.err.contains("re-plan after the break"))
     #expect(terminal.err.contains("Usage: pomo"))
   }
 
@@ -160,7 +160,7 @@ internal struct PomoTests {
     _ = await terminal.run("done")
     terminal.type("anything")
     #expect(await terminal.run("uninstall") == 1)
-    #expect(terminal.err == "Not during a break. Nothing ends a break early.")
+    #expect(terminal.err == "Not during a break.")
   }
 
   @Test

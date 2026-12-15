@@ -173,6 +173,9 @@ public final class DaemonService: Sendable {
     case .done:
       return finish(in: &state)
 
+    case .extend:
+      return extend(in: &state)
+
     case .report(let report):
       tamper(Self.tamper(for: report), in: &state)
       return .ok
@@ -264,7 +267,7 @@ public final class DaemonService: Sendable {
   /// Idle and active with no event now: the default length, capped on a Storm or Rain Day.
   ///
   /// It ends before the next event. Unknown busy times mean no event.
-  private func autoStartMinutes(_ state: State) -> Int? {
+  internal func autoStartMinutes(_ state: State) -> Int? {
     guard state.timeline.state == .idle, let activity = freshActivity(state), activity.report.isActive else {
       return nil
     }
@@ -301,17 +304,6 @@ public final class DaemonService: Sendable {
     } catch {
       log(.storeFailed("journal queue not saved: \(error)"))
     }
-  }
-
-  internal func status(_ state: State) -> Status {
-    var status = Status(state.timeline, at: clock.now)
-    status.checkInDue = checkInDue(state)
-    if state.timeline.state == .idle {
-      status.intentionDue = autoStartMinutes(state) != nil && state.timeline.pendingIntention == nil
-    }
-    status.calendar = busy(state).source
-    status.meetingHoldToday = meetingHoldToday(state)
-    return status
   }
 
   deinit {

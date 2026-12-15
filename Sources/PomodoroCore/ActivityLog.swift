@@ -75,6 +75,9 @@ public struct ActivityLog: Sendable {
     case .reviewed(let label, let review, _):
       "Did you do \"\(label)\"? \(review.title)."
 
+    case .sectionExtended(let label, let minutes, _):
+      "Section \"\(label)\" extended to \(minutes) min."
+
     case .sectionEnded(let label, let outcome, _):
       "Section \"\(label)\" ended: \(outcome.rawValue)."
 
