@@ -130,9 +130,6 @@ public final class DaemonService: Sendable {
         state.activity = (activity, clock.now)
       }
       catchUp(&state)
-      if state.configLost, request.changesSettings {
-        return .failure(.configLost)
-      }
       return answer(request, in: &state)
     }
   }
@@ -188,34 +185,6 @@ public final class DaemonService: Sendable {
 
     case .settings, .changeSetting, .setPassword, .setAlerts, .authorizeUninstall, .setJournal, .setMeetingPatterns:
       return answerSettings(request, in: &state)
-    }
-  }
-
-  private func answerSettings(_ request: DaemonRequest, in state: inout State) -> DaemonResponse {
-    switch request {
-    case .settings:
-      return .settings(state.config.rules, meetingPatterns: state.config.meetingPatterns)
-
-    case .changeSetting(let name, let value, let password):
-      return changeSetting(name, to: value, password: password, in: &state)
-
-    case .setPassword(let current, let new):
-      return setPassword(current: current, new: new, in: &state)
-
-    case .setAlerts(let alerts, let password):
-      return setAlerts(alerts, password: password, in: &state)
-
-    case .authorizeUninstall(let password):
-      return authorizeUninstall(password: password, in: &state)
-
-    case .setJournal(let journal, let password):
-      return setJournal(journal, password: password, in: &state)
-
-    case .setMeetingPatterns(let patterns, let password):
-      return setMeetingPatterns(patterns, password: password, in: &state)
-
-    default:
-      preconditionFailure("answer(_:in:) handles every request that isn't about settings")
     }
   }
 

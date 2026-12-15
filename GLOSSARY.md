@@ -28,6 +28,10 @@ _Avoid_: Stop, lockout, hard stop
 A nightly **Scheduled break** that starts at a time set behind the settings password and ends at a fixed morning hour. Only the password holder can change it.
 _Avoid_: Curfew, nightly break
 
+**Settings password**:
+The password the holder sets once, which guards every settings change. Until it is set, only setting it, uninstalling and the Journal connection go through; a lost config refuses them all.
+_Avoid_: Admin password, PIN
+
 **Stand-up note**:
 A rich-text box for what you did today, on the **Break** lock and in a floating window that Hyper-K (Control-Option-Shift-Command-K) opens mid-session. You copy it from the lock or the menu bar and paste it into the stand-up channel. It stays until you clear it. When a lock lifts or the window closes, a changed note goes to the Journal as a `standup-note` event.
 _Avoid_: Daily summary, journal

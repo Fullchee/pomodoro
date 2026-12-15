@@ -11,6 +11,7 @@ internal struct DaemonConfigLostTests {
     .setAlerts(AlertConfig(), password: "mine"),
     .authorizeUninstall(password: "mine"),
     .setJournal(nil, password: "mine"),
+    .setMeetingPatterns(["Standup"], password: "mine"),
   ]
   private static let configLostTrigger = 10
 

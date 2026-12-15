@@ -45,15 +45,4 @@ public enum DaemonRequest: Codable, Equatable, Sendable {
   case status
   /// Today's sections for the Break lock's Day timeline.
   case today
-
-  /// Requests the settings password guards, or would set it.
-  internal var changesSettings: Bool {
-    switch self {
-    case .changeSetting, .setPassword, .setAlerts, .authorizeUninstall, .setJournal, .setMeetingPatterns:
-      true
-
-    default:
-      false
-    }
-  }
 }

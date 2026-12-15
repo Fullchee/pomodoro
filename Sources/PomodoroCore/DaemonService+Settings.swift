@@ -1,16 +1,77 @@
 import Foundation
 
 extension DaemonService {
+  /// How the settings password guards one settings request.
+  private enum PasswordGuard {
+    case open
+    case required(password: String)
+    /// With no password set yet there is no holder to ask.
+    case waivedUntilSet(password: String)
+  }
+
   /// Every third wrong password in a row counts as one tamper event.
   private static let wrongPasswordsPerTamper = 3
 
-  /// nil turns sync off.
-  ///
-  /// Queued uploads stay for when it's back on. With no password set yet there is no holder to ask, like uninstall.
-  internal func setJournal(_ journal: JournalConfig?, password: String, in state: inout State) -> DaemonResponse {
-    if state.config.password != nil, let refusal = checkPassword(password, in: &state) {
+  /// The only way into the settings: checks the request's password guard, then applies its change.
+  internal func answerSettings(_ request: DaemonRequest, in state: inout State) -> DaemonResponse {
+    let (passwordGuard, change) = settingsChange(for: request)
+    if let refusal = refusal(by: passwordGuard, in: &state) {
       return .failure(refusal)
     }
+    return change(&state)
+  }
+
+  private func settingsChange(
+    for request: DaemonRequest
+  ) -> (PasswordGuard, (inout State) -> DaemonResponse) {
+    switch request {
+    case .settings:
+      (.open, { .settings($0.config.rules, meetingPatterns: $0.config.meetingPatterns) })
+
+    case .changeSetting(let name, let value, let password):
+      (.required(password: password), { self.changeSetting(name, to: value, in: &$0) })
+
+    case .setPassword(let current, let new):
+      (.waivedUntilSet(password: current ?? ""), { self.setPassword(new, in: &$0) })
+
+    case .setAlerts(let alerts, let password):
+      (.required(password: password), { self.setAlerts(alerts, in: &$0) })
+
+    case .authorizeUninstall(let password):
+      (.waivedUntilSet(password: password), { self.authorizeUninstall(in: &$0) })
+
+    case .setJournal(let journal, let password):
+      (.waivedUntilSet(password: password), { self.setJournal(journal, in: &$0) })
+
+    case .setMeetingPatterns(let patterns, let password):
+      (.required(password: password), { self.setMeetingPatterns(patterns, in: &$0) })
+
+    default:
+      preconditionFailure("answer(_:in:) sends only settings requests here")
+    }
+  }
+
+  /// A lost config refuses every guarded request: its password hash can't be trusted.
+  private func refusal(by passwordGuard: PasswordGuard, in state: inout State) -> DaemonError? {
+    switch passwordGuard {
+    case .open:
+      nil
+
+    case _ where state.configLost:
+      .configLost
+
+    case .required(let password):
+      checkPassword(password, in: &state)
+
+    case .waivedUntilSet(let password):
+      state.config.password == nil ? nil : checkPassword(password, in: &state)
+    }
+  }
+
+  /// nil turns sync off.
+  ///
+  /// Queued uploads stay for when it's back on.
+  private func setJournal(_ journal: JournalConfig?, in state: inout State) -> DaemonResponse {
     do {
       try journal?.validate()
     } catch {
@@ -24,10 +85,7 @@ extension DaemonService {
   }
 
   /// Trimmed, so a stray space can't make a pattern that never matches.
-  internal func setMeetingPatterns(_ patterns: [String], password: String, in state: inout State) -> DaemonResponse {
-    if let refusal = checkPassword(password, in: &state) {
-      return .failure(refusal)
-    }
+  private func setMeetingPatterns(_ patterns: [String], in state: inout State) -> DaemonResponse {
     let trimmed = patterns.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
     if trimmed.contains(where: \.isEmpty) {
       return .failure(.emptyMeetingPattern)
@@ -38,12 +96,7 @@ extension DaemonService {
     return .settings(state.config.rules, meetingPatterns: trimmed)
   }
 
-  internal func changeSetting(
-    _ name: String, to value: Int, password: String, in state: inout State
-  ) -> DaemonResponse {
-    if let refusal = checkPassword(password, in: &state) {
-      return .failure(refusal)
-    }
+  private func changeSetting(_ name: String, to value: Int, in state: inout State) -> DaemonResponse {
     do {
       state.config.rules = try state.config.rules.setting(name, to: value)
     } catch {
@@ -54,10 +107,7 @@ extension DaemonService {
     return .settings(state.config.rules, meetingPatterns: state.config.meetingPatterns)
   }
 
-  internal func setPassword(current: String?, new: String, in state: inout State) -> DaemonResponse {
-    if state.config.password != nil, let refusal = checkPassword(current ?? "", in: &state) {
-      return .failure(refusal)
-    }
+  private func setPassword(_ new: String, in state: inout State) -> DaemonResponse {
     guard !new.isEmpty else {
       return .failure(.emptyPassword)
     }
@@ -69,10 +119,7 @@ extension DaemonService {
   }
 
   /// Sends a test push right away, so the holder sees alerts work.
-  internal func setAlerts(_ alerts: AlertConfig, password: String, in state: inout State) -> DaemonResponse {
-    if let refusal = checkPassword(password, in: &state) {
-      return .failure(refusal)
-    }
+  private func setAlerts(_ alerts: AlertConfig, in state: inout State) -> DaemonResponse {
     do {
       try alerts.validate()
     } catch {
@@ -85,15 +132,10 @@ extension DaemonService {
     return .ok
   }
 
-  /// With no password set yet there is no holder to ask, so uninstall is allowed.
-  ///
   /// The holder hears of it, so the missed pings that follow aren't a surprise.
-  internal func authorizeUninstall(password: String, in state: inout State) -> DaemonResponse {
+  private func authorizeUninstall(in state: inout State) -> DaemonResponse {
     if case .onBreak = state.timeline.state {
       return .failure(.onBreak)
-    }
-    if state.config.password != nil, let refusal = checkPassword(password, in: &state) {
-      return .failure(refusal)
     }
     log(.uninstallAuthorized)
     state.outbox.append(

@@ -5,24 +5,53 @@ import Testing
 
 @Suite
 internal struct DaemonSettingsTests {
+  /// Every request the settings password guards, each carrying the wrong guess "guess".
+  private static let wrongGuesses: [DaemonRequest] = [
+    .changeSetting(name: "calendarGapMinutes", value: 6, password: "guess"),
+    .setPassword(current: "guess", new: "mine"),
+    .setAlerts(AlertConfig(), password: "guess"),
+    .authorizeUninstall(password: "guess"),
+    .setJournal(nil, password: "guess"),
+    .setMeetingPatterns(["Standup"], password: "guess"),
+  ]
+
   private func withPassword() async throws -> Harness {
     let daemon = try Harness()
     #expect(await daemon.cli(.setPassword(current: nil, new: "holder")) == .ok)
     return daemon
   }
 
+  @Test(arguments: wrongGuesses)
+  internal func wrongPasswordIsRefusedAndCounted(_ request: DaemonRequest) async throws {
+    let daemon = try await withPassword()
+    for _ in 1...3 { #expect(await daemon.cli(request) == .failure(.wrongPassword)) }
+    #expect(daemon.log.tampers == [.wrongPassword(times: 3)])
+  }
+
+  @Test(arguments: [
+    DaemonRequest.changeSetting(name: "calendarGapMinutes", value: 6, password: ""),
+    .setAlerts(AlertConfig(), password: ""),
+    .setMeetingPatterns(["Standup"], password: ""),
+  ])
+  internal func passwordMustExistFirst(_ request: DaemonRequest) async throws {
+    let daemon = try Harness()
+    #expect(await daemon.cli(request) == .failure(.passwordNotSet))
+  }
+
+  @Test(arguments: [
+    DaemonRequest.setPassword(current: nil, new: "holder"),
+    .authorizeUninstall(password: ""),
+    .setJournal(nil, password: ""),
+  ])
+  internal func waivedUntilAPasswordIsSet(_ request: DaemonRequest) async throws {
+    let daemon = try Harness()
+    #expect(await daemon.cli(request) == .ok)
+  }
+
   @Test
   internal func showsTheSettings() async throws {
     let daemon = try Harness()
     #expect(await daemon.cli(.settings) == .settings(Rules(), meetingPatterns: []))
-  }
-
-  @Test
-  internal func changesNeedAPasswordToExist() async throws {
-    let daemon = try Harness()
-    #expect(
-      await daemon.cli(.changeSetting(name: "calendarGapMinutes", value: 6, password: "")) == .failure(.passwordNotSet)
-    )
   }
 
   @Test
@@ -56,13 +85,6 @@ internal struct DaemonSettingsTests {
     #expect(
       await daemon.cli(.changeSetting(name: "sectionMinutes", value: 90, password: "holder"))
         == .failure(.invalidSetting(.unknown("sectionMinutes"))))
-  }
-
-  @Test
-  internal func everyThirdWrongPasswordIsTrigger8() async throws {
-    let daemon = try await withPassword()
-    for _ in 1...6 { _ = await daemon.cli(.changeSetting(name: "calendarGapMinutes", value: 6, password: "guess")) }
-    #expect(daemon.log.tampers == [.wrongPassword(times: 3), .wrongPassword(times: 6)])
   }
 
   @Test
