@@ -8,7 +8,7 @@ internal struct PlanContextTests {
   @Test
   internal func onlyTodaysBusyTimesCount() {
     let status = Status(Timeline(), at: MonotonicInstant(nanoseconds: 0))
-    let stale = BusyTimes(day: "2027-01-14", source: .ok, busy: [BusyInterval(start: kMorning, end: minutes(30))])
+    let stale = BusyTimes(day: "2027-01-14", events: [workEvent("Meeting", from: 0, to: 30)])
     let context = PlanContext(
       now: kMorning,
       busy: stale,

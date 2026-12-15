@@ -7,31 +7,15 @@ import Testing
 internal struct BusyTimesTests {
   private let busy = BusyTimes(
     day: "2027-01-15",
-    source: .ok,
-    busy: [
-      BusyInterval(start: minutes(-120), end: minutes(-60)),
-      BusyInterval(start: minutes(60), end: minutes(90)),
-    ]
+    events: [workEvent("Sprint planning", from: -120, to: -60), workEvent("Standup", from: 60, to: 90)]
   )
 
   @Test
-  internal func keepsOnlyBusyEvents() {
-    let meeting = CalendarEvent(
-      title: "Standup",
-      start: minutes(60),
-      end: minutes(90),
-      isAllDay: false,
-      showsAsFree: false,
-      isDeclined: false,
-      isCanceled: false,
-      account: kWorkAccount
-    )
-    var personal = meeting
+  internal func keepsOnlyWorkEvents() {
+    var personal = workEvent("Meeting", from: 60, to: 90)
     personal.account = "me@gmail.com"
-    let late = BusyInterval(start: minutes(60), end: minutes(90))
-    #expect(
-      BusyTimes(day: "2027-01-15", events: [meeting, personal])
-        == BusyTimes(day: "2027-01-15", source: .ok, busy: [late]))
+    let times = BusyTimes(day: "2027-01-15", events: [workEvent("Meeting", from: 60, to: 90), personal])
+    #expect(times.intervals(at: kMorning) == [BusyInterval(start: minutes(60), end: minutes(90))])
   }
 
   @Test
@@ -56,7 +40,7 @@ internal struct BusyTimesTests {
 
   @Test
   internal func anotherDaysTimesMeanNoEvent() {
-    let stale = BusyTimes(day: "2027-01-14", source: .ok, busy: [BusyInterval(start: minutes(-1), end: minutes(60))])
+    let stale = BusyTimes(day: "2027-01-14", events: [workEvent("Meeting", from: -1, to: 60)])
     #expect(stale.autoStartMinutes(at: kMorning, base: 20, gapMinutes: 5) == 20)
   }
 
@@ -67,7 +51,47 @@ internal struct BusyTimesTests {
 
   @Test
   internal func anotherDaysTimesHaveNoNextStart() {
-    let stale = BusyTimes(day: "2027-01-14", source: .ok, busy: [BusyInterval(start: minutes(10), end: minutes(60))])
+    let stale = BusyTimes(day: "2027-01-14", events: [workEvent("Meeting", from: 10, to: 60)])
     #expect(stale.nextStart(after: kMorning) == nil)
+  }
+
+  @Test
+  internal func anotherDaysTimesHaveNoIntervals() {
+    let stale = BusyTimes(day: "2027-01-14", events: [workEvent("Meeting", from: 10, to: 60)])
+    #expect(stale.intervals(at: kMorning).isEmpty)
+  }
+
+  @Test(arguments: [(-90.0, true), (-60.0, false), (70.0, false), (-150.0, false)])
+  internal func aHeldMeetingIsOnWithATitleContainingAPattern(at minute: Double, held: Bool) {
+    #expect(busy.hasHeldMeeting(at: minutes(minute), patterns: ["SPRINT"]) == held)
+  }
+
+  @Test
+  internal func anotherDaysEventHoldsNoMeeting() {
+    let stale = BusyTimes(day: "2027-01-14", events: [workEvent("Sprint planning", from: -5, to: 20)])
+    #expect(!stale.hasHeldMeeting(at: kMorning, patterns: ["Sprint planning"]))
+  }
+
+  @Test
+  internal func anOldAppsUntitledBusyTimesDecodeWithItsTitledEvents() throws {
+    let start = minutes(-5).timeIntervalSinceReferenceDate
+    let end = minutes(20).timeIntervalSinceReferenceDate
+    let call = #"{"micInUse":false,"cameraInUse":false,"micApps":[]}"#
+    let untitled = #"{"day":"2027-01-15","source":"ok","busy":[{"start":1,"end":2}]}"#
+    let titled = #"[{"title":"Sprint planning","start":\#(start),"end":\#(end)}]"#
+    let old = #"{"idleSeconds":0,"call":\#(call),"busy":\#(untitled),"busyEvents":\#(titled)}"#
+    let activity = try JSONDecoder().decode(Activity.self, from: Data(old.utf8))
+    #expect(activity.busy.hasHeldMeeting(at: kMorning, patterns: ["sprint"]))
+    #expect(activity.busy.intervals(at: kMorning) == [BusyInterval(start: minutes(-5), end: minutes(20))])
+  }
+
+  @Test
+  internal func anOldDaemonReadsTheBusyStretches() throws {
+    struct OldBusyTimes: Decodable {
+      var day: String
+      var busy: [BusyInterval]
+    }
+    let old = try JSONDecoder().decode(OldBusyTimes.self, from: JSONEncoder().encode(busy))
+    #expect(old.busy == busy.intervals(at: kMorning))
   }
 }

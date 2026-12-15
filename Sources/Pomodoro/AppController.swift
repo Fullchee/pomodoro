@@ -111,7 +111,6 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
     polling = true
     var activity = SystemActivity.read()
     activity.busy = calendar.busyTimes(at: Date())
-    activity.busyEvents = BusyEvent.busy(in: calendar.events)
     Task {
       apply(await daemon.send(.attachApp(activity)))
       polling = false

@@ -10,10 +10,8 @@ internal struct DaemonContextTests {
     let daemon = try await syncing()
     await onBreak(daemon, label: "Draft")
     _ = await daemon.app(.checkIn(score: 4))
-    let meeting = BusyInterval(start: minutes(60), end: minutes(120))
-    _ = await daemon.poll(
-      Activity(idleSeconds: 0, call: .noCall, busy: BusyTimes(day: "2027-01-15", source: .ok, busy: [meeting]))
-    )
+    let busy = BusyTimes(day: "2027-01-15", events: [workEvent("Meeting", from: 60, to: 120)])
+    _ = await daemon.poll(Activity(idleSeconds: 0, call: .noCall, busy: busy))
     guard case .context(let context) = await daemon.cli(.context) else {
       Issue.record("expected a context")
       return

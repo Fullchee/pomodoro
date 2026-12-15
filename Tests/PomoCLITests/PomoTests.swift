@@ -213,11 +213,7 @@ internal struct PomoTests {
   @Test
   internal func contextTextWithBusyTimesAndHistory() {
     let noon = Date(timeIntervalSince1970: 1_800_000_000 + 4 * 3_600)  // 12:00Z, 07:00 in Toronto
-    let busy = BusyTimes(
-      day: "2027-01-15",
-      source: .ok,
-      busy: [BusyInterval(start: noon, end: noon.addingTimeInterval(1_800))]
-    )
+    let busy = BusyTimes(day: "2027-01-15", events: [workMeeting(at: noon)])
     let history = [
       FinishedSection(
         clientID: UUID(),
@@ -275,4 +271,20 @@ internal struct PomoTests {
     #expect(Output.text(.failure(.notWorking)) == "No section is running.")
     #expect(Output.json(DaemonResponse.failure(.notWorking)).contains("No section is running."))
   }
+}
+
+private let kHalfHourSeconds: TimeInterval = 1_800
+
+/// A half-hour busy event in the work account.
+private func workMeeting(at start: Date) -> CalendarEvent {
+  CalendarEvent(
+    title: "Meeting",
+    start: start,
+    end: start.addingTimeInterval(kHalfHourSeconds),
+    isAllDay: false,
+    showsAsFree: false,
+    isDeclined: false,
+    isCanceled: false,
+    account: "work\(Rules.busyAccountDomain)"
+  )
 }

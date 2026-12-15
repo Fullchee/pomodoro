@@ -19,8 +19,7 @@ internal struct DaemonCalendarTests {
   }
 
   private func macCalendar(_ events: CalendarEvent...) -> Activity {
-    let today = BusyTimes(day: JournalDay.of(kMorning), events: events)
-    return Activity(idleSeconds: 0, call: .noCall, busy: today, events: events)
+    Activity(idleSeconds: 0, call: .noCall, busy: BusyTimes(day: JournalDay.of(kMorning), events: events))
   }
 
   private func autoStart(_ daemon: Harness, _ activity: Activity) async -> Status? {

@@ -34,7 +34,8 @@ internal struct DaemonMeetingTests {
       isCanceled: false,
       account: kWorkAccount,
     )
-    return Activity(idleSeconds: Activity.quiet.idleSeconds, call: call, events: [event])
+    let busy = BusyTimes(day: JournalDay.of(now), events: [event])
+    return Activity(idleSeconds: Activity.quiet.idleSeconds, call: call, busy: busy)
   }
 
   @Test
