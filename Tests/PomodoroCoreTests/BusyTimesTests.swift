@@ -61,6 +61,19 @@ internal struct BusyTimesTests {
     #expect(stale.intervals(at: kMorning).isEmpty)
   }
 
+  @Test
+  internal func anotherDaysReadHasAnUnknownSource() {
+    let stale = BusyTimes(day: "2027-01-14", events: [workEvent("Meeting", from: 10, to: 60)])
+    #expect(stale.source(at: kMorning) == .unknown)
+  }
+
+  @Test
+  internal func todaysReadKeepsItsSource() {
+    let denied = BusyTimes(day: "2027-01-15", source: .notAllowed)
+    #expect(busy.source(at: kMorning) == .ok)
+    #expect(denied.source(at: kMorning) == .notAllowed)
+  }
+
   @Test(arguments: [(-90.0, true), (-60.0, false), (70.0, false), (-150.0, false)])
   internal func aHeldMeetingIsOnWithATitleContainingAPattern(at minute: Double, held: Bool) {
     #expect(busy.hasHeldMeeting(at: minutes(minute), patterns: ["SPRINT"]) == held)

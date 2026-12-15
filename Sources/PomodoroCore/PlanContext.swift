@@ -54,7 +54,7 @@ public struct PlanContext: Codable, Equatable, Sendable {
   ) {
     self.now = now
     day = JournalDay.of(now)
-    calendar = busy.day == day ? busy.source : .unknown
+    calendar = busy.source(at: now)
     self.busy = busy.intervals(at: now)
     checkInZone = zone
     minSectionMinutes = Rules.sectionMinutes.lowerBound

@@ -78,6 +78,14 @@ internal struct DaemonCalendarTests {
   }
 
   @Test
+  internal func yesterdaysReadLeavesTheCalendarUnknown() async throws {
+    let daemon = try Harness()
+    let yesterday = BusyTimes(day: "2027-01-14", events: [event(from: 120, to: 180)])
+    _ = await daemon.poll(Activity(idleSeconds: 0, call: .noCall, busy: yesterday))
+    #expect(await daemon.status()?.calendar == .unknown)
+  }
+
+  @Test
   internal func withoutCalendarAccessAutoStartAssumesNoEvent() async throws {
     let daemon = try Harness()
     let local = BusyTimes(day: JournalDay.of(kMorning), source: .notAllowed)

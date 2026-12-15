@@ -204,7 +204,7 @@ extension DaemonService {
     if state.timeline.state == .idle {
       status.intentionDue = autoStartMinutes(state) != nil && state.timeline.pendingIntention == nil
     }
-    status.calendar = busy(state).source
+    status.calendar = busy(state).source(at: host.wallClock)
     status.meetingHoldToday = meetingHoldToday(state)
     return status
   }

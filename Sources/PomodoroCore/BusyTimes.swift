@@ -36,7 +36,7 @@ public struct BusyTimes: Codable, Equatable, Sendable {
 
   private enum CodingKeys: String, CodingKey {
     case day
-    case source
+    case readSource = "source"
     // Titled events keep the untitled stretches' key, so a daemon built before titles still reads them.
     case events = "busy"
   }
@@ -46,22 +46,26 @@ public struct BusyTimes: Codable, Equatable, Sendable {
 
   /// The Toronto Day the busy times cover, as `yyyy-MM-dd`.
   public var day: String
-  /// Where the busy times came from.
-  public var source: Source
+  private var readSource: Source
   internal var events: [Event]
 
   /// Busy times that could not be read, with the reason in `source`.
   public init(day: String, source: Source) {
     self.day = day
-    self.source = source
+    readSource = source
     events = []
   }
 
   /// The busy events from the Mac's own Calendar on a day.
   public init(day: String, events: [CalendarEvent]) {
     self.day = day
-    source = .ok
+    readSource = .ok
     self.events = events.filter(\.isBusy).map { Event(title: $0.title, start: $0.start, end: $0.end) }
+  }
+
+  /// Where today's busy times came from; `unknown` when the read is another day's.
+  public func source(at now: Date) -> Source {
+    day == JournalDay.of(now) ? readSource : .unknown
   }
 
   /// Today's busy stretches without titles; empty when the busy times are another day's.
