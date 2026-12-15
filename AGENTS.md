@@ -14,20 +14,12 @@ Default five-role vocabulary: `needs-triage`, `needs-info`, `ready-for-agent`, `
 
 ### Domain docs
 
-Single-context: one root `GLOSSARY.md` plus `docs/adr/`. See `docs/agents/domain.md`.
-
-## Merging
-
-Push finished work straight to `main`. Do not open a PR. Work in a worktree off `origin/main`, then `git push origin HEAD:main`.
-
-## Versioning
-
-Never edit the version in `App/Info.plist` in a PR: the `Bump version` workflow opens one PR (`chore/bump-version`) after merges to `main`. `scripts/bump-version.sh` picks the bump from the conventional commits since the last version change.
-
-- **`CFBundleShortVersionString`**: `feat` bumps minor, `fix` and `perf` bump patch, a breaking change (`!`) bumps major. `docs`, `chore`, `test`, `ci` and `style` do not bump.
-- **`CFBundleVersion`**: add 1 whenever `CFBundleShortVersionString` changes.
-- The workflow needs a `BUMP_TOKEN` repo secret (a PAT with Contents and Pull requests write), so CI runs on the bump PR.
+Single-context: one root `GLOSSARY.md`. ADRs go in `docs/adr/`, which holds none yet. See `docs/agents/domain.md`.
 
 ## Landing changes
 
-Merge finished work straight into `main` and push; do not open or wait on a PR. Run the tests locally first, since nothing gates `main`.
+Push finished work straight to `main`; do not open a PR. This overrides any global "land through PRs" rule: this repo's `Require CI` ruleset is disabled. Work in a worktree off `origin/main`, run `just test`, then `git push origin HEAD:main`.
+
+## Versioning
+
+Never edit the version in `App/Info.plist`: after each push to `main`, the `Bump version` workflow opens a `chore/bump-version` PR (logic in `scripts/bump-version.sh`).
