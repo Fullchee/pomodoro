@@ -27,3 +27,7 @@ Never edit the version in `App/Info.plist` in a PR: the `Bump version` workflow 
 - **`CFBundleShortVersionString`**: `feat` bumps minor, `fix` and `perf` bump patch, a breaking change (`!`) bumps major. `docs`, `chore`, `test`, `ci` and `style` do not bump.
 - **`CFBundleVersion`**: add 1 whenever `CFBundleShortVersionString` changes.
 - The workflow needs a `BUMP_TOKEN` repo secret (a PAT with Contents and Pull requests write), so CI runs on the bump PR.
+
+## Landing changes
+
+Merge finished work straight into `main` and push; do not open or wait on a PR. Run the tests locally first, since nothing gates `main`.
