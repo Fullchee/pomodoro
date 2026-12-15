@@ -1,0 +1,122 @@
+/// What the app shows for the last polled status: the menu bar, the Intention badge, and the lock, warning or nothing.
+///
+/// The app counts down between polls, so it passes the time `elapsed` since the status was read.
+public struct AppScreen: Equatable, Sendable {
+  /// What covers the screens.
+  public enum Content: Equatable, Sendable {
+    /// The Break lock or the Start lock.
+    case lock(LockScreen)
+    /// The warning panel before a Break.
+    case warning(remaining: Duration, rules: Rules)
+    /// Nothing over the screens.
+    case clear
+  }
+
+  private static let startLockLines = ["Ready to work", "Set your intention to start a session"]
+  private static let holdLine = "Set your intention to end the break"
+
+  /// The lock, the warning panel, or nothing.
+  public let content: Content
+  /// Minutes only, so it changes once a minute; empty when idle, which shows only the glyph.
+  public let menuTitle: String
+  /// Shut only while a Break locks the screens.
+  public let glyph: MenuGlyph
+  /// The running Work session's label, or nil when none runs.
+  public let badgeText: String?
+  /// The "Add 30 min" title, or nil when the daemon would refuse `extend` or one is already on its way.
+  public let extendTitle: String?
+
+  /// The lock to show, or nil when none covers the screens.
+  public var lock: LockScreen? {
+    guard case .lock(let lock) = content else {
+      return nil
+    }
+    return lock
+  }
+
+  /// `daemonUnreachable` lifts a Break held past its time, since the daemon can't take the Intention that ends it.
+  ///
+  /// `extendPending` hides the extension, since a poll answered before it still shows the old Break.
+  public init(status: Status?, elapsed: Duration, daemonUnreachable: Bool, extendPending: Bool) {
+    let remaining = status?.remaining(after: elapsed)
+    let holdsForIntention =
+      !daemonUnreachable && remaining.map { status?.holdsForIntention(remaining: $0) == true } == true
+    let phase = remaining == .zero && !holdsForIntention ? .idle : status?.phase ?? .idle
+    let label = status?.section?.label
+    menuTitle = Self.menuTitle(phase: phase, remaining: phase == .idle ? nil : remaining)
+    glyph = MenuGlyph(phase: phase)
+    badgeText = Self.badgeText(phase: phase, label: label)
+    extendTitle =
+      extendPending || status?.canExtend != true ? nil : status.map { Self.extendTitle(left: $0.extensionsLeft) }
+
+    switch (phase, status, label, remaining) {
+    case (.onBreak, let status?, let label?, let remaining?):
+      let lines = ["Break", Display.minutes(remaining), label]
+      content = .lock(
+        LockScreen(
+          lines: holdsForIntention ? lines + [Self.holdLine] : lines,
+          breakLeft: remaining,
+          checkInDue: status.checkInDue,
+          review: status.reviewDue ? label : nil,
+          intentionDue: status.intentionDue,
+          prefill: status.nextLabel,
+          extendsBreak: true,
+          extendTitle: extendTitle
+        )
+      )
+
+    case (.idle, let status?, _, _) where status.intentionDue && !daemonUnreachable:
+      content = .lock(
+        LockScreen(
+          lines: Self.startLockLines,
+          breakLeft: nil,
+          checkInDue: false,
+          review: nil,
+          intentionDue: true,
+          prefill: nil,
+          extendsBreak: false,
+          extendTitle: nil
+        )
+      )
+
+    case (.warning, let status?, _, let remaining?):
+      content = .warning(remaining: remaining, rules: status.rules)
+
+    default:
+      content = .clear
+    }
+  }
+
+  private static func extendTitle(left: Int) -> String {
+    "Add \(Rules.extensionMinutes) min (\(left) left today)"
+  }
+
+  private static func menuTitle(phase: Phase, remaining: Duration?) -> String {
+    guard let remaining else {
+      return ""
+    }
+    switch phase {
+    case .onBreak:
+      return "Break \(Display.minutes(remaining))"
+
+    case .callHold:
+      return "Call \(Display.minutes(remaining))"
+
+    case .meetingHold:
+      return "Meeting \(Display.minutes(remaining))"
+
+    case .idle, .working, .warning:
+      return Display.minutes(remaining)
+    }
+  }
+
+  private static func badgeText(phase: Phase, label: String?) -> String? {
+    switch phase {
+    case .working, .warning, .callHold, .meetingHold:
+      label
+
+    case .idle, .onBreak:
+      nil
+    }
+  }
+}

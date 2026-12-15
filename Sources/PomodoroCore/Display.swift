@@ -19,16 +19,9 @@ public enum Display {
   public static let maxPicks = 10
   /// The question above the intention field on the break lock.
   public static let intentionPrompt = "What's your intention for the next session?"
-  /// The lock before an auto-start, which waits for an intention.
-  public static let startLockLines = ["Ready to work", "Set your intention to start a session"]
 
   /// Seconds below this get a leading zero in `m:ss`.
   private static let smallestTwoDigitSeconds = 10
-
-  /// The extend button on the menu and the break lock, with how many are left today.
-  public static func extendTitle(left: Int) -> String {
-    "Add \(Rules.extensionMinutes) min (\(left) left today)"
-  }
 
   /// `m:ss`, rounding up so the countdown reads 0:00 only when time is up.
   public static func clock(_ duration: Duration) -> String {
@@ -42,28 +35,6 @@ public enum Display {
   public static func minutes(_ duration: Duration) -> String {
     let perMinute = TimeUnits.secondsPerMinute
     return "\((wholeSeconds(duration) + perMinute - 1) / perMinute)m"
-  }
-
-  /// The menu bar title for a phase and the time left; minutes only, so it changes once a minute.
-  ///
-  /// Idle shows only the glyph.
-  public static func menuTitle(phase: Phase, remaining: Duration?) -> String {
-    guard let remaining else {
-      return ""
-    }
-    switch phase {
-    case .onBreak:
-      return "Break \(minutes(remaining))"
-
-    case .callHold:
-      return "Call \(minutes(remaining))"
-
-    case .meetingHold:
-      return "Meeting \(minutes(remaining))"
-
-    case .idle, .working, .warning:
-      return minutes(remaining)
-    }
   }
 
   /// Whole minutes in the rounded-up seconds.
@@ -94,23 +65,6 @@ public enum Display {
   /// The question above the review buttons, about the section the break follows.
   public static func reviewPrompt(label: String) -> String {
     "Did you do it? \(label)"
-  }
-
-  /// The lines the break lock shows: "Break", the minutes left, the label and, once time is up, the intention ask.
-  public static func lockLines(label: String, remaining: Duration, holdsForIntention: Bool) -> [String] {
-    let lines = ["Break", minutes(remaining), label]
-    return holdsForIntention ? lines + ["Set your intention to end the break"] : lines
-  }
-
-  /// The corner badge's text: the running session's label, or nil when no session runs.
-  public static func badgeText(phase: Phase, label: String?) -> String? {
-    switch phase {
-    case .working, .warning, .callHold, .meetingHold:
-      label
-
-    case .idle, .onBreak:
-      nil
-    }
   }
 
   /// The warning panel's text for a level, or nil when quiet.

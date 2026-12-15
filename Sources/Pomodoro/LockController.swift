@@ -46,10 +46,21 @@ internal final class LockController {
     observeEscapes()
   }
 
-  /// Called every tick during a break.
-  ///
+  /// Called every tick while a lock shows.
+  internal func show(_ screen: LockScreen) {
+    lock(lines: screen.lines)
+    checkInShown = screen.checkInDue
+    for row in checkInRows {
+      row.isHidden = !screen.checkInDue
+    }
+    let wasAsking = prompt.isAskingForIntention
+    prompt.show(screen)
+    tickets.show(prompt.isAskingForIntention)
+    if prompt.isAskingForIntention, !wasAsking { focusPrompt() }
+  }
+
   /// Activation is async, so the front check starts on the tick after the lock.
-  internal func lock(lines: [String]) {
+  private func lock(lines: [String]) {
     update(lines: lines)
     agenda.refresh(now: Date())
     day.refresh(now: Date())
@@ -68,7 +79,7 @@ internal final class LockController {
     NSApp.activate(ignoringOtherApps: true)
   }
 
-  internal func update(lines: [String]) {
+  private func update(lines: [String]) {
     self.lines = lines
     for fields in lineFields {
       for (field, text) in zip(fields, lines + Array(repeating: "", count: max(fields.count - lines.count, 0))) {
@@ -77,28 +88,12 @@ internal final class LockController {
     }
   }
 
-  /// Shows the Check-in picker on every screen while one is due.
-  internal func showCheckIn(_ due: Bool) {
-    checkInShown = due
-    for row in checkInRows {
-      row.isHidden = !due
-    }
-  }
-
-  /// `review` is the section to ask "Did you do it?" about, or nil once answered.
-  internal func showPrompts(review: String?, intentionDue: Bool, prefill: String?) {
-    let wasAsking = prompt.isAskingForIntention
-    prompt.show(review: review, intentionDue: intentionDue, prefill: prefill)
-    tickets.show(prompt.isAskingForIntention)
-    if prompt.isAskingForIntention, !wasAsking { focusPrompt() }
-  }
-
   internal func unlock() {
     guard isLocked else {
       return
     }
     isLocked = false
-    prompt.show(review: nil, intentionDue: false, prefill: nil)
+    prompt.show(nil)
     tap.stop()
     removeShields()
     NSApp.presentationOptions = []

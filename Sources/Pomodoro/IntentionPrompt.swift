@@ -27,11 +27,11 @@ internal final class IntentionPrompt: NSObject, NSTextFieldDelegate {
   internal private(set) lazy var reviewRow = makeReviewRow()
   internal private(set) lazy var intentionRow = makeIntentionRow()
   /// This one only adds time to the break.
-  internal private(set) lazy var extendButton = NSButton(
+  private lazy var extendButton = NSButton(
     title: Display.extendBreakTitle, target: self, action: #selector(extend(_:))
   )
-  /// "Add 30 min": ends the break with 30 more minutes of the same section; the app sets its title.
-  internal private(set) lazy var extendSectionButton = NSButton(
+  /// "Add 30 min": ends the break with 30 more minutes of the same section.
+  private lazy var extendSectionButton = NSButton(
     title: "", target: self, action: #selector(extendSection(_:))
   )
   /// Both extend buttons side by side.
@@ -44,12 +44,17 @@ internal final class IntentionPrompt: NSObject, NSTextFieldDelegate {
     selector == #selector(NSResponder.insertNewline(_:)) && modifiers.contains(.shift)
   }
 
-  /// `review` is the label to ask about, or nil once answered; `prefill` seeds the field each time it appears.
-  internal func show(review: String?, intentionDue: Bool, prefill: String?) {
+  /// Shows the controls `screen` asks for; nil, once the lock lifts, hides them all.
+  internal func show(_ screen: LockScreen?) {
+    let review = screen?.review
     reviewPrompt.stringValue = review.map(Display.reviewPrompt(label:)) ?? ""
     reviewRow.isHidden = review == nil
-    if intentionDue, intentionRow.isHidden { field.stringValue = prefill ?? "" }
+    let intentionDue = screen?.intentionDue ?? false
+    if intentionDue, intentionRow.isHidden { field.stringValue = screen?.prefill ?? "" }
     intentionRow.isHidden = !intentionDue
+    extendButton.isHidden = screen?.extendsBreak != true
+    extendSectionButton.title = screen?.extendTitle ?? ""
+    extendSectionButton.isHidden = screen?.extendTitle == nil
   }
 
   /// Types a picked intention, such as a Jira ticket, into the field so Return or Set sends it.

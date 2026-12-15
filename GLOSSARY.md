@@ -16,6 +16,10 @@ _Avoid_: Rest, pause
 What you plan to do in the next **Work session**, typed on the **Break** lock, or on the lock before an auto-start. Every Work session has one.
 _Avoid_: Goal, next task
 
+**Start lock**:
+The lock that covers the screens while idle when auto-start waits for an **Intention**; setting it starts the **Work session**. Unlike a **Break**, it is not enforced, and it lifts when the daemon is unreachable.
+_Avoid_: Idle lock, ready screen
+
 **Scheduled break**:
 A **Break** you set ahead of time, from the menu bar or from a calendar event whose title starts with "Break:". It locks for its whole window, and a **Work session** that runs into it ends at its start. You can cancel it until its warning starts.
 _Avoid_: Stop, lockout, hard stop

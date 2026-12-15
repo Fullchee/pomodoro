@@ -16,7 +16,7 @@ extension AppController {
     // Idle, or an auto-started section a plan may still replace.
     if status?.canStartPlan ?? true { menu.addItem(item("Start…", #selector(start))) }
     addPhaseItems(to: menu)
-    if let extendTitle { menu.addItem(item(extendTitle, #selector(extend))) }
+    if let extendTitle = screen.extendTitle { menu.addItem(item(extendTitle, #selector(extend))) }
     menu.addItem(.separator())
     for failure in selfTestFailures {
       menu.addItem(disabled("Lock check: \(failure)"))

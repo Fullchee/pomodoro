@@ -32,12 +32,13 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
   /// A poll answered before the extension still shows the old break, so a second click would spend another one.
   internal var extendPending = false
 
-  /// The "Add 30 min" title, or nil when the daemon would refuse `extend`.
-  internal var extendTitle: String? {
-    guard !extendPending, let status, status.canExtend else {
-      return nil
-    }
-    return Display.extendTitle(left: status.extensionsLeft)
+  internal var screen: AppScreen {
+    AppScreen(
+      status: status,
+      elapsed: clock.now - polledAt,
+      daemonUnreachable: daemonUnreachable,
+      extendPending: extendPending
+    )
   }
 
   /// A refused request leaves the daemon reachable; only an unreachable one can't take the intention.
@@ -155,44 +156,23 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
     render()
   }
 
-  /// Once the break's time is up, the lock holds for an intention, but only while the daemon can take one.
   internal func render() {
-    let remaining = status?.remaining(after: clock.now - polledAt)
-    let holdsForIntention =
-      remaining.map { status?.holdsForIntention(remaining: $0) == true } == true
-      && !daemonUnreachable
-    let phase = remaining == .zero && !holdsForIntention ? .idle : status?.phase ?? .idle
-    statusItem?.button?.title = Display.menuTitle(phase: phase, remaining: phase == .idle ? nil : remaining)
-    statusItem?.button?.image = MenuGlyphImage.image(for: MenuGlyph(phase: phase))
-    let badgeText = Display.badgeText(phase: phase, label: status?.section?.label)
-    badge.show(badgeText, link: badgeText.flatMap(ticketLink))
+    let shown = screen
+    statusItem?.button?.title = shown.menuTitle
+    statusItem?.button?.image = MenuGlyphImage.image(for: shown.glyph)
+    badge.show(shown.badgeText, link: shown.badgeText.flatMap(ticketLink))
 
-    if phase == .onBreak, let section = status?.section, let remaining {
+    if case .lock(let lockScreen) = shown.content {
       warningPanel.hide()
       // An app-modal dialog blocks clicks on the shields, so the intention field and buttons couldn't be reached.
       if NSApp.modalWindow != nil { NSApp.abortModal() }
-      showToday(breakLeft: remaining)
-      lock.lock(
-        lines: Display.lockLines(label: section.label, remaining: remaining, holdsForIntention: holdsForIntention)
-      )
-      lock.showCheckIn(status?.checkInDue ?? false)
-      lock.showPrompts(
-        review: status?.reviewDue == true ? section.label : nil,
-        intentionDue: status?.intentionDue ?? false,
-        prefill: status?.nextLabel
-      )
-      lock.prompt.extendButton.isHidden = false
-      lock.prompt.extendSectionButton.title = extendTitle ?? ""
-      lock.prompt.extendSectionButton.isHidden = extendTitle == nil
-      return
-    }
-    if phase == .idle, status?.intentionDue == true, !daemonUnreachable {
-      showStartLock()
+      showToday(breakLeft: lockScreen.breakLeft)
+      lock.show(lockScreen)
       return
     }
     if lock.isLocked { lockLifted() }
     lock.unlock()
-    guard phase == .warning, let remaining, let rules = status?.rules else {
+    guard case .warning(let remaining, let rules) = shown.content else {
       // Every section follows idle or a break, so this resets the warnings once per section.
       warnings.reset()
       warningPanel.hide()
@@ -208,18 +188,6 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
       return nil
     }
     return config.browseURL(key: key)
-  }
-
-  /// Auto-start waits for an intention, so the lock asks for one; setting it starts the section.
-  private func showStartLock() {
-    warningPanel.hide()
-    if NSApp.modalWindow != nil { NSApp.abortModal() }
-    showToday(breakLeft: nil)
-    lock.lock(lines: Display.startLockLines)
-    lock.showCheckIn(false)
-    lock.showPrompts(review: nil, intentionDue: true, prefill: nil)
-    lock.prompt.extendButton.isHidden = true
-    lock.prompt.extendSectionButton.isHidden = true
   }
 
   /// An OS update always restarts the Mac and so relaunches the app, so this also covers "after an OS update".
