@@ -37,7 +37,7 @@ internal struct AppScreenTests {
     #expect(shown.content == .clear)
     #expect(shown.menuTitle.isEmpty)
     #expect(shown.glyph == .open)
-    #expect(shown.badgeText == nil)
+    #expect(shown.badge == nil)
     #expect(shown.extendTitle == nil)
   }
 
@@ -47,7 +47,8 @@ internal struct AppScreenTests {
     #expect(shown.content == .clear)
     #expect(shown.menuTitle == "15m")
     #expect(shown.glyph == .open)
-    #expect(shown.badgeText == "Draft")
+    #expect(shown.badge?.label == "Draft")
+    #expect(shown.badge?.text == "15m · Draft")
   }
 
   @Test
@@ -55,7 +56,7 @@ internal struct AppScreenTests {
     let working = try status(at: 17)
     let shown = screen(working, elapsed: .seconds(30))
     #expect(shown.content == .warning(remaining: .seconds(150), rules: working.rules))
-    #expect(shown.badgeText == "Draft")
+    #expect(shown.badge?.text == "3m · Draft")
   }
 
   @Test
@@ -82,7 +83,7 @@ internal struct AppScreenTests {
     )
     #expect(shown.menuTitle == "Break 4m")
     #expect(shown.glyph == .locked)
-    #expect(shown.badgeText == nil)
+    #expect(shown.badge == nil)
   }
 
   @Test
@@ -137,7 +138,7 @@ internal struct AppScreenTests {
   internal func aWorkSessionAtZeroReadsAsIdle() throws {
     let shown = screen(try status(at: 5), elapsed: .seconds(1_200))
     #expect(shown.content == .clear)
-    #expect(shown.badgeText == nil)
+    #expect(shown.badge == nil)
   }
 
   @Test
@@ -169,6 +170,6 @@ internal struct AppScreenTests {
     #expect(screen(held).menuTitle == "Call 15m")
     held.phase = .meetingHold
     #expect(screen(held).menuTitle == "Meeting 15m")
-    #expect(screen(held).badgeText == "Draft")
+    #expect(screen(held).badge?.text == "15m · Draft")
   }
 }

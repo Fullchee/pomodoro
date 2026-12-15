@@ -159,7 +159,7 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
     let shown = screen
     statusItem?.button?.title = shown.menuTitle
     statusItem?.button?.image = MenuGlyphImage.image(for: shown.glyph)
-    badge.show(shown.badgeText, link: shown.badgeText.flatMap(ticketLink))
+    badge.show(shown.badge?.text, link: shown.badge.flatMap { ticketLink($0.label) })
 
     if case .lock(let lockScreen) = shown.content {
       warningPanel.hide()

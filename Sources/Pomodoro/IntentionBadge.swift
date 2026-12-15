@@ -1,25 +1,48 @@
 import AppKit
 import PomodoroCore
 
-/// A small label in the top-right corner that shows the running session's intention.
+/// A small label that shows the running session's minutes left and intention, top right until you drag it.
 ///
-/// It never takes focus. A click opens its Jira ticket, if it has one; otherwise clicks pass through.
+/// It never takes focus. A drag moves it for the rest of the app's run. A click opens its Jira ticket, if it has one.
 @MainActor
 internal final class IntentionBadge {
-  /// Catches clicks without making the app active, so typing elsewhere keeps its focus.
-  private final class ClickView: NSView {
-    var onClick: (() -> Void)?
+  /// Catches clicks and drags without making the app active, so typing elsewhere keeps its focus.
+  internal final class ClickView: NSView {
+    internal var onClick: (() -> Void)?
+    internal var onMoved: (() -> Void)?
+    /// The mouse and window origin at mouse-down, in screen points.
+    private var dragStart: (mouse: NSPoint, origin: NSPoint)?
+    private var dragged = false
 
-    override func acceptsFirstMouse(for _: NSEvent?) -> Bool {
+    override internal func acceptsFirstMouse(for _: NSEvent?) -> Bool {
       true
     }
 
-    override func mouseDown(with _: NSEvent) {
-      onClick?()
+    override internal func mouseDown(with event: NSEvent) {
+      guard let window = event.window else {
+        return
+      }
+      dragStart = (window.convertPoint(toScreen: event.locationInWindow), window.frame.origin)
+      dragged = false
     }
 
-    override func resetCursorRects() {
-      if onClick != nil { addCursorRect(bounds, cursor: .pointingHand) }
+    override internal func mouseDragged(with event: NSEvent) {
+      guard let window = event.window, let dragStart else {
+        return
+      }
+      let mouse = window.convertPoint(toScreen: event.locationInWindow)
+      let (start, origin) = dragStart
+      window.setFrameOrigin(NSPoint(x: origin.x + mouse.x - start.x, y: origin.y + mouse.y - start.y))
+      dragged = true
+    }
+
+    override internal func mouseUp(with _: NSEvent) {
+      dragStart = nil
+      if dragged { onMoved?() } else { onClick?() }
+    }
+
+    override internal func resetCursorRects() {
+      addCursorRect(bounds, cursor: onClick == nil ? .openHand : .pointingHand)
     }
 
     deinit {
@@ -37,11 +60,13 @@ internal final class IntentionBadge {
   /// Gap between the badge and the top-right corner of the visible screen.
   private static let margin: CGFloat = 8
 
-  private let panel: NSPanel
-  private let field = NSTextField(labelWithString: "")
+  internal let panel: NSPanel
+  internal let field = NSTextField(labelWithString: "")
   private let gradient = CAGradientLayer()
-  private let clickView = ClickView()
+  internal let clickView = ClickView()
   private var shown: (text: String, link: URL?)?
+  /// The badge's top-right corner after a drag; nil keeps it in the screen's top-right corner.
+  private var dragAnchor: NSPoint?
 
   internal init() {
     panel = NSPanel(
@@ -68,6 +93,21 @@ internal final class IntentionBadge {
     clickView.layer?.insertSublayer(gradient, at: 0)
     clickView.addSubview(field)
     panel.contentView = clickView
+    clickView.onMoved = { [weak self] in
+      guard let self else {
+        return
+      }
+      dragAnchor = NSPoint(x: panel.frame.maxX, y: panel.frame.maxY)
+    }
+  }
+
+  /// A screen unplugged since the drag would leave the badge out of sight.
+  private static func onAScreen(_ point: NSPoint) -> NSPoint? {
+    NSScreen.screens.contains { $0.frame.insetBy(dx: -1, dy: -1).contains(point) } ? point : nil
+  }
+
+  private static func screenCorner() -> NSPoint? {
+    NSScreen.main.map { NSPoint(x: $0.visibleFrame.maxX - margin, y: $0.visibleFrame.maxY - margin) }
   }
 
   /// Shows the text, or hides the badge when nil.
@@ -86,7 +126,6 @@ internal final class IntentionBadge {
     field.stringValue = text
     field.toolTip = link.map { "Open \($0.absoluteString)" } ?? text
     clickView.onClick = link.map { url in { NSWorkspace.shared.open(url) } }
-    panel.ignoresMouseEvents = link == nil
     layOut()
     panel.orderFrontRegardless()
   }
@@ -97,7 +136,8 @@ internal final class IntentionBadge {
   }
 
   private func layOut() {
-    let textSize = field.intrinsicContentSize
+    // A truncating label's intrinsic width leaves out the cell's padding, so it always cut the text short.
+    let textSize = field.fittingSize
     let textWidth = min(textSize.width, Self.maxTextWidth)
     let size = NSSize(
       width: textWidth + Self.horizontalPadding * Self.sides,
@@ -105,17 +145,11 @@ internal final class IntentionBadge {
     )
     field.frame = NSRect(x: Self.horizontalPadding, y: Self.verticalPadding, width: textWidth, height: textSize.height)
     gradient.frame = NSRect(origin: .zero, size: size)
-    guard let screen = NSScreen.main else {
+    guard let topRight = dragAnchor.flatMap(Self.onAScreen) ?? Self.screenCorner() else {
       return
     }
-    let visible = screen.visibleFrame
     panel.setFrame(
-      NSRect(
-        x: visible.maxX - size.width - Self.margin,
-        y: visible.maxY - size.height - Self.margin,
-        width: size.width,
-        height: size.height
-      ),
+      NSRect(x: topRight.x - size.width, y: topRight.y - size.height, width: size.width, height: size.height),
       display: true
     )
     panel.invalidateCursorRects(for: clickView)

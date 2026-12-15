@@ -21,8 +21,8 @@ public struct AppScreen: Equatable, Sendable {
   public let menuTitle: String
   /// Shut only while a Break locks the screens.
   public let glyph: MenuGlyph
-  /// The running Work session's label, or nil when none runs.
-  public let badgeText: String?
+  /// The running Work session's minutes left and label, or nil when none runs.
+  public let badge: Badge?
   /// The "Add 30 min" title, or nil when the daemon would refuse `extend` or one is already on its way.
   public let extendTitle: String?
 
@@ -45,7 +45,7 @@ public struct AppScreen: Equatable, Sendable {
     let label = status?.section?.label
     menuTitle = Self.menuTitle(phase: phase, remaining: phase == .idle ? nil : remaining)
     glyph = MenuGlyph(phase: phase)
-    badgeText = Self.badgeText(phase: phase, label: label)
+    badge = Self.badge(phase: phase, label: label, remaining: remaining)
     extendTitle =
       extendPending || status?.canExtend != true ? nil : status.map { Self.extendTitle(left: $0.extensionsLeft) }
 
@@ -110,12 +110,13 @@ public struct AppScreen: Equatable, Sendable {
     }
   }
 
-  private static func badgeText(phase: Phase, label: String?) -> String? {
-    switch phase {
-    case .working, .warning, .callHold, .meetingHold:
-      label
+  private static func badge(phase: Phase, label: String?, remaining: Duration?) -> Badge? {
+    switch (phase, label, remaining) {
+    case (.working, let label?, let remaining?), (.warning, let label?, let remaining?),
+      (.callHold, let label?, let remaining?), (.meetingHold, let label?, let remaining?):
+      Badge(label: label, text: "\(Display.minutes(remaining)) · \(label)")
 
-    case .idle, .onBreak:
+    default:
       nil
     }
   }
