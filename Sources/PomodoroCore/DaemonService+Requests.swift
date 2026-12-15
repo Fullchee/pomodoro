@@ -156,17 +156,13 @@ extension DaemonService {
 
   /// The Journal's sections for today with this Mac's, so the timeline works offline and before an upload.
   internal func today(_ state: State) -> [DaySection] {
-    state.journalDay.sections(
-      local: state.journal.history + state.journal.sections,
-      edits: state.journal.edits,
-      day: JournalDay.of(host.wallClock)
-    )
+    state.journalPass.sections(state.journal, day: JournalDay.of(host.wallClock))
   }
 
   /// Only today's sections are drawn, and only time already past can hold work.
   internal func saveSection(_ raw: DaySection, in state: inout State) -> DaemonResponse {
     do {
-      state.journalDay.edited(try state.journal.save(raw, now: host.wallClock))
+      state.journalPass.edited(try state.journal.save(raw, now: host.wallClock))
     } catch {
       return .failure(error)
     }
@@ -174,7 +170,7 @@ extension DaemonService {
   }
 
   internal func deleteSection(clientID: String, in state: inout State) -> DaemonResponse {
-    state.journalDay.edited(state.journal.delete(clientID: clientID))
+    state.journalPass.edited(state.journal.delete(clientID: clientID))
     return .today(today(state))
   }
 

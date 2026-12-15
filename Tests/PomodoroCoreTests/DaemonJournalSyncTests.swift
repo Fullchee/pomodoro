@@ -46,7 +46,7 @@ internal struct DaemonJournalSyncTests {
     #expect(try daemon.store.loadJournal()?.claims.count == 1)
 
     daemon.http.goOffline(false)
-    daemon.fakeClock.advance(by: DaemonService.journalRetry)
+    daemon.fakeClock.advance(by: JournalPass.retry)
     await daemon.service.deliver()
     #expect(daemon.http.requests(to: kNowPath).count == 2)
     #expect(try daemon.store.loadJournal()?.claims.isEmpty == true)
@@ -113,7 +113,7 @@ internal struct DaemonJournalSyncTests {
     await daemon.service.deliver()
     #expect(try daemon.store.loadJournal()?.sections.count == 1)
     daemon.http.route(kUploadPath, status: 200, body: "")
-    daemon.fakeClock.advance(by: DaemonService.journalRetry)
+    daemon.fakeClock.advance(by: JournalPass.retry)
     await daemon.service.deliver()
     #expect(daemon.http.requests(to: kUploadPath).count == 2)
     #expect(try daemon.store.loadJournal()?.sections.isEmpty == true)

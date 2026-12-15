@@ -78,7 +78,7 @@ extension DaemonService {
       return .failure(error)
     }
     state.config.journal = journal
-    state.journalRetryAt = nil
+    state.journalPass.retryNow()
     saveConfig(state.config)
     log(.journalSet)
     return .ok

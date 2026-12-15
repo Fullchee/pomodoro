@@ -26,6 +26,9 @@ internal final class LocalCalendar {
     }
   }
 
+  /// How often the Mac's busy times are re-read.
+  private static let refreshSeconds: TimeInterval = 300
+
   private let store = EKEventStore()
   private var today = BusyTimes.unread
   private var readAt: Date?
@@ -64,8 +67,7 @@ internal final class LocalCalendar {
   /// Today's busy times, re-read when the day changes, an event changes or 5 minutes pass.
   internal func busyTimes(at now: Date) -> BusyTimes {
     let day = JournalDay.of(now)
-    let refresh = TimeInterval(DaemonService.busyRefresh.components.seconds)
-    if today.day != day || readAt.map({ now.timeIntervalSince($0) >= refresh }) ?? true {
+    if today.day != day || readAt.map({ now.timeIntervalSince($0) >= Self.refreshSeconds }) ?? true {
       if let problem = accessProblem {
         events = []
         today = BusyTimes(day: day, source: problem)

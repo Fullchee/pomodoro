@@ -20,8 +20,7 @@ public final class DaemonService: Sendable {
     internal var lastCounted: [Int: MonotonicInstant] = [:]
     internal var outbox: [Delivery] = []
     internal var journal = JournalSync()
-    internal var journalDay = JournalDayCache()
-    internal var journalRetryAt: MonotonicInstant?
+    internal var journalPass = JournalPass()
     /// The password hash can't be trusted, so every password-guarded request is refused.
     internal var configLost = false
   }
@@ -34,13 +33,8 @@ public final class DaemonService: Sendable {
   internal static let tamperBurst = Duration.minutes(1)
   /// Pushes that keep failing are dropped past this, oldest first.
   internal static let outboxLimit = 100
-  /// How often the Journal's and the Mac's busy times are re-read.
-  public static let busyRefresh = Duration.minutes(busyRefreshMinutes)
-  /// After a Journal call fails, the next pass waits this long.
-  internal static let journalRetry = Duration.minutes(1)
 
   private static let activityLifetimeSeconds = 5
-  private static let busyRefreshMinutes = 5
 
   internal let clock: any MonotonicClock
   internal let host: any HostState

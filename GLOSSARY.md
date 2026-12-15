@@ -51,3 +51,7 @@ _Avoid_: Extension count, extension limit
 **Storm or Rain cap**:
 The shorter longest **Work session** allowed on a Day whose newest Check-in is Storm or Rain; a setting, never above 45 minutes. A plan hears about it only when it could start otherwise: not idle and the fixed 10-to-45 rule come first.
 _Avoid_: Zone cap, max minutes
+
+**Journal pass**:
+One round of sending what this Mac owes the Journal, in order, then reading the **Day timeline** on a **Break**, at most every 5 minutes. A call with no answer, or a 401, 403 or 5xx, stops the pass, and the next one waits a minute. A call the Journal refuses (400) is dropped.
+_Avoid_: Sync, flush

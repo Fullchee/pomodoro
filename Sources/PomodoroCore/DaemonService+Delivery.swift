@@ -51,23 +51,14 @@ extension DaemonService {
     }
   }
 
-  /// One pass over the Journal: the busy times when due, then every queued call in order.
-  ///
-  /// A call with no answer, or a 401, 403 or 5xx, stops the pass and backs off.
+  /// One pass over the Journal: every call `JournalPass` finds due, in order, until one backs off.
   internal func syncJournal() async {
     let pass: (calls: [JournalCall], config: JournalConfig)? = mutate { state in
-      let now = clock.now
-      guard let config = state.config.journal, state.journalRetryAt.map({ now >= $0 }) ?? true else {
+      guard let config = state.config.journal else {
         return nil
       }
-      let wall = host.wallClock
-      var calls = state.journal.due(at: wall)
-      let today = JournalDay.of(wall)
-      // Last, so the answer holds what this pass uploaded.
-      if case .onBreak = state.timeline.state, state.journalDay.needsRefresh(at: now) {
-        state.journalDay.asked(at: now)
-        calls.append(.day(today))
-      }
+      let onBreak = if case .onBreak = state.timeline.state { true } else { false }
+      let calls = state.journalPass.calls(state.journal, at: clock.now, wall: host.wallClock, onBreak: onBreak)
       return (calls, config)
     }
     guard let pass else {
@@ -75,47 +66,19 @@ extension DaemonService {
     }
     for call in pass.calls {
       let response = await fetch(call.request(pass.config))
-      let keepGoing = mutate { state in
-        finished(call, response, in: &state)
+      let step = mutate { state in
+        state.journalPass.finished(call, response, at: clock.now, queue: &state.journal)
       }
-      if !keepGoing {
+      switch step {
+      case .next:
+        break
+
+      case .refused:
+        log(.journalRefused("\(call) refused with 400"))
+
+      case .backOff:
         return
       }
-    }
-  }
-
-  /// Applies one Journal answer; false when the pass should stop and retry later.
-  private func finished(_ call: JournalCall, _ response: HTTPResponse?, in state: inout State) -> Bool {
-    let result = result(of: response)
-    if case .day(let day) = call {
-      // The timeline is only for show, so a failure never holds back uploads.
-      if result == .sent, let answer = response.flatMap({ JournalCall.decodeDay($0.body, day: day) }) {
-        state.journalDay.answered(answer.daySections)
-      }
-      return true
-    }
-    if result == .rejected { log(.journalRefused("\(call) refused with 400")) }
-    state.journal.finished(call, result)
-    guard result == .retry else {
-      return true
-    }
-    state.journalRetryAt = clock.now + Self.journalRetry
-    return false
-  }
-
-  private func result(of response: HTTPResponse?) -> JournalSync.Result {
-    switch response?.status {
-    case nil:
-      return .retry
-
-    case let status? where HTTPResponse.successStatuses.contains(status):
-      return .sent
-
-    case HTTPResponse.badRequest:
-      return .rejected
-
-    default:
-      return .retry
     }
   }
 }
