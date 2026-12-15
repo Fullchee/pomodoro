@@ -21,15 +21,10 @@ public struct Plan: Codable, Equatable, Sendable {
     return Self(task: name, sections: [PlannedSection(label: name, minutes: minutes)])
   }
 
-  /// Storm or Rain today: rejects the plan when a section runs past the cap.
-  public func validate(stormOrRainCap cap: Int) throws(PlanError) {
-    if let index = sections.firstIndex(where: { $0.minutes > cap }) {
-      throw .overStormOrRainCap(index: index, minutes: sections[index].minutes, cap: cap)
-    }
-  }
-
   /// Rejects the whole plan on the first section that breaks a rule.
-  public func validate() throws(PlanError) {
+  ///
+  /// `maxMinutes` is today's Storm or Rain cap; only a plan the fixed rules accept hears about it.
+  public func validate(maxMinutes: Int? = nil) throws(PlanError) {
     if sections.isEmpty { throw .noSections }
     for (index, section) in sections.enumerated() {
       if section.minutes < Rules.sectionMinutes.lowerBound {
@@ -41,6 +36,9 @@ public struct Plan: Codable, Equatable, Sendable {
       if section.label.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
         throw .emptyLabel(index: index)
       }
+    }
+    if let cap = maxMinutes, let index = sections.firstIndex(where: { $0.minutes > cap }) {
+      throw .overStormOrRainCap(index: index, minutes: sections[index].minutes, cap: cap)
     }
   }
 }

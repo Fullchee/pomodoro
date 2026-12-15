@@ -23,8 +23,9 @@ public struct Timeline: Codable, Equatable, Sendable {
   /// Starts a plan when idle, or in place of an auto-started section still in its takeover window.
   ///
   /// A takeover counts from the auto-start, so it never gives a section more time than starting then would.
+  /// Refusals come in order: not idle, then the fixed rules, then `maxMinutes`, today's Storm or Rain cap.
   public mutating func start(
-    _ plan: Plan, at now: MonotonicInstant, autoStarted: Bool = false
+    _ plan: Plan, at now: MonotonicInstant, autoStarted: Bool = false, maxMinutes: Int? = nil
   ) throws(TimelineError) -> [TimelineEvent] {
     var events: [TimelineEvent] = []
     var startAt = now
@@ -40,7 +41,7 @@ public struct Timeline: Codable, Equatable, Sendable {
       throw .notIdle
     }
     do {
-      try plan.validate()
+      try plan.validate(maxMinutes: maxMinutes)
     } catch {
       throw .invalidPlan(error)
     }

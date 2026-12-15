@@ -49,10 +49,16 @@ internal struct PlanTests {
       task: "T",
       sections: [PlannedSection(label: "A", minutes: 25), PlannedSection(label: "B", minutes: 30)]
     )
-    try plan.validate(stormOrRainCap: 30)
+    try plan.validate(maxMinutes: 30)
     #expect(throws: PlanError.overStormOrRainCap(index: 1, minutes: 30, cap: 25)) {
-      try plan.validate(stormOrRainCap: 25)
+      try plan.validate(maxMinutes: 25)
     }
+  }
+
+  @Test
+  internal func theFixedRulesComeBeforeTheStormOrRainCap() {
+    let plan = Plan(task: "x", sections: [.init(label: "a", minutes: 30), .init(label: "b", minutes: 9)])
+    #expect(throws: PlanError.sectionTooShort(index: 1, minutes: 9)) { try plan.validate(maxMinutes: 25) }
   }
 
   @Test

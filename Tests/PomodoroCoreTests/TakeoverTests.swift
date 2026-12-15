@@ -46,4 +46,29 @@ internal struct TakeoverTests {
     _ = try timeline.finishSection(at: at(1))
     #expect(!timeline.canStartPlan(at: at(1)))
   }
+
+  @Test
+  internal func aPlanOverTheStormOrRainCapLeavesTheAutoStartRunning() throws {
+    var timeline = try working(minutes: 20, autoStarted: true)
+    let before = timeline
+    #expect(throws: TimelineError.invalidPlan(.overStormOrRainCap(index: 0, minutes: 30, cap: 25))) {
+      try timeline.start(.single(label: "Plan", minutes: 30), at: at(1), maxMinutes: 25)
+    }
+    #expect(timeline == before)
+  }
+
+  @Test
+  internal func notIdleComesBeforeTheStormOrRainCap() throws {
+    var timeline = try working()
+    #expect(throws: TimelineError.notIdle) {
+      try timeline.start(.single(label: "Plan", minutes: 30), at: at(1), maxMinutes: 25)
+    }
+  }
+
+  @Test
+  internal func aPlanInsideTheCapStartsWhenIdle() throws {
+    var timeline = Timeline()
+    let events = try timeline.start(.single(label: "Plan", minutes: 25), at: at(0), maxMinutes: 25)
+    #expect(events == [.sectionStarted(label: "Plan", minutes: 25, at: at(0))])
+  }
 }

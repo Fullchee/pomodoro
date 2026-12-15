@@ -19,17 +19,10 @@ extension DaemonService {
         meetingHoldDay: state.timeline.meetingHoldDay
       )
     }
-    // Only a plan that could start otherwise hears about the cap, so "not idle" and fixed rules come first.
-    let cap = state.config.rules.maxSectionMinutes(zone: zone(state))
-    if !autoStarted, state.timeline.canStartPlan(at: clock.now), (try? plan.validate()) != nil {
-      do {
-        try plan.validate(stormOrRainCap: cap)
-      } catch {
-        return .invalidPlan(error)
-      }
-    }
+    // Auto-start already sizes its section to the cap.
+    let cap = autoStarted ? nil : state.config.rules.maxSectionMinutes(zone: zone(state))
     do {
-      let events = try state.timeline.start(plan, at: clock.now, autoStarted: autoStarted)
+      let events = try state.timeline.start(plan, at: clock.now, autoStarted: autoStarted, maxMinutes: cap)
       state.journal.planStarted(task: Status(state.timeline, at: clock.now).section?.task ?? plan.task)
       record(events, autoStarted: autoStarted, in: &state)
       return nil

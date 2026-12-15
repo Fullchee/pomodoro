@@ -47,3 +47,7 @@ _Avoid_: Snooze, overtime
 **Extension allowance**:
 The three **Extensions** each Journal Day allows, Monday to Friday in work hours. Moving the clock back to an earlier Day leaves none.
 _Avoid_: Extension count, extension limit
+
+**Storm or Rain cap**:
+The shorter longest **Work session** allowed on a Day whose newest Check-in is Storm or Rain; a setting, never above 45 minutes. A plan hears about it only when it could start otherwise: not idle and the fixed 10-to-45 rule come first.
+_Avoid_: Zone cap, max minutes
