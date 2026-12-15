@@ -52,7 +52,7 @@ public struct JournalSync: Codable, Equatable, Sendable {
   internal var claims: [NowClaim] = []
   internal var checkIns: [PendingCheckIn] = []
   /// Finished sections from the last 30 days, for `pomo context`.
-  public private(set) var history: [FinishedSection] = []
+  public internal(set) var history: [FinishedSection] = []
   internal var newestCheckIn: LocalCheckIn?
   /// The last time the picker was answered or skipped.
   internal var lastCheckInPrompt: Date?
@@ -74,74 +74,13 @@ public struct JournalSync: Codable, Equatable, Sendable {
     // Every property starts empty.
   }
 
-  private static func capped<Item>(_ items: [Item]) -> [Item] {
+  internal static func capped<Item>(_ items: [Item]) -> [Item] {
     Array(items.suffix(queueLimit))
   }
 
   /// A new plan gets its own id; its sections share it.
   internal mutating func planStarted(task: String) {
     plan = CurrentPlan(id: UUID(), task: task)
-  }
-
-  internal mutating func sectionStarted(label: String, minutes: Int, breakMinutes: Int, autoStarted: Bool, at: Date) {
-    let current = plan ?? CurrentPlan(id: UUID(), task: label)
-    plan = current
-    let section = OpenSection(
-      clientID: UUID(),
-      planID: current.id,
-      task: current.task,
-      label: label,
-      minutes: minutes,
-      breakMinutes: breakMinutes,
-      startedAt: at
-    )
-    open = section
-    let takeoverWindow = Double(Rules.autoStartTakeoverMinutes * TimeUnits.secondsPerMinute)
-    let sendAfter = autoStarted ? at.addingTimeInterval(takeoverWindow) : nil
-    queue(claim(section, endedAt: nil, sendAfter: sendAfter))
-  }
-
-  /// The section goes up as finished, and the shared timeline hears when it ended.
-  internal mutating func sectionEnded(outcome: SectionOutcome, at: Date) {
-    guard let section = open else {
-      return
-    }
-    open = nil
-    let finished = FinishedSection(
-      clientID: section.clientID,
-      planID: section.planID,
-      task: section.task,
-      label: section.label,
-      plannedMinutes: section.minutes,
-      startedAt: section.startedAt,
-      endedAt: max(at, section.startedAt),
-      outcome: outcome
-    )
-    sections = Self.capped(sections + [finished])
-    history = (history + [finished]).filter { at.timeIntervalSince($0.startedAt) <= Self.historyLength }
-    queue(claim(section, endedAt: finished.endedAt, sendAfter: nil))
-    if outcome == .rested { log("rested", detail: section.label, at: at) }
-  }
-
-  /// The section goes up under the label it ends with.
-  internal mutating func relabelOpenSection(_ label: String) {
-    guard let section = open else {
-      return
-    }
-    open?.label = label
-    for index in claims.indices where claims[index].clientID == section.clientID {
-      claims[index].label = label
-    }
-  }
-
-  /// A plan took over an auto-started section: that section never happened, and its claim never went out.
-  internal mutating func openSectionReplaced(at: Date) {
-    guard let section = open else {
-      return
-    }
-    open = nil
-    claims.removeAll { $0.clientID == section.clientID }
-    log("auto-start-replaced", detail: section.label, at: at)
   }
 
   /// A new boot restarts the timeline idle, so a section open in the last boot can't end.
@@ -215,17 +154,6 @@ public struct JournalSync: Codable, Equatable, Sendable {
     log("extended", detail: "\(label) +\(Rules.extensionMinutes) min", at: at)
   }
 
-  /// The open section runs longer, so the shared timeline hears its new length.
-  internal mutating func openSectionExtended(minutes: Int, breakMinutes: Int) {
-    guard var section = open else {
-      return
-    }
-    section.minutes = minutes
-    section.breakMinutes = breakMinutes
-    open = section
-    queue(claim(section, endedAt: nil, sendAfter: nil))
-  }
-
   /// The zone of the newest Check-in this Mac took on that Day.
   internal func zone(on day: String) -> CheckInZone? {
     guard let newest = newestCheckIn, JournalDay.of(newest.at) == day else {
@@ -280,29 +208,8 @@ public struct JournalSync: Codable, Equatable, Sendable {
     }
   }
 
-  private func claim(_ section: OpenSection, endedAt: Date?, sendAfter: Date?) -> NowClaim {
-    NowClaim(
-      clientID: section.clientID,
-      label: section.label,
-      plannedMinutes: section.minutes,
-      breakMinutes: section.breakMinutes,
-      startedAt: section.startedAt,
-      endedAt: endedAt,
-      sendAfter: sendAfter
-    )
-  }
-
   /// The latest edit of a section replaces one still waiting, and goes to the back so edits stay in order.
   private mutating func queue(_ edit: SectionEdit) {
     edits = Self.capped(edits.filter { $0.clientID != edit.clientID } + [edit])
-  }
-
-  /// A newer claim for the same section replaces one still waiting: the server only needs the latest.
-  private mutating func queue(_ claim: NowClaim) {
-    if let index = claims.firstIndex(where: { $0.clientID == claim.clientID }) {
-      claims[index] = claim
-    } else {
-      claims = Self.capped(claims + [claim])
-    }
   }
 }
