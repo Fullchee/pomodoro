@@ -3,7 +3,6 @@ public enum DaemonError: Error, Codable, Equatable, Sendable, CustomStringConver
   case badRequest(String)
   case checkInNotDue
   case configLost
-  case emptyBusyAccount
   case emptyIntention
   case emptyMeetingPattern
   case emptyPassword
@@ -74,9 +73,6 @@ public enum DaemonError: Error, Codable, Equatable, Sendable, CustomStringConver
 
     case .emptyIntention:
       "An intention can't be empty."
-
-    case .emptyBusyAccount:
-      "A Busy account can't be empty. Pass no accounts to count every calendar."
 
     case .emptyMeetingPattern:
       "A Meeting pattern can't be empty. Pass no patterns to turn the Meeting hold off."

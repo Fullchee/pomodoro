@@ -18,7 +18,6 @@ extension DaemonService {
     }
     state.config.journal = journal
     state.journalRetryAt = nil
-    state.busyCheckedAt = nil
     saveConfig(state.config)
     log(.journalSet)
     return .ok
@@ -36,26 +35,7 @@ extension DaemonService {
     state.config.meetingPatterns = trimmed
     saveConfig(state.config)
     log(.meetingPatternsSet(trimmed))
-    return settings(state.config)
-  }
-
-  /// Trimmed, so a stray space can't name an account that never matches.
-  internal func setBusyAccounts(_ accounts: [String], password: String, in state: inout State) -> DaemonResponse {
-    if let refusal = checkPassword(password, in: &state) {
-      return .failure(refusal)
-    }
-    let trimmed = accounts.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-    if trimmed.contains(where: \.isEmpty) {
-      return .failure(.emptyBusyAccount)
-    }
-    state.config.busyAccounts = trimmed
-    saveConfig(state.config)
-    log(.busyAccountsSet(trimmed))
-    return settings(state.config)
-  }
-
-  internal func settings(_ config: DaemonConfig) -> DaemonResponse {
-    .settings(config.rules, meetingPatterns: config.meetingPatterns, busyAccounts: config.busyAccounts)
+    return .settings(state.config.rules, meetingPatterns: trimmed)
   }
 
   internal func changeSetting(
@@ -71,7 +51,7 @@ extension DaemonService {
     }
     saveConfig(state.config)
     log(.settingChanged(name: name, value: value))
-    return settings(state.config)
+    return .settings(state.config.rules, meetingPatterns: state.config.meetingPatterns)
   }
 
   internal func setPassword(current: String?, new: String, in state: inout State) -> DaemonResponse {

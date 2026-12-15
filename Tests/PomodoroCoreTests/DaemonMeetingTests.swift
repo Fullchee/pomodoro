@@ -31,7 +31,8 @@ internal struct DaemonMeetingTests {
       isAllDay: false,
       showsAsFree: showsAsFree,
       isDeclined: isDeclined,
-      isCanceled: false
+      isCanceled: false,
+      account: kWorkAccount,
     )
     return Activity(idleSeconds: Activity.quiet.idleSeconds, call: call, events: [event])
   }
@@ -69,9 +70,7 @@ internal struct DaemonMeetingTests {
   @Test
   internal func anEmptyListTurnsTheMeetingHoldOff() async throws {
     let daemon = try await withPatterns()
-    #expect(
-      await daemon.cli(.setMeetingPatterns([], password: "holder"))
-        == .settings(Rules(), meetingPatterns: [], busyAccounts: []))
+    #expect(await daemon.cli(.setMeetingPatterns([], password: "holder")) == .settings(Rules(), meetingPatterns: []))
     await runOut(daemon)
     let status = await daemon.poll(inEvent(daemon, title: "Sprint planning"))
     #expect(status?.phase == .onBreak)
@@ -81,8 +80,7 @@ internal struct DaemonMeetingTests {
   @Test
   internal func patternsAreTrimmedAndShownInTheSettings() async throws {
     let daemon = try await withPatterns(["  Sprint planning ", "1:1"])
-    #expect(
-      await daemon.cli(.settings) == .settings(Rules(), meetingPatterns: ["Sprint planning", "1:1"], busyAccounts: []))
+    #expect(await daemon.cli(.settings) == .settings(Rules(), meetingPatterns: ["Sprint planning", "1:1"]))
     #expect(try daemon.store.loadConfig()?.meetingPatterns == ["Sprint planning", "1:1"])
     #expect(daemon.log.all.contains(.meetingPatternsSet(["Sprint planning", "1:1"])))
   }
@@ -92,7 +90,7 @@ internal struct DaemonMeetingTests {
     let daemon = try await withPatterns()
     #expect(
       await daemon.cli(.setMeetingPatterns(["Sprint", " "], password: "holder")) == .failure(.emptyMeetingPattern))
-    #expect(await daemon.cli(.settings) == .settings(Rules(), meetingPatterns: ["sprint planning"], busyAccounts: []))
+    #expect(await daemon.cli(.settings) == .settings(Rules(), meetingPatterns: ["sprint planning"]))
   }
 
   @Test
@@ -102,7 +100,7 @@ internal struct DaemonMeetingTests {
       #expect(await daemon.cli(.setMeetingPatterns([""], password: "guess")) == .failure(.wrongPassword))
     }
     #expect(daemon.log.tampers == [.wrongPassword(times: 3)])
-    #expect(await daemon.cli(.settings) == .settings(Rules(), meetingPatterns: ["sprint planning"], busyAccounts: []))
+    #expect(await daemon.cli(.settings) == .settings(Rules(), meetingPatterns: ["sprint planning"]))
   }
 
   @Test

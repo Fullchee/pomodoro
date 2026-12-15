@@ -15,6 +15,26 @@ internal struct BusyTimesTests {
   )
 
   @Test
+  internal func keepsOnlyBusyEvents() {
+    let meeting = CalendarEvent(
+      title: "Standup",
+      start: minutes(60),
+      end: minutes(90),
+      isAllDay: false,
+      showsAsFree: false,
+      isDeclined: false,
+      isCanceled: false,
+      account: kWorkAccount
+    )
+    var personal = meeting
+    personal.account = "me@gmail.com"
+    let late = BusyInterval(start: minutes(60), end: minutes(90))
+    #expect(
+      BusyTimes(day: "2027-01-15", events: [meeting, personal])
+        == BusyTimes(day: "2027-01-15", source: .ok, busy: [late]))
+  }
+
+  @Test
   internal func noEventNowRunsTheBase() {
     #expect(busy.autoStartMinutes(at: kMorning, base: 25, gapMinutes: 5) == 25)
   }

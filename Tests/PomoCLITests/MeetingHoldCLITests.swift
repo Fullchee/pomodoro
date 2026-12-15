@@ -13,14 +13,13 @@ internal struct MeetingHoldCLITests {
     terminal.type("holder")
     #expect(await terminal.run("settings", "set-meeting-patterns", "Sprint planning", "1:1") == 0)
     #expect(await terminal.run("settings") == 0)
-    #expect(terminal.out.contains("meetingPatterns = \"Sprint planning\", \"1:1\""))
+    #expect(terminal.out.hasSuffix("meetingPatterns = \"Sprint planning\", \"1:1\""))
     #expect(await terminal.run("settings", "--json") == 0)
     #expect(terminal.out.contains("\"meetingPatterns\" : ["))
-    #expect(terminal.out.contains("\"busyAccounts\" : ["))
     #expect(try JSONDecoder().decode(Rules.self, from: Data(terminal.out.utf8)) == Rules())
     terminal.type("holder")
     #expect(await terminal.run("settings", "set-meeting-patterns") == 0)
-    #expect(terminal.out.contains("meetingPatterns = none"))
+    #expect(terminal.out.hasSuffix("meetingPatterns = none"))
   }
 
   @Test

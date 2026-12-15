@@ -8,8 +8,8 @@ internal enum Output {
     case .status(let status):
       json(status)
 
-    case .settings(let rules, let patterns, let accounts):
-      json(SettingsJSON(rules: rules, meetingPatterns: patterns, busyAccounts: accounts))
+    case .settings(let rules, let patterns):
+      json(SettingsJSON(rules: rules, meetingPatterns: patterns))
 
     case .context(let context):
       json(context)
@@ -41,13 +41,13 @@ internal enum Output {
     case .status(let status):
       text(status)
 
-    case .settings(let rules, let patterns, let accounts):
+    case .settings(let rules, let patterns):
       (Rules.settingNames.map { name in
         guard let value = rules.value(of: name) else {
           preconditionFailure("settingNames lists only names value(of:) knows")
         }
         return "\(name) = \(value)"
-      } + ["meetingPatterns = \(quotedList(patterns))", "busyAccounts = \(quotedList(accounts))"])
+      } + ["meetingPatterns = \(patternsText(patterns))"])
       .joined(separator: "\n")
 
     case .context(let context):
@@ -83,7 +83,7 @@ internal enum Output {
     }
   }
 
-  private static func quotedList(_ patterns: [String]) -> String {
+  private static func patternsText(_ patterns: [String]) -> String {
     patterns.isEmpty ? "none" : patterns.map { "\"\($0)\"" }.joined(separator: ", ")
   }
 
@@ -134,7 +134,7 @@ internal enum Output {
     let actual = context.history.map(\.actualMinutes).reduce(0, +)
     let held =
       context.meetingPatterns.isEmpty
-      ? "" : "Held meetings: titles containing \(quotedList(context.meetingPatterns)).\n"
+      ? "" : "Held meetings: titles containing \(patternsText(context.meetingPatterns)).\n"
     return """
       \(text(context.status))
       Day \(context.day). Busy (Toronto): \(busy)\(calendar)

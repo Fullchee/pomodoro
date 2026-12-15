@@ -3,27 +3,15 @@ import Testing
 
 @testable import PomodoroCore
 
-internal let kBusyPath = "/api/plan/busy/mac"
-
 internal let kUploadPath = "/api/pomodoro/mac"
-
-internal let kEmptyCalendar = #"{"status":"ok","busy":[]}"#
-
-private let kOKStatus = 200
 
 private let kSectionMinutes = 10
 
 private let kSectionSeconds: Int64 = 600
 
-/// A daemon with the Journal set up and an empty calendar.
+/// A daemon with the Journal set up.
 internal func syncing() async throws -> Harness {
-  try await syncing(busy: kEmptyCalendar)
-}
-
-/// A daemon with the Journal set up and the calendar answering `busy`.
-internal func syncing(busy: String) async throws -> Harness {
   let daemon = try Harness()
-  daemon.http.route(kBusyPath, status: kOKStatus, body: busy)
   _ = await daemon.cli(.setPassword(current: nil, new: "holder"))
   #expect(await daemon.cli(.setJournal(kJournalConfig, password: "holder")) == .ok)
   return daemon

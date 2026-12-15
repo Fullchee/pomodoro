@@ -24,6 +24,7 @@ public struct CalendarEvent: Equatable, Sendable {
   /// Whether the event keeps the user away from a section.
   public var isBusy: Bool {
     !isAllDay && !showsAsFree && !isDeclined && !isCanceled && start < end
+      && account.lowercased().hasSuffix(Rules.busyAccountDomain)
   }
 
   /// Creates an event from what EventKit reports.
@@ -35,8 +36,8 @@ public struct CalendarEvent: Equatable, Sendable {
     showsAsFree: Bool,
     isDeclined: Bool,
     isCanceled: Bool,
-    id: String = "",
-    account: String = ""
+    account: String,
+    id: String = ""
   ) {
     self.id = id
     self.title = title

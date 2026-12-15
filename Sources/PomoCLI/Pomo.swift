@@ -48,8 +48,6 @@ public enum Pomo {
       settings set-journal                   Set the Journal URL and Access service token (asks for the password)
       settings set-meeting-patterns ["..."]  Hold one break a day for events whose title contains one; none turns \
     it off (asks for the password)
-      settings set-busy-accounts ["..."]     Only these Mac Calendar accounts count as busy; none counts every \
-    calendar (asks for the password)
       uninstall                              Ask the daemon to allow `just uninstall` (asks for the password)
     """
 
@@ -117,9 +115,6 @@ public enum Pomo {
 
     case .setMeetingPatterns(let patterns):
       return .setMeetingPatterns(patterns, password: try password("Settings password: ", io: io))
-
-    case .setBusyAccounts(let accounts):
-      return .setBusyAccounts(accounts, password: try password("Settings password: ", io: io))
     }
   }
 

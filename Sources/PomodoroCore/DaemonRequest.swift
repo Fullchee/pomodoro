@@ -24,8 +24,6 @@ public enum DaemonRequest: Codable, Equatable, Sendable {
   /// Adds a section to today's Day timeline, or changes one from any device. Answers with `today`.
   case saveSection(DaySection)
   case setAlerts(AlertConfig, password: String)
-  /// Replaces the Busy accounts; an empty list counts every calendar again.
-  case setBusyAccounts([String], password: String)
   /// Labels the next section from the break lock or while idle, or renames the running one.
   ///
   /// Ends a break whose time is up.
@@ -48,8 +46,7 @@ public enum DaemonRequest: Codable, Equatable, Sendable {
   /// Requests the settings password guards, or would set it.
   internal var changesSettings: Bool {
     switch self {
-    case .changeSetting, .setPassword, .setAlerts, .authorizeUninstall, .setJournal, .setMeetingPatterns,
-      .setBusyAccounts:
+    case .changeSetting, .setPassword, .setAlerts, .authorizeUninstall, .setJournal, .setMeetingPatterns:
       true
 
     default:

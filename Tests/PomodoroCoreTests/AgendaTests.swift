@@ -22,6 +22,7 @@ internal struct AgendaTests {
       showsAsFree: false,
       isDeclined: false,
       isCanceled: false,
+      account: kWorkAccount,
     )
     change(&event)
     return event

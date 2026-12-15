@@ -240,7 +240,7 @@ public struct JournalSync: Codable, Equatable, Sendable {
       // An edit changed again while this one was out stays for the next pass.
       edits.removeAll(where: sent.contains)
 
-    case .busy, .day:
+    case .day:
       break
     }
   }

@@ -2,7 +2,6 @@ import Foundation
 
 /// One HTTP call to the Journal Worker.
 internal enum JournalCall: Equatable, Sendable {
-  case busy(day: String)
   case checkIn(PendingCheckIn)
   case claim(NowClaim)
   /// Every device's sections on one Day, for the Break lock's Day timeline.
@@ -26,13 +25,6 @@ internal enum JournalCall: Equatable, Sendable {
     } catch {
       preconditionFailure("Every body is plain strings, numbers and dates, so encoding can't fail: \(error)")
     }
-  }
-
-  internal static func decodeBusy(_ data: Data, day: String) -> BusyTimes? {
-    guard let answer = try? journalDecoder().decode(BusyAnswer.self, from: data),
-      let source = BusyTimes.Source(rawValue: answer.status), ![.unknown, .notSetUp].contains(source)
-    else { return nil }
-    return BusyTimes(day: day, source: source, busy: answer.busy)
   }
 
   /// nil when the answer is unreadable or for another Day.
@@ -98,9 +90,6 @@ internal enum JournalCall: Equatable, Sendable {
     case .edits(let edits):
       let body = WireEdits(edits, device: config.device)
       return config.request("POST", "api/pomodoro/sections/mac", query: [], body: Self.encode(body))
-
-    case .busy(let day):
-      return config.request("GET", "api/plan/busy/mac", query: [URLQueryItem(name: "day", value: day)], body: nil)
 
     case .day(let day):
       return config.request("GET", "api/pomodoro/day/mac", query: [URLQueryItem(name: "day", value: day)], body: nil)
