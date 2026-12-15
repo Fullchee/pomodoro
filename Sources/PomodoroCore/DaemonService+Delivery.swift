@@ -3,7 +3,7 @@ import Synchronization
 
 extension DaemonService {
   internal func deliverAlerts() async {
-    let (pending, config) = state.withLock { state in
+    let (pending, config) = mutate { state in
       defer { state.outbox = [] }
       return (state.outbox, state.config.alerts)
     }
@@ -23,7 +23,7 @@ extension DaemonService {
         break
       }
     }
-    state.withLock { state in
+    mutate { state in
       state.outbox = Array((retry + state.outbox).suffix(Self.outboxLimit))
       for succeeded in pingResults {
         if let blocked = state.pings.result(succeeded: succeeded, online: host.online) { tamper(blocked, in: &state) }
@@ -55,7 +55,7 @@ extension DaemonService {
   ///
   /// A call with no answer, or a 401, 403 or 5xx, stops the pass and backs off.
   internal func syncJournal() async {
-    let pass: (calls: [JournalCall], config: JournalConfig)? = state.withLock { state in
+    let pass: (calls: [JournalCall], config: JournalConfig)? = mutate { state in
       let now = clock.now
       guard let config = state.config.journal, state.journalRetryAt.map({ now >= $0 }) ?? true else {
         return nil
@@ -75,7 +75,7 @@ extension DaemonService {
     }
     for call in pass.calls {
       let response = await fetch(call.request(pass.config))
-      let keepGoing = state.withLock { state in
+      let keepGoing = mutate { state in
         finished(call, response, in: &state)
       }
       if !keepGoing {
@@ -96,7 +96,6 @@ extension DaemonService {
     }
     if result == .rejected { log(.journalRefused("\(call) refused with 400")) }
     state.journal.finished(call, result)
-    saveJournal(state)
     guard result == .retry else {
       return true
     }

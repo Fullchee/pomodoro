@@ -16,7 +16,6 @@ extension DaemonService {
         )
       )
       state.journal.log("tamper-\(found.slug)", detail: found.summary, at: host.wallClock)
-      saveJournal(state)
     }
     do {
       try tamperLog?.append(

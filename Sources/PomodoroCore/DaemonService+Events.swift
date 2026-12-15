@@ -22,8 +22,6 @@ extension DaemonService {
       if case .breakStarted = event, state.apps.isEmpty, host.userLoggedIn { tamper(.appGoneDuringBreak, in: &state) }
       state.journal.record(event, autoStarted: autoStarted, call: freshActivity(state)?.report.call, wall: wall)
     }
-    saveTimeline(state)
-    saveJournal(state)
   }
 
   /// Monotonic instants become wall-clock ones for the Journal, measured back from now.

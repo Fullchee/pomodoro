@@ -86,7 +86,7 @@ public final class DaemonService: Sendable {
     if config.password != nil, !store.passwordWasSet {
       markPasswordSet()
     }
-    state.withLock { state in
+    mutate { state in
       if state.configLost {
         tamper(.configLost, in: &state)
       }
@@ -94,18 +94,17 @@ public final class DaemonService: Sendable {
     guard let earlierBoot else {
       return
     }
-    state.withLock { state in
+    mutate { state in
       state.journal.forgetOpenSection()
       if case .onBreak = earlierBoot.timeline.state { tamper(.restartDuringBreak, in: &state) }
-      // Replaces the earlier boot's file, so another restart in this boot doesn't report trigger 5 again.
-      saveTimeline(state)
-      saveJournal(state)
     }
+    // Replaces the earlier boot's file, so another restart in this boot doesn't report trigger 5 again.
+    state.withLock { saveTimeline($0) }
   }
 
   /// Called every second: passes deadlines with no client connected, auto-starts, and watches for tampering.
   public func tick() {
-    state.withLock { state in
+    mutate { state in
       catchUp(&state)
       autoStart(&state)
       let now = clock.now
@@ -124,7 +123,7 @@ public final class DaemonService: Sendable {
 
   /// Answers one request from the given connection.
   public func handle(_ request: DaemonRequest, from connection: ConnectionID) -> DaemonResponse {
-    state.withLock { state in
+    mutate { state in
       if case .attachApp(let activity) = request {
         state.apps.insert(connection)
         state.activity = (activity, clock.now)
@@ -138,7 +137,7 @@ public final class DaemonService: Sendable {
   ///
   /// If it was the app and a break is on, the lock is gone: trigger 1.
   public func disconnected(_ connection: ConnectionID) {
-    state.withLock { state in
+    mutate { state in
       catchUp(&state)
       guard state.apps.remove(connection) != nil, case .onBreak = state.timeline.state else {
         return
@@ -195,10 +194,8 @@ public final class DaemonService: Sendable {
     state.lastTotalSleep = totalSleep
     let activity = freshActivity(state)
     let inCall = activity?.report.call.isCall ?? false
-    let before = state.timeline
     var events: [TimelineEvent]
-    let didSleep = slept >= Self.minimumSleep
-    if didSleep {
+    if slept >= Self.minimumSleep {
       events = state.timeline.systemSlept(from: now - slept, to: now)
       state.pings.wokeUp()
     } else {
@@ -217,11 +214,6 @@ public final class DaemonService: Sendable {
       log(.callHeld(activity.report.call))
     }
     record(events, autoStarted: false, in: &state)
-    // A restart replays sleep since the saved total, so an unsaved short sleep would join the next one.
-    // A meeting outlasting a call uses today's Meeting hold with no event, and a restart must not give it back.
-    if events.isEmpty, didSleep || state.timeline != before {
-      saveTimeline(state)
-    }
   }
 
   /// Starts the waiting intention as a section; with none, `status` asks for one on the lock.
@@ -253,7 +245,25 @@ public final class DaemonService: Sendable {
     state.journal.zone(on: JournalDay.of(host.wallClock))
   }
 
-  internal func saveTimeline(_ state: State) {
+  /// Runs `body` under the lock; the timeline and the Journal queue it changed are on disk before the lock opens.
+  internal func mutate<Result>(_ body: (inout State) -> Result) -> Result {
+    state.withLock { state in
+      let timeline = state.timeline
+      let journal = state.journal
+      let totalSleep = state.lastTotalSleep
+      let result = body(&state)
+      // A restart replays sleep since the saved total, so an unsaved sleep would join the next one.
+      if state.timeline != timeline || state.lastTotalSleep - totalSleep >= Self.minimumSleep {
+        saveTimeline(state)
+      }
+      if state.journal != journal {
+        saveJournal(state)
+      }
+      return result
+    }
+  }
+
+  private func saveTimeline(_ state: State) {
     let saved = SavedTimeline(
       bootSession: bootSession,
       totalSleepNanoseconds: state.lastTotalSleep.nanoseconds,
@@ -266,7 +276,7 @@ public final class DaemonService: Sendable {
     }
   }
 
-  internal func saveJournal(_ state: State) {
+  private func saveJournal(_ state: State) {
     do {
       try store.save(state.journal)
     } catch {

@@ -76,7 +76,6 @@ extension DaemonService {
       return .failure(.checkInNotDue)
     }
     state.journal.checkIn(score: score, doing: rest.section.label, at: host.wallClock)
-    saveJournal(state)
     return .status(status(state))
   }
 
@@ -147,7 +146,6 @@ extension DaemonService {
       return .failure(.checkInNotDue)
     }
     state.journal.skipCheckIn(at: host.wallClock)
-    saveJournal(state)
     return .status(status(state))
   }
 
@@ -189,20 +187,17 @@ extension DaemonService {
     }
     state.journal.save(section)
     state.journalDay.edited(.saved(section, planID: nil))
-    saveJournal(state)
     return .today(today(state))
   }
 
   internal func deleteSection(clientID: String, in state: inout State) -> DaemonResponse {
     state.journal.delete(clientID: clientID)
     state.journalDay.edited(.deleted(clientID: clientID))
-    saveJournal(state)
     return .today(today(state))
   }
 
   internal func standupNote(_ text: String, in state: inout State) -> DaemonResponse {
     state.journal.standupNote(text, at: host.wallClock)
-    saveJournal(state)
     return .ok
   }
 
