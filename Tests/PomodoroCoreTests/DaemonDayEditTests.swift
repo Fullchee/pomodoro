@@ -81,23 +81,4 @@ internal struct DaemonDayEditTests {
     let uploaded = try bodies(daemon.http, kUploadPath).flatMap { ($0["sections"] as? [[String: Any]]) ?? [] }
     #expect(uploaded.isEmpty)
   }
-
-  @Test
-  internal func aSectionMustHaveALabelAndFitInTodaysPast() async throws {
-    let daemon = try await syncing()
-    await onBreak(daemon)
-    let cases = [
-      DaySection.added(task: "", label: "  ", startedAt: minutes(-30), endedAt: minutes(-15)),
-      DaySection.added(task: "", label: "Later", startedAt: minutes(-5), endedAt: minutes(30)),
-      DaySection.added(task: "", label: "Yesterday", startedAt: minutes(-240), endedAt: minutes(-200)),
-      DaySection.added(task: "", label: "Backwards", startedAt: minutes(-15), endedAt: minutes(-30)),
-    ]
-    for section in cases {
-      guard case .failure(.invalidSection) = await daemon.app(.saveSection(section)) else {
-        Issue.record("\(section.label) was saved")
-        continue
-      }
-    }
-    #expect(await today(daemon).map(\.label) == ["Code"])
-  }
 }

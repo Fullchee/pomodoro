@@ -165,27 +165,16 @@ extension DaemonService {
 
   /// Only today's sections are drawn, and only time already past can hold work.
   internal func saveSection(_ raw: DaySection, in state: inout State) -> DaemonResponse {
-    var section = raw
-    section.label = raw.label.trimmingCharacters(in: .whitespacesAndNewlines)
-    section.task = raw.task.trimmingCharacters(in: .whitespacesAndNewlines)
-    let now = host.wallClock
-    if section.label.isEmpty {
-      return .failure(.invalidSection("it needs a label."))
+    do {
+      state.journalDay.edited(try state.journal.save(raw, now: host.wallClock))
+    } catch {
+      return .failure(error)
     }
-    if section.endedAt <= section.startedAt {
-      return .failure(.invalidSection("it must end after it starts."))
-    }
-    if JournalDay.of(section.startedAt) != JournalDay.of(now) || section.endedAt > now {
-      return .failure(.invalidSection("it must start today and end by now."))
-    }
-    state.journal.save(section)
-    state.journalDay.edited(.saved(section, planID: nil))
     return .today(today(state))
   }
 
   internal func deleteSection(clientID: String, in state: inout State) -> DaemonResponse {
-    state.journal.delete(clientID: clientID)
-    state.journalDay.edited(.deleted(clientID: clientID))
+    state.journalDay.edited(state.journal.delete(clientID: clientID))
     return .today(today(state))
   }
 

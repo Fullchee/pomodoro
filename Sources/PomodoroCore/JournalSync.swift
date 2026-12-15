@@ -104,19 +104,36 @@ public struct JournalSync: Codable, Equatable, Sendable {
     log("standup-note", detail: note, at: at)
   }
 
-  /// A section saved on the Day timeline: this Mac's copies change with it, and the Journal hears on the next pass.
-  internal mutating func save(_ section: DaySection) {
+  /// A section saved on the Day timeline, trimmed: this Mac's copies change with it, and the Journal hears next pass.
+  ///
+  /// It needs a label, must end after it starts, and must start on `now`'s Journal Day and end by `now`.
+  /// Returns the queued edit, so the Day timeline shows the same edit the Journal gets.
+  internal mutating func save(_ raw: DaySection, now: Date) throws(DaemonError) -> SectionEdit {
+    var section = raw
+    section.label = raw.label.trimmingCharacters(in: .whitespacesAndNewlines)
+    section.task = raw.task.trimmingCharacters(in: .whitespacesAndNewlines)
+    if section.label.isEmpty {
+      throw .invalidSection("it needs a label.")
+    }
+    if section.endedAt <= section.startedAt {
+      throw .invalidSection("it must end after it starts.")
+    }
+    if JournalDay.of(section.startedAt) != JournalDay.of(now) || section.endedAt > now {
+      throw .invalidSection("it must start today and end by now.")
+    }
     let own = (history + sections).first { $0.clientID.wireID == section.clientID }
     history = history.map { $0.clientID.wireID == section.clientID ? $0.edited(section) : $0 }
     sections = sections.map { $0.clientID.wireID == section.clientID ? $0.edited(section) : $0 }
-    queue(.saved(section, planID: own?.planID))
+    return queue(.saved(section, planID: own?.planID))
   }
 
   /// A section deleted on the Day timeline; one not yet uploaded never goes up.
-  internal mutating func delete(clientID: String) {
+  ///
+  /// Returns the queued edit.
+  internal mutating func delete(clientID: String) -> SectionEdit {
     history.removeAll { $0.clientID.wireID == clientID }
     sections.removeAll { $0.clientID.wireID == clientID }
-    queue(.deleted(clientID: clientID))
+    return queue(.deleted(clientID: clientID))
   }
 
   /// The picker shows at most once per interval, answered or skipped.
@@ -198,7 +215,8 @@ public struct JournalSync: Codable, Equatable, Sendable {
   }
 
   /// The latest edit of a section replaces one still waiting, and goes to the back so edits stay in order.
-  private mutating func queue(_ edit: SectionEdit) {
+  private mutating func queue(_ edit: SectionEdit) -> SectionEdit {
     edits = Self.capped(edits.filter { $0.clientID != edit.clientID } + [edit])
+    return edit
   }
 }

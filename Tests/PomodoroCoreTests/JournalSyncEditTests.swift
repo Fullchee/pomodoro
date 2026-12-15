@@ -26,15 +26,54 @@ internal struct JournalSyncEditTests {
   }
 
   @Test
-  internal func anEditChangedWhileSendingStaysForTheNextPass() {
+  internal func anEditChangedWhileSendingStaysForTheNextPass() throws {
     var sync = JournalSync()
     var code = section("Code", at: 0)
-    sync.save(code)
-    let sent = sync.due(at: kMorning)
+    _ = try sync.save(code, now: minutes(60))
+    let sent = sync.due(at: minutes(60))
     code.label = "Review"
-    sync.save(code)
+    _ = try sync.save(code, now: minutes(60))
     for call in sent { sync.finished(call, .sent) }
     #expect(sync.edits == [.saved(code, planID: nil)])
+  }
+
+  @Test
+  internal func aSavedSectionIsTrimmedAndTheQueuedEditIsReturned() throws {
+    var sync = started()
+    record(.sectionEnded(label: "", outcome: .done, at: at(20)), in: &sync)
+    var own = try #require(sync.history.first.map(DaySection.init))
+    own.label = "  Review "
+    own.task = " PR\n"
+    let edit = try sync.save(own, now: minutes(30))
+    own.label = "Review"
+    own.task = "PR"
+    #expect(edit == .saved(own, planID: sync.history.first?.planID))
+    #expect(sync.edits == [edit])
+    #expect(sync.history.map(\.label) == ["Review"])
+  }
+
+  @Test
+  internal func aSectionMustHaveALabelAndFitInTodaysPast() {
+    let cases = [
+      DaySection.added(task: "", label: "  ", startedAt: minutes(-30), endedAt: minutes(-15)),
+      DaySection.added(task: "", label: "Later", startedAt: minutes(-5), endedAt: minutes(30)),
+      DaySection.added(task: "", label: "Yesterday", startedAt: minutes(-240), endedAt: minutes(-200)),
+      DaySection.added(task: "", label: "Backwards", startedAt: minutes(-15), endedAt: minutes(-30)),
+    ]
+    var sync = JournalSync()
+    for section in cases {
+      #expect(throws: DaemonError.self, "\(section.label) was saved") {
+        try sync.save(section, now: kMorning)
+      }
+    }
+    #expect(sync.edits.isEmpty)
+  }
+
+  @Test
+  internal func aDeleteReturnsTheQueuedEdit() {
+    var sync = JournalSync()
+    #expect(sync.delete(clientID: "phone-1") == .deleted(clientID: "phone-1"))
+    #expect(sync.edits == [.deleted(clientID: "phone-1")])
   }
 
   @Test
