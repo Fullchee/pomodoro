@@ -39,7 +39,7 @@ internal struct DaemonJournalSyncTests {
     daemon.http.goOffline(true)
     _ = await daemon.cli(.start(minutes: 10, label: "Code"))
     await daemon.service.deliver()
-    // The busy read goes first and fails, so the pass stops there.
+    // The claim goes first and fails, so the pass stops there.
     #expect(daemon.http.requests.count == 1)
     await daemon.service.deliver()
     #expect(daemon.http.requests.count == 1)
@@ -48,7 +48,7 @@ internal struct DaemonJournalSyncTests {
     daemon.http.goOffline(false)
     daemon.fakeClock.advance(by: DaemonService.journalRetry)
     await daemon.service.deliver()
-    #expect(daemon.http.requests(to: kNowPath).count == 1)
+    #expect(daemon.http.requests(to: kNowPath).count == 2)
     #expect(try daemon.store.loadJournal()?.claims.isEmpty == true)
   }
 

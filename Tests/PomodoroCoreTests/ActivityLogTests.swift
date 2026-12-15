@@ -54,7 +54,6 @@ internal struct ActivityLogTests {
     ),
     (.meetingPatternsSet(["Sprint planning", "1:1"]), "Meeting patterns set: \"Sprint planning\", \"1:1\"."),
     (.meetingPatternsSet([]), "Meeting patterns set: none."),
-    (.busyAccountsSet(["work@example.com"]), "Busy accounts set: \"work@example.com\"."),
     (.timeline(.intentionSet("Ship it", at: kStart)), "Intention set: \"Ship it\"."),
     (.timeline(.intentionSet("Ship\nit", at: kStart)), "Intention set: \"Ship / it\"."),
     (.timeline(.relabeled(from: "A", to: "B", at: kStart)), "Section renamed from \"A\" to \"B\"."),

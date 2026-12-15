@@ -106,34 +106,4 @@ internal struct JournalCallTests {
     #expect(body["zone"] == nil)
     #expect(body["clientId"] as? String == "6f9619ff-8b86-d011-b42d-00c04fc964ff")
   }
-
-  @Test
-  internal func busyIsAGetForTheDay() {
-    let request = JournalCall.busy(day: "2027-01-15").request(kJournalConfig)
-    #expect(request.httpMethod == "GET")
-    #expect(request.httpBody == nil)
-    #expect(request.url?.query() == "day=2027-01-15")
-  }
-
-  @Test
-  internal func decodesBusyWithMilliseconds() {
-    let body = #"{"status":"ok","busy":[{"start":"2027-01-15T15:00:00.000Z","end":"2027-01-15T16:00:00Z"}]}"#
-    let busy = JournalCall.decodeBusy(Data(body.utf8), day: "2027-01-15")
-    #expect(busy?.source == .ok)
-    #expect(busy?.busy == [BusyInterval(start: minutes(420), end: minutes(480))])
-  }
-
-  @Test(arguments: [("not-connected", BusyTimes.Source.notConnected), ("unreachable", .unreachable)])
-  internal func decodesCalendarTrouble(status: String, source: BusyTimes.Source) {
-    let busy = JournalCall.decodeBusy(Data(#"{"status":"\#(status)"}"#.utf8), day: "d")
-    #expect(busy == BusyTimes(day: "d", source: source))
-  }
-
-  @Test(arguments: [
-    #"{"status":"unknown"}"#, #"{"status":"not-set-up"}"#, #"{"status":"weird"}"#, "<html>",
-    #"{"status":"ok","busy":[{"start":"soon","end":"x"}]}"#,
-  ])
-  internal func garbageIsNotBusyTimes(body: String) {
-    #expect(JournalCall.decodeBusy(Data(body.utf8), day: "d") == nil)
-  }
 }

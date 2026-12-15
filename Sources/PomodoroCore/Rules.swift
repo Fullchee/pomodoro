@@ -26,6 +26,8 @@ public struct Rules: Codable, Equatable, Sendable {
   ///
   /// A setting could raise it, and a meeting that skips the break is the impulse the app exists to stop.
   public static let meetingHoldCapMinutes = 30
+  /// Only events in a Mac Calendar account whose name ends in this count as busy: work meetings, not personal plans.
+  public static let busyAccountDomain = "@citylitics.com"
 
   /// Minutes left when the first warning shows.
   public var warningMinutes = 5

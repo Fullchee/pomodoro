@@ -78,15 +78,6 @@ public enum Display {
     case .ok:
       nil
 
-    case .notSetUp:
-      "Calendar: not set up. Run pomo settings set-journal"
-
-    case .notConnected:
-      "Calendar: not connected. Link Google Calendar in the Journal"
-
-    case .unreachable:
-      "Calendar: unreachable. The Journal or Google Calendar failed to answer"
-
     case .notAllowed:
       "Calendar: not allowed. Turn on Pomodoro in Privacy & Security > Calendars"
 

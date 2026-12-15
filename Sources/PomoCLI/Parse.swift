@@ -81,11 +81,6 @@ private func parseSettings(_ rest: inout [String]) throws(UsageError) -> Command
     rest = []
     return .setMeetingPatterns(patterns)
 
-  case "set-busy-accounts":
-    let accounts = rest
-    rest = []
-    return .setBusyAccounts(accounts)
-
   case "set":
     guard rest.count >= kSetArgumentCount else { throw .missingValue("settings set") }
     let name = rest.removeFirst()

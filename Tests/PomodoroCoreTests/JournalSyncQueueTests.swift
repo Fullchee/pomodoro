@@ -47,7 +47,7 @@ internal struct JournalSyncQueueTests {
     sync.finished(calls[0], .sent)
     sync.finished(calls[1], .rejected)
     sync.finished(calls[2], .sent)
-    sync.finished(.busy(day: "2027-01-15"), .sent)
+    sync.finished(.day("2027-01-15"), .sent)
     #expect(sync.due(at: minutes(21)).isEmpty)
     #expect(sync.history.count == 1)
   }

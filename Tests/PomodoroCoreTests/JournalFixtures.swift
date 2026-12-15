@@ -14,6 +14,9 @@ private let kMorningSeconds: TimeInterval = 1_800_000_000
 
 private let kSecondsPerMinute: Double = 60
 
+/// A Mac Calendar account in the busy domain.
+internal let kWorkAccount = "work\(Rules.busyAccountDomain)"
+
 /// 2027-01-15T08:00:00Z, 03:00 in Toronto.
 internal let kMorning = Date(timeIntervalSince1970: kMorningSeconds)
 

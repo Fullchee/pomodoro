@@ -114,7 +114,7 @@ internal struct PomoTests {
     let terminal = try Terminal()
     #expect(await terminal.run("settings") == 0)
     #expect(terminal.out.contains("calendarGapMinutes = 5"))
-    #expect(terminal.out.split(separator: "\n").count == Rules.settingNames.count + 2)
+    #expect(terminal.out.split(separator: "\n").count == Rules.settingNames.count + 1)
     #expect(await terminal.run("settings", "--json") == 0)
     #expect(try JSONDecoder().decode(Rules.self, from: Data(terminal.out.utf8)) == Rules())
   }
@@ -199,7 +199,7 @@ internal struct PomoTests {
   internal func contextAsTextAndJSON() async throws {
     let terminal = try Terminal(macCalendarRead: false)
     #expect(await terminal.run("context") == 0)
-    #expect(terminal.out.contains("(calendar not-set-up: plan as if there are no events)"))
+    #expect(terminal.out.contains("(calendar unknown: plan as if there are no events)"))
     #expect(terminal.out.contains("No Check-in from the lock screen today. Sections: 10-45 min"))
     #expect(await terminal.run("context", "--json") == 0)
     #expect(terminal.out.contains(#""now" : "1970-01-01T00:00:00Z""#))
@@ -207,7 +207,7 @@ internal struct PomoTests {
     decoder.dateDecodingStrategy = .iso8601
     let context = try decoder.decode(PlanContext.self, from: Data(terminal.out.utf8))
     #expect(context.maxSectionMinutes == 45)
-    #expect(context.calendar == .notSetUp)
+    #expect(context.calendar == .unknown)
   }
 
   @Test

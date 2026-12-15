@@ -63,10 +63,6 @@ extension DaemonService {
       let wall = host.wallClock
       var calls = state.journal.due(at: wall)
       let today = JournalDay.of(wall)
-      if state.busy.day != today || state.busyCheckedAt.map({ now - $0 >= Self.busyRefresh }) ?? true {
-        state.busyCheckedAt = now
-        calls.insert(.busy(day: today), at: 0)
-      }
       // Last, so the answer holds what this pass uploaded.
       let todayStale = state.journalToday.map { now - $0.askedAt >= Self.busyRefresh } ?? true
       if case .onBreak = state.timeline.state, todayStale {
@@ -99,9 +95,6 @@ extension DaemonService {
       }
       return true
     }
-    if case .busy(let day) = call {
-      updateBusy(day: day, result: result, response: response, in: &state)
-    }
     if result == .rejected { log(.journalRefused("\(call) refused with 400")) }
     state.journal.finished(call, result)
     saveJournal(state)
@@ -125,18 +118,6 @@ extension DaemonService {
 
     default:
       return .retry
-    }
-  }
-
-  private func updateBusy(day: String, result: JournalSync.Result, response: HTTPResponse?, in state: inout State) {
-    switch result {
-    case .sent:
-      state.busy =
-        response.flatMap { JournalCall.decodeBusy($0.body, day: day) } ?? BusyTimes(day: day, source: .unreachable)
-
-    case .rejected, .retry:
-      // The offline default: no event. Keep busy times read earlier today.
-      if state.busy.day != day { state.busy = BusyTimes(day: day, source: .unreachable) }
     }
   }
 }

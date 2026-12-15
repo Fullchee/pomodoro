@@ -10,34 +10,17 @@ public struct BusyEvent: Codable, Equatable, Sendable {
   public var start: Date
   /// When the event ends.
   public var end: Date
-  /// The name of the Calendar account the event is in.
-  public var account: String
 
-  /// Creates a busy event from its title, start, end and account.
-  public init(title: String, start: Date, end: Date, account: String = "") {
+  /// Creates a busy event from its title, start and end.
+  public init(title: String, start: Date, end: Date) {
     self.title = title
     self.start = start
     self.end = end
-    self.account = account
-  }
-
-  /// Decodes an event, including one from an app built before it sent the account.
-  public init(from decoder: any Decoder) throws {
-    let container = try decoder.container(keyedBy: CodingKeys.self)
-    title = try container.decode(String.self, forKey: .title)
-    start = try container.decode(Date.self, forKey: .start)
-    end = try container.decode(Date.self, forKey: .end)
-    account = try container.decodeIfPresent(String.self, forKey: .account) ?? ""
   }
 
   /// The busy ones among the Mac's Calendar events, by the same rules as busy times.
   public static func busy(in events: [CalendarEvent]) -> [Self] {
-    events.filter(\.isBusy).map { Self(title: $0.title, start: $0.start, end: $0.end, account: $0.account) }
-  }
-
-  /// In one of the Busy accounts, ignoring case.
-  internal func isIn(accounts: [String]) -> Bool {
-    accounts.contains { $0.caseInsensitiveCompare(account) == .orderedSame }
+    events.filter(\.isBusy).map { Self(title: $0.title, start: $0.start, end: $0.end) }
   }
 
   /// On at `now`, with a title that contains one of the Meeting patterns, ignoring case.

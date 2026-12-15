@@ -20,8 +20,6 @@ public final class DaemonService: Sendable {
     internal var lastCounted: [Int: MonotonicInstant] = [:]
     internal var outbox: [Delivery] = []
     internal var journal = JournalSync()
-    internal var busy = BusyTimes.unread
-    internal var busyCheckedAt: MonotonicInstant?
     /// The Journal's last sections for the Day timeline, and when they were last asked for.
     internal var journalToday: (sections: [DaySection], askedAt: MonotonicInstant)?
     internal var journalRetryAt: MonotonicInstant?
@@ -186,8 +184,7 @@ public final class DaemonService: Sendable {
     case .context:
       return .context(context(state))
 
-    case .settings, .changeSetting, .setPassword, .setAlerts, .authorizeUninstall, .setJournal, .setMeetingPatterns,
-      .setBusyAccounts:
+    case .settings, .changeSetting, .setPassword, .setAlerts, .authorizeUninstall, .setJournal, .setMeetingPatterns:
       return answerSettings(request, in: &state)
     }
   }
@@ -195,7 +192,7 @@ public final class DaemonService: Sendable {
   private func answerSettings(_ request: DaemonRequest, in state: inout State) -> DaemonResponse {
     switch request {
     case .settings:
-      return settings(state.config)
+      return .settings(state.config.rules, meetingPatterns: state.config.meetingPatterns)
 
     case .changeSetting(let name, let value, let password):
       return changeSetting(name, to: value, password: password, in: &state)
@@ -214,9 +211,6 @@ public final class DaemonService: Sendable {
 
     case .setMeetingPatterns(let patterns, let password):
       return setMeetingPatterns(patterns, password: password, in: &state)
-
-    case .setBusyAccounts(let accounts, let password):
-      return setBusyAccounts(accounts, password: password, in: &state)
 
     default:
       preconditionFailure("answer(_:in:) handles every request that isn't about settings")
@@ -277,6 +271,11 @@ public final class DaemonService: Sendable {
     let base = min(Rules.defaultSectionMinutes, state.config.rules.maxSectionMinutes(zone: zone(state)))
     let gap = state.config.rules.minutesBeforeEvent
     return busy(state).autoStartMinutes(at: host.wallClock, base: base, gapMinutes: gap)
+  }
+
+  /// Today's busy times from the Mac's own Calendar; the app's last read stays after it quits.
+  internal func busy(_ state: State) -> BusyTimes {
+    state.activity?.report.busy ?? .unread
   }
 
   internal func zone(_ state: State) -> CheckInZone? {

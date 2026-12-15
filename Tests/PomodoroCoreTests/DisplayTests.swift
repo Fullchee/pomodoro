@@ -49,9 +49,7 @@ internal struct DisplayTests {
   }
 
   @Test(arguments: [
-    (BusyTimes.Source.ok, nil), (.notSetUp, "Calendar: not set up. Run pomo settings set-journal"),
-    (.notConnected, "Calendar: not connected. Link Google Calendar in the Journal"),
-    (.unreachable, "Calendar: unreachable. The Journal or Google Calendar failed to answer"),
+    (BusyTimes.Source.ok, nil),
     (.notAllowed, "Calendar: not allowed. Turn on Pomodoro in Privacy & Security > Calendars"),
     (.unknown, "Calendar: not read yet"),
   ])
