@@ -20,8 +20,7 @@ public final class DaemonService: Sendable {
     internal var lastCounted: [Int: MonotonicInstant] = [:]
     internal var outbox: [Delivery] = []
     internal var journal = JournalSync()
-    /// The Journal's last sections for the Day timeline, and when they were last asked for.
-    internal var journalToday: (sections: [DaySection], askedAt: MonotonicInstant)?
+    internal var journalDay = JournalDayCache()
     internal var journalRetryAt: MonotonicInstant?
     /// The password hash can't be trusted, so every password-guarded request is refused.
     internal var configLost = false

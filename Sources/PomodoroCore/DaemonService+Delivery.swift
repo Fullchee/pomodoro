@@ -64,9 +64,8 @@ extension DaemonService {
       var calls = state.journal.due(at: wall)
       let today = JournalDay.of(wall)
       // Last, so the answer holds what this pass uploaded.
-      let todayStale = state.journalToday.map { now - $0.askedAt >= Self.busyRefresh } ?? true
-      if case .onBreak = state.timeline.state, todayStale {
-        state.journalToday = (state.journalToday?.sections ?? [], now)
+      if case .onBreak = state.timeline.state, state.journalDay.needsRefresh(at: now) {
+        state.journalDay.asked(at: now)
         calls.append(.day(today))
       }
       return (calls, config)
@@ -91,7 +90,7 @@ extension DaemonService {
     if case .day(let day) = call {
       // The timeline is only for show, so a failure never holds back uploads.
       if result == .sent, let answer = response.flatMap({ JournalCall.decodeDay($0.body, day: day) }) {
-        state.journalToday?.sections = answer.daySections
+        state.journalDay.answered(answer.daySections)
       }
       return true
     }
