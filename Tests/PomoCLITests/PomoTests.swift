@@ -114,7 +114,7 @@ internal struct PomoTests {
     let terminal = try Terminal()
     #expect(await terminal.run("settings") == 0)
     #expect(terminal.out.contains("calendarGapMinutes = 5"))
-    #expect(terminal.out.split(separator: "\n").count == Rules.settingNames.count + 1)
+    #expect(terminal.out.split(separator: "\n").count == Rules.settingNames.count + 2)
     #expect(await terminal.run("settings", "--json") == 0)
     #expect(try JSONDecoder().decode(Rules.self, from: Data(terminal.out.utf8)) == Rules())
   }

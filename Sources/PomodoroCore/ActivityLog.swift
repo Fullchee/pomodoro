@@ -33,7 +33,10 @@ public struct ActivityLog: Sendable {
       "Journal refused: \(detail)."
 
     case .meetingPatternsSet(let patterns):
-      "Meeting patterns set: \(patterns.isEmpty ? "none" : patterns.map { "\"\($0)\"" }.joined(separator: ", "))."
+      "Meeting patterns set: \(quoted(patterns))."
+
+    case .busyAccountsSet(let accounts):
+      "Busy accounts set: \(quoted(accounts))."
 
     case .settingChanged(let name, let value):
       "Setting \(name) = \(value)."
@@ -50,6 +53,10 @@ public struct ActivityLog: Sendable {
     case .alertsSet, .journalSet, .passwordSet, .uninstallAuthorized:
       "Holder action: \(entry)."
     }
+  }
+
+  private static func quoted(_ names: [String]) -> String {
+    names.isEmpty ? "none" : names.map { "\"\($0)\"" }.joined(separator: ", ")
   }
 
   private static func text(_ event: TimelineEvent) -> String {

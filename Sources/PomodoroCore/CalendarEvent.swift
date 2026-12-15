@@ -18,6 +18,8 @@ public struct CalendarEvent: Equatable, Sendable {
   public var isDeclined: Bool
   /// The organizer cancelled the event.
   public var isCanceled: Bool
+  /// The name of the Calendar account the event is in, as Calendar's sidebar shows it.
+  public var account: String
 
   /// Whether the event keeps the user away from a section.
   public var isBusy: Bool {
@@ -33,7 +35,8 @@ public struct CalendarEvent: Equatable, Sendable {
     showsAsFree: Bool,
     isDeclined: Bool,
     isCanceled: Bool,
-    id: String = ""
+    id: String = "",
+    account: String = ""
   ) {
     self.id = id
     self.title = title
@@ -43,5 +46,6 @@ public struct CalendarEvent: Equatable, Sendable {
     self.showsAsFree = showsAsFree
     self.isDeclined = isDeclined
     self.isCanceled = isCanceled
+    self.account = account
   }
 }

@@ -127,7 +127,8 @@ internal final class LocalCalendar {
         showsAsFree: event.availability == .free,
         isDeclined: event.attendees?.first(where: \.isCurrentUser)?.participantStatus == .declined,
         isCanceled: event.status == .canceled,
-        id: event.eventIdentifier ?? ""
+        id: event.eventIdentifier ?? "",
+        account: event.calendar.source.title
       )
     }
   }
