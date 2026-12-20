@@ -132,7 +132,9 @@ extension JournalSync {
     case .breakStarted(let length, let at):
       let minutes = Display.wholeMinutes(length)
       // A claim only predicts its break; the section that just ended goes up with the one it got.
-      if let index = claims.lastIndex(where: { $0.endedAt == wall(at) }) { claims[index].breakMinutes = minutes }
+      if let ended = history.last, let index = claims.firstIndex(where: { $0.clientID == ended.clientID }) {
+        claims[index].breakMinutes = minutes
+      }
       log("break", detail: "\(minutes) min", at: wall(at))
 
     case .breakExtended(let minutes, let at):

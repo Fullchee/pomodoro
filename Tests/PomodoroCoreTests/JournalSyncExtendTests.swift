@@ -48,6 +48,17 @@ internal struct JournalSyncExtendTests {
   }
 
   @Test
+  internal func theEndedClaimCarriesItsBreakWhenTheWallClockMovesBetweenEvents() throws {
+    var sync = started("Write", minutes: 25, autoStarted: false, at: kMorning)
+    record(.sectionEnded(label: "Write", outcome: .missed, at: at(40)), in: &sync)
+    // The daemon reads the wall clock again for each event, so the same instant maps a little later.
+    sync.record(.breakStarted(length: .minutes(10), at: at(40)), autoStarted: false, call: nil) { instant in
+      journalWall(instant).addingTimeInterval(0.001)
+    }
+    #expect(try #require(claims(sync.due(at: kMorning)).first).breakMinutes == 10)
+  }
+
+  @Test
   internal func anExtensionUploadsAsAnEvent() throws {
     var sync = JournalSync()
     sync.extended(label: "Write", at: kMorning)
