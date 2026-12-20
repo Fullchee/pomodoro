@@ -21,7 +21,7 @@ internal struct CallHoldTests {
       events == [
         .callHoldEnded(reason: .call, capReached: false, at: at(32)),
         .sectionEnded(label: "Code", outcome: .missed, at: at(32)),
-        .breakStarted(length: .seconds(300), at: at(32)),
+        .breakStarted(length: .seconds(600), at: at(32)),
       ])
   }
 

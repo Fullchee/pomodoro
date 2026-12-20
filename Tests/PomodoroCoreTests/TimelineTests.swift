@@ -97,14 +97,15 @@ internal struct TimelineTests {
   }
 
   @Test
-  internal func longSectionGetsAFiveMinuteBreakThenIdle() throws {
+  internal func longSectionGetsATenMinuteBreakThenIdle() throws {
     var timeline = try startedTimeline()
     _ = timeline.advance(to: instant(minutes: 20))
     _ = try timeline.setIntention("Edit", at: instant(minutes: 21))
     _ = timeline.advance(to: instant(minutes: 65))
     _ = try timeline.setIntention("Rest", at: instant(minutes: 66))
-    let events = timeline.advance(to: instant(minutes: 70))
-    #expect(events.last == .breakEnded(at: instant(minutes: 70)))
+    #expect(timeline.advance(to: instant(minutes: 74)).isEmpty)
+    let events = timeline.advance(to: instant(minutes: 75))
+    #expect(events.last == .breakEnded(at: instant(minutes: 75)))
     #expect(timeline.state == .idle)
   }
 
@@ -221,6 +222,16 @@ internal struct TimelineTests {
     var timeline = try startedTimeline()
     timeline.endSection(by: instant(minutes: 15), at: instant(minutes: 1))
     #expect(timeline.remaining(at: instant(minutes: 1)) == .seconds(14 * 60))
+  }
+
+  @Test
+  internal func endSectionLeavesRoomForALongerBreak() throws {
+    var timeline = Timeline()
+    _ = try timeline.start(.single(label: "Draft", minutes: 45), at: instant(minutes: 0))
+    // The daemon's deadline leaves room for the shortest break; 40 minutes of work earns a longer one.
+    timeline.endSection(by: instant(minutes: 40), at: instant(minutes: 1))
+    let events = timeline.advance(to: instant(minutes: 35))
+    #expect(events.last == .breakStarted(length: .seconds(10 * 60), at: instant(minutes: 35)))
   }
 
   @Test

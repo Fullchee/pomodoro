@@ -13,6 +13,8 @@ public struct ActiveSection: Codable, Equatable, Sendable {
   /// How long this run of the section lasts: its planned minutes plus any extensions,
   /// or one extension's minutes when an extension ended its break.
   public var minutes: Int
+  /// An Extension added to this run, or this run is an Extension that ended its Break.
+  public var extended: Bool
 
   /// The planned section that is running.
   public var section: PlannedSection { plan.sections[index] }
@@ -26,9 +28,10 @@ public struct ActiveSection: Codable, Equatable, Sendable {
     self.startedAt = startedAt
     endsAt = startedAt + .minutes(minutes)
     self.autoStarted = autoStarted
+    extended = false
   }
 
-  /// Decodes a section, including one saved before auto-start or extensions existed.
+  /// Decodes a section, including one saved before auto-start, extensions or scaled breaks existed.
   ///
   /// An older timeline still loads, so an upgrade keeps the running section.
   public init(from decoder: any Decoder) throws {
@@ -39,5 +42,25 @@ public struct ActiveSection: Codable, Equatable, Sendable {
     endsAt = try container.decode(MonotonicInstant.self, forKey: .endsAt)
     autoStarted = try container.decodeIfPresent(Bool.self, forKey: .autoStarted) ?? false
     minutes = try container.decodeIfPresent(Int.self, forKey: .minutes) ?? plan.sections[index].minutes
+    extended = try container.decodeIfPresent(Bool.self, forKey: .extended) ?? (minutes > plan.sections[index].minutes)
+  }
+
+  /// Minutes worked by `end`; a hold counts, so a call that runs on earns a longer break.
+  internal func workMinutes(endingAt end: MonotonicInstant) -> Int {
+    Display.wholeMinutes(end - startedAt)
+  }
+
+  /// The break this run earns if it ends at `end`.
+  internal func breakLength(endingAt end: MonotonicInstant) -> Duration {
+    .minutes(Rules.breakMinutes(afterWorkMinutes: workMinutes(endingAt: end), extended: extended))
+  }
+
+  /// Moves the end up to `deadline`, which leaves room for the shortest break, less any longer break earned by then.
+  ///
+  /// The run keeps at least the shortest section length, and never ends before `now`.
+  internal mutating func endSooner(by deadline: MonotonicInstant, at now: MonotonicInstant) {
+    let shortest = startedAt + .minutes(Rules.sectionMinutes.lowerBound)
+    let longerBreak = breakLength(endingAt: min(endsAt, deadline)) - Rules.breakLength
+    endsAt = min(endsAt, max(deadline - longerBreak, shortest, now))
   }
 }

@@ -14,6 +14,8 @@ public struct SectionStatus: Codable, Equatable, Sendable {
   public var outcome: SectionOutcome?
   /// The break after this section.
   public var breakMinutes: Int
+  /// Only during a break: the minutes worked before it, which set its length.
+  public var workMinutes: Int?
   /// Whether the daemon started the section.
   public var autoStarted: Bool
 

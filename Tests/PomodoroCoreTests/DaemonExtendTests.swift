@@ -22,7 +22,7 @@ internal struct DaemonExtendTests {
       return
     }
     #expect(status.section?.minutes == 55)
-    #expect(status.section?.breakMinutes == Rules.breakMinutes)
+    #expect(status.section?.breakMinutes == Rules.longBreakMinutes)
     #expect(status.extensionsLeft == 2)
   }
 

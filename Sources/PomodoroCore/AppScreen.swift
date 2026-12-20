@@ -49,15 +49,18 @@ public struct AppScreen: Equatable, Sendable {
     extendTitle =
       extendPending || status?.canExtend != true ? nil : status.map { Self.extendTitle(left: $0.extensionsLeft) }
 
-    switch (phase, status, label, remaining) {
-    case (.onBreak, let status?, let label?, let remaining?):
-      let lines = ["Break", Display.minutes(remaining), label]
+    switch (phase, status, status?.section, remaining) {
+    case (.onBreak, let status?, let section?, let remaining?):
+      let heading = Display.breakHeading(
+        breakMinutes: section.breakMinutes, workMinutes: section.workMinutes ?? section.minutes
+      )
+      let lines = [heading, Display.minutes(remaining), section.label]
       content = .lock(
         LockScreen(
           lines: holdsForIntention ? lines + [Self.holdLine] : lines,
           breakLeft: remaining,
           checkInDue: status.checkInDue,
-          review: status.reviewDue ? label : nil,
+          review: status.reviewDue ? section.label : nil,
           intentionDue: status.intentionDue,
           prefill: status.nextLabel,
           extendsBreak: true,

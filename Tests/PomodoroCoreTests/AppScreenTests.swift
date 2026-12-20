@@ -70,7 +70,7 @@ internal struct AppScreenTests {
       shown.content
         == .lock(
           LockScreen(
-            lines: ["Break", "4m", "Draft"],
+            lines: ["Break: 5 min, after 20 min of work", "4m", "Draft"],
             breakLeft: .seconds(240),
             checkInDue: true,
             review: "Draft",
@@ -100,14 +100,18 @@ internal struct AppScreenTests {
   @Test
   internal func aBreakPastItsTimeHoldsForTheIntention() throws {
     let shown = screen(try status(at: 40))
-    #expect(shown.lock?.lines == ["Break", "0m", "Draft", "Set your intention to end the break"])
+    #expect(
+      shown.lock?.lines == ["Break: 5 min, after 20 min of work", "0m", "Draft", "Set your intention to end the break"]
+    )
     #expect(shown.menuTitle == "Break 0m")
   }
 
   @Test
   internal func theCountdownBetweenPollsReachesTheHold() throws {
     let shown = screen(try status(at: 21), elapsed: .seconds(300))
-    #expect(shown.lock?.lines == ["Break", "0m", "Draft", "Set your intention to end the break"])
+    #expect(
+      shown.lock?.lines == ["Break: 5 min, after 20 min of work", "0m", "Draft", "Set your intention to end the break"]
+    )
   }
 
   @Test
@@ -121,7 +125,7 @@ internal struct AppScreenTests {
   @Test
   internal func anUnreachableDaemonKeepsABreakWithTimeLeft() throws {
     let shown = screen(try status(at: 21), daemonUnreachable: true)
-    #expect(shown.lock?.lines == ["Break", "4m", "Draft"])
+    #expect(shown.lock?.lines == ["Break: 5 min, after 20 min of work", "4m", "Draft"])
   }
 
   @Test
@@ -171,5 +175,15 @@ internal struct AppScreenTests {
     held.phase = .meetingHold
     #expect(screen(held).menuTitle == "Meeting 15m")
     #expect(screen(held).badge?.text == "15m · Draft")
+  }
+
+  @Test
+  internal func theBreakLockSaysWhyItIsThatLong() throws {
+    var timeline = Timeline()
+    _ = try timeline.start(.single(label: "Draft", minutes: 45), at: at(0))
+    _ = try timeline.extend(at: at(5))
+    _ = timeline.advance(to: at(75))
+    let shown = screen(Status(timeline, at: at(76)))
+    #expect(shown.lock?.lines.first == "Break: 15 min, after 75 min of work")
   }
 }

@@ -16,6 +16,8 @@ public struct ActiveBreak: Codable, Equatable, Sendable {
   public var intention: String?
   /// How long the run before this break lasted, with any extensions.
   public var minutes: Int
+  /// Minutes worked in the run before this break, which set its length.
+  public var workMinutes: Int
   /// The answer to "Did you do it?"; nil until answered.
   public var review: SectionReview?
 
@@ -35,6 +37,7 @@ public struct ActiveBreak: Codable, Equatable, Sendable {
     plan: Plan,
     index: Int,
     minutes: Int,
+    workMinutes: Int,
     outcome: SectionOutcome,
     startedAt: MonotonicInstant,
     endsAt: MonotonicInstant
@@ -42,12 +45,13 @@ public struct ActiveBreak: Codable, Equatable, Sendable {
     self.plan = plan
     self.index = index
     self.minutes = minutes
+    self.workMinutes = workMinutes
     self.outcome = outcome
     self.startedAt = startedAt
     self.endsAt = endsAt
   }
 
-  /// Decodes a break, including one saved before extensions existed.
+  /// Decodes a break, including one saved before extensions or scaled breaks existed.
   public init(from decoder: any Decoder) throws {
     let container = try decoder.container(keyedBy: CodingKeys.self)
     plan = try container.decode(Plan.self, forKey: .plan)
@@ -56,6 +60,7 @@ public struct ActiveBreak: Codable, Equatable, Sendable {
     startedAt = try container.decode(MonotonicInstant.self, forKey: .startedAt)
     endsAt = try container.decode(MonotonicInstant.self, forKey: .endsAt)
     minutes = try container.decodeIfPresent(Int.self, forKey: .minutes) ?? plan.sections[index].minutes
+    workMinutes = try container.decodeIfPresent(Int.self, forKey: .workMinutes) ?? minutes
     intention = try container.decodeIfPresent(String.self, forKey: .intention)
     review = try container.decodeIfPresent(SectionReview.self, forKey: .review)
   }

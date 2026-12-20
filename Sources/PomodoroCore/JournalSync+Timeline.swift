@@ -61,7 +61,7 @@ extension JournalSync {
       task: current.task,
       label: label,
       minutes: minutes,
-      breakMinutes: Rules.breakMinutes,
+      breakMinutes: Rules.breakMinutes(afterWorkMinutes: minutes, extended: false),
       startedAt: at
     )
     open = section
@@ -130,7 +130,10 @@ extension JournalSync {
   private mutating func recordBreak(_ event: TimelineEvent, wall: (MonotonicInstant) -> Date) {
     switch event {
     case .breakStarted(let length, let at):
-      log("break", detail: "\(Display.wholeMinutes(length)) min", at: wall(at))
+      let minutes = Display.wholeMinutes(length)
+      // A claim only predicts its break; the section that just ended goes up with the one it got.
+      if let index = claims.lastIndex(where: { $0.endedAt == wall(at) }) { claims[index].breakMinutes = minutes }
+      log("break", detail: "\(minutes) min", at: wall(at))
 
     case .breakExtended(let minutes, let at):
       log("break-extended", detail: "+\(minutes) min", at: wall(at))
@@ -147,7 +150,7 @@ extension JournalSync {
       return
     }
     section.minutes = minutes
-    section.breakMinutes = Rules.breakMinutes
+    section.breakMinutes = Rules.breakMinutes(afterWorkMinutes: minutes, extended: true)
     open = section
     queue(claim(section, endedAt: nil, sendAfter: nil))
   }

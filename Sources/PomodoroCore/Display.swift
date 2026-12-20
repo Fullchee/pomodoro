@@ -62,6 +62,11 @@ public enum Display {
     }
   }
 
+  /// The Break lock's heading: how long the break is and the work that earned it.
+  public static func breakHeading(breakMinutes: Int, workMinutes: Int) -> String {
+    "Break: \(breakMinutes) min, after \(workMinutes) min of work"
+  }
+
   /// The question above the review buttons, about the section the break follows.
   public static func reviewPrompt(label: String) -> String {
     "Did you do it? \(label)"
