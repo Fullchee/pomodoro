@@ -116,10 +116,13 @@ internal final class WarningPanel {
 
   internal func hide() {
     panel.orderOut(nil)
+    stoppingPointButton.isEnabled = true
   }
 
+  /// One press per warning: a second `done` would be refused with `.notWorking` and pop an alert over the Break.
   @objc
   private func stoppingPoint(_: NSButton) {
+    stoppingPointButton.isEnabled = false
     onStoppingPoint()
   }
 

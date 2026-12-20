@@ -38,6 +38,32 @@ internal struct WarningPanelTests {
   }
 
   @Test
+  internal func aDoubleClickAsksForTheBreakOnce() {
+    let panel = WarningPanel()
+    var asked = 0
+    panel.onStoppingPoint = { asked += 1 }
+    panel.show(.notice, remaining: .seconds(200))
+    defer { panel.hide() }
+    panel.stoppingPointButton.performClick(nil)
+    panel.stoppingPointButton.performClick(nil)
+    #expect(asked == 1)
+  }
+
+  @Test
+  internal func theNextWarningOffersTheButtonAgain() {
+    let panel = WarningPanel()
+    var asked = 0
+    panel.onStoppingPoint = { asked += 1 }
+    panel.show(.notice, remaining: .seconds(200))
+    panel.stoppingPointButton.performClick(nil)
+    panel.hide()
+    panel.show(.notice, remaining: .seconds(200))
+    defer { panel.hide() }
+    panel.stoppingPointButton.performClick(nil)
+    #expect(asked == 2)
+  }
+
+  @Test
   internal func theButtonTakesTheFirstClickWithoutActivatingTheApp() {
     let panel = WarningPanel()
     #expect(panel.stoppingPointButton.acceptsFirstMouse(for: nil))
