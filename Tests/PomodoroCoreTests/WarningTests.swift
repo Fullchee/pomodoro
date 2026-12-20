@@ -36,4 +36,11 @@ internal struct WarningTests {
     tracker.reset()
     #expect(tracker.update(remaining: .seconds(200), rules: Rules()) == .notice)
   }
+
+  @Test(arguments: [
+    (WarningLevel.quiet, false), (.notice, true), (.urgent, true), (.countdown, false),
+  ])
+  internal func onlyTheFiveAndOneMinuteWarningsOfferIt(level: WarningLevel, offered: Bool) {
+    #expect(level.offersStoppingPoint == offered)
+  }
 }

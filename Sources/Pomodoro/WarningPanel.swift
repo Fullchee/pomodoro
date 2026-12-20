@@ -4,6 +4,17 @@ import PomodoroCore
 /// A floating banner that never takes focus, so the warning can't steal keystrokes mid-sentence.
 @MainActor
 internal final class WarningPanel {
+  /// Takes the first click, so the button works without activating the app or a focus click first.
+  internal final class FirstClickButton: NSButton {
+    override internal func acceptsFirstMouse(for _: NSEvent?) -> Bool {
+      true
+    }
+
+    deinit {
+      // Lives as long as the panel; nothing to release.
+    }
+  }
+
   private static let width: CGFloat = 420
   private static let initialHeight: CGFloat = 80
   private static let noticeHeight: CGFloat = 70
@@ -17,10 +28,20 @@ internal final class WarningPanel {
   private static let halves: CGFloat = 2
   /// Gap between the banner and the top of the visible screen.
   private static let topMargin: CGFloat = 24
+  /// Extra height for the stopping-point button under the text.
+  private static let buttonRowHeight: CGFloat = 36
+  private static let rowSpacing: CGFloat = 8
 
-  private let panel: NSPanel
+  internal let panel: NSPanel
   private let field = NSTextField(labelWithString: "")
   private let gradient = CAGradientLayer()
+  internal private(set) lazy var stoppingPointButton = FirstClickButton(
+    title: "I'm at a good stopping point", target: self, action: #selector(stoppingPoint(_:))
+  )
+  /// Runs `pomo done`: the Break starts now and keeps its full length.
+  internal var onStoppingPoint: () -> Void = {
+    // Set by the app controller.
+  }
 
   internal init() {
     panel = NSPanel(
@@ -37,7 +58,12 @@ internal final class WarningPanel {
     field.textColor = .white
     field.alignment = .center
     field.isSelectable = false
-    field.translatesAutoresizingMaskIntoConstraints = false
+    stoppingPointButton.bezelStyle = .push
+    let rows = NSStackView(views: [field, stoppingPointButton])
+    rows.orientation = .vertical
+    rows.alignment = .centerX
+    rows.spacing = Self.rowSpacing
+    rows.translatesAutoresizingMaskIntoConstraints = false
     guard let content = panel.contentView else {
       preconditionFailure("a new NSPanel always has a content view")
     }
@@ -47,10 +73,10 @@ internal final class WarningPanel {
     gradient.startPoint = CGPoint(x: 0, y: 1)
     gradient.endPoint = CGPoint(x: 1, y: 0)
     content.layer?.insertSublayer(gradient, at: 0)
-    content.addSubview(field)
+    content.addSubview(rows)
     NSLayoutConstraint.activate([
-      field.centerXAnchor.constraint(equalTo: content.centerXAnchor),
-      field.centerYAnchor.constraint(equalTo: content.centerYAnchor),
+      rows.centerXAnchor.constraint(equalTo: content.centerXAnchor),
+      rows.centerYAnchor.constraint(equalTo: content.centerYAnchor),
     ])
   }
 
@@ -64,9 +90,13 @@ internal final class WarningPanel {
     let fontSize = level == .countdown ? Self.countdownFontSize : strong ? Self.strongFontSize : Self.noticeFontSize
     field.font = .systemFont(ofSize: fontSize, weight: .semibold)
     gradient.colors = strong ? WarningGradient.strong : WarningGradient.calm
+    let offers = level.offersStoppingPoint
+    stoppingPointButton.isHidden = !offers
+    // The whole banner catches clicks while the button shows; otherwise clicks pass through to the app below.
+    panel.ignoresMouseEvents = !offers
     let size = NSSize(
       width: level == .countdown ? Self.countdownWidth : Self.width,
-      height: strong ? Self.strongHeight : Self.noticeHeight
+      height: (strong ? Self.strongHeight : Self.noticeHeight) + (offers ? Self.buttonRowHeight : 0)
     )
     if let screen = NSScreen.main {
       let frame = screen.visibleFrame
@@ -86,6 +116,14 @@ internal final class WarningPanel {
 
   internal func hide() {
     panel.orderOut(nil)
+    stoppingPointButton.isEnabled = true
+  }
+
+  /// One press per warning: a second `done` would be refused with `.notWorking` and pop an alert over the Break.
+  @objc
+  private func stoppingPoint(_: NSButton) {
+    stoppingPointButton.isEnabled = false
+    onStoppingPoint()
   }
 
   deinit {

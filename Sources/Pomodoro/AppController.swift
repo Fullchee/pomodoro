@@ -78,6 +78,7 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
       self?.log.error("tamper 7, lock check failed: \(failures.description, privacy: .public)")
       self?.report(.selfTestFailed(failures.map(\.description)))
     }
+    warningPanel.onStoppingPoint = { [weak self] in self?.send(.done) }
     setUpStandupPanel()
     runLaunchSelfTest()
     calendar.start()
