@@ -92,7 +92,7 @@ internal final class WarningPanel {
     gradient.colors = strong ? WarningGradient.strong : WarningGradient.calm
     let offers = level.offersStoppingPoint
     stoppingPointButton.isHidden = !offers
-    // Only the button needs the mouse; elsewhere clicks pass through to the app below.
+    // The whole banner catches clicks while the button shows; otherwise clicks pass through to the app below.
     panel.ignoresMouseEvents = !offers
     let size = NSSize(
       width: level == .countdown ? Self.countdownWidth : Self.width,
