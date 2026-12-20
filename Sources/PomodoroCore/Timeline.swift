@@ -186,7 +186,7 @@ public struct Timeline: Codable, Equatable, Sendable {
       var run = ActiveSection(plan: plan, index: rest.index, minutes: added, startedAt: now, autoStarted: false)
       run.extended = true
       state = .working(run)
-      return [.breakEnded(at: now), .sectionStarted(label: run.section.label, minutes: added, at: now)]
+      return [.breakEnded(at: now), .sectionStarted(label: run.section.label, minutes: added, extended: true, at: now)]
     }
   }
 

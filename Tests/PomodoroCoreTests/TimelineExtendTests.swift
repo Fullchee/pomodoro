@@ -67,7 +67,7 @@ internal struct TimelineExtendTests {
     #expect(
       events == [
         .breakEnded(at: at(21)),
-        .sectionStarted(label: "Draft", minutes: 30, at: at(21)),
+        .sectionStarted(label: "Draft", minutes: 30, extended: true, at: at(21)),
       ])
     _ = timeline.advance(to: at(51))
     _ = try timeline.setIntention("Edit", at: at(52))

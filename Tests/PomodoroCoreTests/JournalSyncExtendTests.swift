@@ -23,6 +23,21 @@ internal struct JournalSyncExtendTests {
   }
 
   @Test
+  internal func anExtensionThatEndsItsBreakClaimsTheLongBreak() throws {
+    var timeline = Timeline()
+    _ = try timeline.start(.single(label: "Write", minutes: 25), at: at(0))
+    _ = timeline.advance(to: at(25))
+    var sync = JournalSync()
+    sync.planStarted(task: "Task")
+    for event in try timeline.extend(at: at(26)) {
+      sync.record(event, autoStarted: false, call: nil, wall: journalWall)
+    }
+    let claim = try #require(claims(sync.due(at: kMorning)).last)
+    #expect(claim.plannedMinutes == Rules.extensionMinutes)
+    #expect(claim.breakMinutes == Rules.longBreakMinutes)
+  }
+
+  @Test
   internal func theEndedClaimCarriesTheBreakItGot() throws {
     var sync = started("Write", minutes: 25, autoStarted: false, at: kMorning)
     record(.sectionEnded(label: "Write", outcome: .missed, at: at(40)), in: &sync)

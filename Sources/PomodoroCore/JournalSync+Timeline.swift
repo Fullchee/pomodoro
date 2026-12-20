@@ -22,8 +22,8 @@ extension JournalSync {
     wall: (MonotonicInstant) -> Date
   ) {
     switch event {
-    case .sectionStarted(let label, let minutes, let at):
-      sectionStarted(label: label, minutes: minutes, autoStarted: autoStarted, at: wall(at))
+    case .sectionStarted(let label, let minutes, let extended, let at):
+      sectionStarted(label: label, minutes: minutes, extended: extended, autoStarted: autoStarted, at: wall(at))
 
     case .sectionExtended(_, let minutes, _):
       openSectionExtended(minutes: minutes)
@@ -52,7 +52,7 @@ extension JournalSync {
     }
   }
 
-  private mutating func sectionStarted(label: String, minutes: Int, autoStarted: Bool, at: Date) {
+  private mutating func sectionStarted(label: String, minutes: Int, extended: Bool, autoStarted: Bool, at: Date) {
     let current = plan ?? CurrentPlan(id: UUID(), task: label)
     plan = current
     let section = OpenSection(
@@ -61,7 +61,7 @@ extension JournalSync {
       task: current.task,
       label: label,
       minutes: minutes,
-      breakMinutes: Rules.breakMinutes(afterWorkMinutes: minutes, extended: false),
+      breakMinutes: Rules.breakMinutes(afterWorkMinutes: minutes, extended: extended),
       startedAt: at
     )
     open = section

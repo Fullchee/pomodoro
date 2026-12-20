@@ -81,7 +81,7 @@ public struct ActivityLog: Sendable {
     case .sectionEnded(let label, let outcome, _):
       "Section \"\(label)\" ended: \(outcome.rawValue)."
 
-    case .sectionStarted(let label, let minutes, _):
+    case .sectionStarted(let label, let minutes, _, _):
       "Section \"\(label)\" started: \(minutes) min."
     }
   }
