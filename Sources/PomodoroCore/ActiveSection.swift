@@ -42,7 +42,8 @@ public struct ActiveSection: Codable, Equatable, Sendable {
     endsAt = try container.decode(MonotonicInstant.self, forKey: .endsAt)
     autoStarted = try container.decodeIfPresent(Bool.self, forKey: .autoStarted) ?? false
     minutes = try container.decodeIfPresent(Int.self, forKey: .minutes) ?? plan.sections[index].minutes
-    extended = try container.decodeIfPresent(Bool.self, forKey: .extended) ?? (minutes > plan.sections[index].minutes)
+    // Only an Extension moves a run off its planned minutes: one adds to them, one that ends a Break replaces them.
+    extended = try container.decodeIfPresent(Bool.self, forKey: .extended) ?? (minutes != plan.sections[index].minutes)
   }
 
   /// Minutes worked by `end`; a hold counts, so a call that runs on earns a longer break.
