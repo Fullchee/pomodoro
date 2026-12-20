@@ -33,7 +33,7 @@ public struct Rules: Codable, Equatable, Sendable {
   /// The longest a Held meeting can hold off the break, in minutes; fixed, and one Meeting hold per Toronto Day.
   ///
   /// A setting could raise it, and a meeting that skips the break is the impulse the app exists to stop.
-  public static let meetingHoldCapMinutes = 30
+  public static let meetingHoldCapMinutes = 60
   /// Only events in a Mac Calendar account whose name ends in this count as busy: work meetings, not personal plans.
   public static let busyAccountDomain = "@citylitics.com"
 

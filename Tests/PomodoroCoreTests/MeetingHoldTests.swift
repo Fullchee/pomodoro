@@ -9,7 +9,7 @@ internal struct MeetingHoldTests {
   /// A call cap above the Meeting hold's, so a test can tell the two apart.
   private func longCallCap() throws -> Timeline {
     var rules = Rules()
-    rules.callDelayCapMinutes = 45
+    rules.callDelayCapMinutes = 90
     var timeline = Timeline(rules: rules)
     _ = try timeline.start(.single(label: "Code", minutes: 20), at: at(0))
     return timeline
@@ -49,12 +49,12 @@ internal struct MeetingHoldTests {
   }
 
   @Test
-  internal func theCapLocksAtThirtyMinutesWhateverTheCallCap() throws {
+  internal func theCapLocksAtSixtyMinutesWhateverTheCallCap() throws {
     var timeline = try longCallCap()
     _ = timeline.advance(to: at(20), heldMeetingDay: kToday)
-    let events = timeline.advance(to: at(53), heldMeetingDay: kToday)
-    #expect(events.first == .callHoldEnded(reason: .meeting, capReached: true, at: at(50)))
-    #expect(breakOf(timeline)?.startedAt == at(50))
+    let events = timeline.advance(to: at(83), heldMeetingDay: kToday)
+    #expect(events.first == .callHoldEnded(reason: .meeting, capReached: true, at: at(80)))
+    #expect(breakOf(timeline)?.startedAt == at(80))
   }
 
   @Test
@@ -77,8 +77,8 @@ internal struct MeetingHoldTests {
     var timeline = try longCallCap()
     _ = timeline.advance(to: at(20), inCall: true, heldMeetingDay: kToday)
     #expect(timeline.phase(at: at(20)) == .meetingHold)
-    let events = timeline.advance(to: at(53), inCall: true, heldMeetingDay: kToday)
-    #expect(events.first == .callHoldEnded(reason: .meeting, capReached: true, at: at(50)))
+    let events = timeline.advance(to: at(83), inCall: true, heldMeetingDay: kToday)
+    #expect(events.first == .callHoldEnded(reason: .meeting, capReached: true, at: at(80)))
   }
 
   @Test
@@ -105,15 +105,15 @@ internal struct MeetingHoldTests {
     #expect(timeline.phase(at: at(20)) == .callHold)
     _ = timeline.advance(to: at(25), inCall: true, heldMeetingDay: kToday)
     #expect(timeline.phase(at: at(25)) == .meetingHold)
-    #expect(timeline.remaining(at: at(25)) == .seconds(25 * 60))
+    #expect(timeline.remaining(at: at(25)) == .seconds(55 * 60))
   }
 
   @Test
   internal func aMeetingStartingPastTheMeetingCapLeavesTheCallHold() throws {
     var timeline = try longCallCap()
     _ = timeline.advance(to: at(20), inCall: true)
-    #expect(timeline.advance(to: at(55), inCall: true, heldMeetingDay: kToday).isEmpty)
-    #expect(timeline.phase(at: at(55)) == .callHold)
+    #expect(timeline.advance(to: at(85), inCall: true, heldMeetingDay: kToday).isEmpty)
+    #expect(timeline.phase(at: at(85)) == .callHold)
     #expect(timeline.meetingHoldUnused(on: kToday))
   }
 
