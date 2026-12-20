@@ -9,7 +9,7 @@ One timed block of work, 10 to 45 minutes long, with a label. A **Break** follow
 _Avoid_: Section, pomodoro, work block
 
 **Break**:
-The lock that follows a **Work session**. Nothing ends it early, and it holds past its time until an **Intention** is set.
+The lock that follows a **Work session**. It lasts 5 minutes after up to 25 minutes of work, 10 after up to 45, and 15 after an **Extension** or more than 45; time held for a call or meeting counts as work. **Scheduled breaks** keep their own windows. Nothing ends it early, and it holds past its time until an **Intention** is set.
 _Avoid_: Rest, pause
 
 **Intention**:

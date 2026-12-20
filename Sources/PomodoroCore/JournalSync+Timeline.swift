@@ -22,8 +22,8 @@ extension JournalSync {
     wall: (MonotonicInstant) -> Date
   ) {
     switch event {
-    case .sectionStarted(let label, let minutes, let at):
-      sectionStarted(label: label, minutes: minutes, autoStarted: autoStarted, at: wall(at))
+    case .sectionStarted(let label, let minutes, let extended, let at):
+      sectionStarted(label: label, minutes: minutes, extended: extended, autoStarted: autoStarted, at: wall(at))
 
     case .sectionExtended(_, let minutes, _):
       openSectionExtended(minutes: minutes)
@@ -52,7 +52,7 @@ extension JournalSync {
     }
   }
 
-  private mutating func sectionStarted(label: String, minutes: Int, autoStarted: Bool, at: Date) {
+  private mutating func sectionStarted(label: String, minutes: Int, extended: Bool, autoStarted: Bool, at: Date) {
     let current = plan ?? CurrentPlan(id: UUID(), task: label)
     plan = current
     let section = OpenSection(
@@ -61,7 +61,7 @@ extension JournalSync {
       task: current.task,
       label: label,
       minutes: minutes,
-      breakMinutes: Rules.breakMinutes,
+      breakMinutes: Rules.breakMinutes(afterWorkMinutes: minutes, extended: extended),
       startedAt: at
     )
     open = section
@@ -130,7 +130,12 @@ extension JournalSync {
   private mutating func recordBreak(_ event: TimelineEvent, wall: (MonotonicInstant) -> Date) {
     switch event {
     case .breakStarted(let length, let at):
-      log("break", detail: "\(Display.wholeMinutes(length)) min", at: wall(at))
+      let minutes = Display.wholeMinutes(length)
+      // A claim only predicts its break; the section that just ended goes up with the one it got.
+      if let ended = history.last, let index = claims.firstIndex(where: { $0.clientID == ended.clientID }) {
+        claims[index].breakMinutes = minutes
+      }
+      log("break", detail: "\(minutes) min", at: wall(at))
 
     case .breakExtended(let minutes, let at):
       log("break-extended", detail: "+\(minutes) min", at: wall(at))
@@ -147,7 +152,7 @@ extension JournalSync {
       return
     }
     section.minutes = minutes
-    section.breakMinutes = Rules.breakMinutes
+    section.breakMinutes = Rules.breakMinutes(afterWorkMinutes: minutes, extended: true)
     open = section
     queue(claim(section, endedAt: nil, sendAfter: nil))
   }

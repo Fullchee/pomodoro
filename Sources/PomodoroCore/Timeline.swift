@@ -162,6 +162,7 @@ public struct Timeline: Codable, Equatable, Sendable {
     case .working(var active):
       // Extending commits to the section, so a plan can no longer take it over.
       active.autoStarted = false
+      active.extended = true
       active.minutes += added
       active.endsAt += .minutes(added)
       state = .working(active)
@@ -170,6 +171,7 @@ public struct Timeline: Codable, Equatable, Sendable {
     case .callHold(var active, let reason):
       // The run's length includes the time held, so the Journal's end matches `endsAt`.
       active.minutes = Display.wholeMinutes(now - active.startedAt) + added
+      active.extended = true
       active.endsAt = now + .minutes(added)
       state = .working(active)
       return [
@@ -181,9 +183,10 @@ public struct Timeline: Codable, Equatable, Sendable {
       // The intention set on this break still names the next section, so the next break offers it again.
       var plan = rest.plan
       if let intention = rest.intention, rest.nextSection != nil { plan.sections[rest.index + 1].label = intention }
-      let run = ActiveSection(plan: plan, index: rest.index, minutes: added, startedAt: now, autoStarted: false)
+      var run = ActiveSection(plan: plan, index: rest.index, minutes: added, startedAt: now, autoStarted: false)
+      run.extended = true
       state = .working(run)
-      return [.breakEnded(at: now), .sectionStarted(label: run.section.label, minutes: added, at: now)]
+      return [.breakEnded(at: now), .sectionStarted(label: run.section.label, minutes: added, extended: true, at: now)]
     }
   }
 
@@ -233,14 +236,14 @@ public struct Timeline: Codable, Equatable, Sendable {
     }
   }
 
-  /// A sleep at least as long as a break ends the section and counts as its break.
+  /// A sleep at least as long as the break the section earned ends the section and counts as its break.
   ///
   /// Sleep ends any call, so a call hold turns into the break when the Mac sleeps.
   /// A break that ends in sleep starts the next section on wake, so no work time passes with the lid shut.
   public mutating func systemSlept(from asleep: MonotonicInstant, to awake: MonotonicInstant) -> [TimelineEvent] {
     var events = advance(to: asleep)
     switch state {
-    case .working(let active) where awake - asleep >= Rules.breakLength:
+    case .working(let active) where awake - asleep >= active.breakLength(endingAt: asleep):
       events += rest(active, at: asleep)
 
     case .onBreak(let rest) where rest.canEnd(at: awake):
@@ -252,7 +255,7 @@ public struct Timeline: Codable, Equatable, Sendable {
     return events + advance(to: awake)
   }
 
-  /// Idle at least as long as a break ends the section and counts as its break.
+  /// Idle at least as long as the break the section earned ends the section and counts as its break.
   ///
   /// Only idle inside the section counts, so idle through the previous break doesn't end the next section.
   public mutating func idle(since idleStart: MonotonicInstant, at now: MonotonicInstant) -> [TimelineEvent] {
@@ -260,7 +263,7 @@ public struct Timeline: Codable, Equatable, Sendable {
       return []
     }
     let from = max(idleStart, active.startedAt)
-    guard now - from >= Rules.breakLength else {
+    guard now - from >= active.breakLength(endingAt: from) else {
       return []
     }
     return rest(active, at: from)
@@ -274,8 +277,7 @@ public struct Timeline: Codable, Equatable, Sendable {
     guard case .working(var active) = state else {
       return
     }
-    let shortest = active.startedAt + .minutes(Rules.sectionMinutes.lowerBound)
-    active.endsAt = min(active.endsAt, max(deadline, shortest, now))
+    active.endSooner(by: deadline, at: now)
     state = .working(active)
   }
 
@@ -297,19 +299,21 @@ public struct Timeline: Codable, Equatable, Sendable {
   private mutating func startBreak(
     after active: ActiveSection, outcome: SectionOutcome, at now: MonotonicInstant
   ) -> [TimelineEvent] {
+    let length = active.breakLength(endingAt: now)
     state = .onBreak(
       ActiveBreak(
         plan: active.plan,
         index: active.index,
         minutes: active.minutes,
+        workMinutes: active.workMinutes(endingAt: now),
         outcome: outcome,
         startedAt: now,
-        endsAt: now + Rules.breakLength
+        endsAt: now + length
       )
     )
     return [
       .sectionEnded(label: active.section.label, outcome: outcome, at: now),
-      .breakStarted(length: Rules.breakLength, at: now),
+      .breakStarted(length: length, at: now),
     ]
   }
 

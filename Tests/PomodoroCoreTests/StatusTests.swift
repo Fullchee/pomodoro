@@ -92,6 +92,23 @@ internal struct StatusTests {
     #expect(Status(timeline, at: minutes(0)).section?.breakMinutes == 5)
   }
 
+  @Test
+  internal func workingNamesTheBreakItsLengthEarns() throws {
+    var timeline = Timeline()
+    _ = try timeline.start(.single(label: "Draft", minutes: 45), at: minutes(0))
+    #expect(Status(timeline, at: minutes(0)).section?.breakMinutes == 10)
+    _ = try timeline.extend(at: minutes(5))
+    #expect(Status(timeline, at: minutes(5)).section?.breakMinutes == 15)
+  }
+
+  @Test
+  internal func aCallHoldCountsTheHeldMinutesTowardTheBreak() throws {
+    var timeline = Timeline()
+    _ = try timeline.start(kPlan, at: minutes(0))
+    _ = timeline.advance(to: minutes(20), inCall: true)
+    #expect(Status(timeline, at: minutes(30)).section?.breakMinutes == 10)
+  }
+
   @Test(arguments: [
     DaemonError.notIdle, .notWorking, .invalidPlan(.noSections), .invalidSetting(.unknown("x")), .passwordNotSet,
     .wrongPassword, .emptyPassword, .onBreak, .noExtensionsLeft, .outsideWorkHours(startHour: 9, endHour: 17),

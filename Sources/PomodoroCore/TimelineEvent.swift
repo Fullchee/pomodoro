@@ -15,5 +15,6 @@ public enum TimelineEvent: Equatable, Sendable {
   case sectionEnded(label: String, outcome: SectionOutcome, at: MonotonicInstant)
   /// The running section got more time; `minutes` is its new length.
   case sectionExtended(label: String, minutes: Int, at: MonotonicInstant)
-  case sectionStarted(label: String, minutes: Int, at: MonotonicInstant)
+  /// `extended`: an Extension ended a Break to start this run, so it earns the long Break.
+  case sectionStarted(label: String, minutes: Int, extended: Bool = false, at: MonotonicInstant)
 }

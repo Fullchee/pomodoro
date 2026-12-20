@@ -20,7 +20,7 @@ internal struct MeetingHoldTests {
     var timeline = try working()
     _ = timeline.advance(to: at(20), heldMeetingDay: kToday)
     _ = timeline.advance(to: at(30))
-    _ = try timeline.setIntention("Next", at: at(36))
+    _ = try timeline.setIntention("Next", at: at(40))
     _ = try timeline.start(.single(label: "Write", minutes: 20), at: at(40))
     return timeline
   }
@@ -44,7 +44,7 @@ internal struct MeetingHoldTests {
     #expect(
       events == [
         .callHoldEnded(reason: .meeting, capReached: false, at: at(32)),
-        .sectionEnded(label: "Code", outcome: .missed, at: at(32)), .breakStarted(length: .seconds(300), at: at(32)),
+        .sectionEnded(label: "Code", outcome: .missed, at: at(32)), .breakStarted(length: .seconds(600), at: at(32)),
       ])
   }
 

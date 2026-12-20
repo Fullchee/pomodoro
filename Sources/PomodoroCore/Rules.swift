@@ -18,8 +18,12 @@ public struct Rules: Codable, Equatable, Sendable {
   /// Auto-start fires within a second of input, so `pomo plan` may replace an auto-started section this early.
   /// It stays below the shortest section, so a takeover never ends a section in the past.
   public static let autoStartTakeoverMinutes = 5
-  /// Minutes of every break; fixed.
+  /// Minutes of the shortest break, after a Work session of `defaultSectionMinutes` or less; fixed.
   public static let breakMinutes = 5
+  /// Minutes of the break after a Work session up to the 45-minute cap; fixed.
+  public static let mediumBreakMinutes = 10
+  /// Minutes of the break after an extended Work session, or one held past the 45-minute cap; fixed.
+  public static let longBreakMinutes = 15
   /// Minutes one extension adds; fixed.
   public static let extensionMinutes = 30
   /// Extensions allowed per Journal Day; fixed, so no setting turns the limit off.
@@ -53,7 +57,7 @@ public struct Rules: Codable, Equatable, Sendable {
   /// Minutes a section's break must end before a calendar event.
   public var calendarGapMinutes = 5
 
-  /// Minutes a section must end before a calendar event, so its break also ends before it.
+  /// Minutes a section must end before a calendar event, so its shortest break also ends before it.
   public var minutesBeforeEvent: Int {
     calendarGapMinutes + Self.breakMinutes
   }
@@ -66,6 +70,14 @@ public struct Rules: Codable, Equatable, Sendable {
   /// Creates the default settings.
   public init() {
     // Every setting has its default.
+  }
+
+  /// Longer breaks help more after demanding work (Albulescu et al. 2022); the bands are a first guess.
+  public static func breakMinutes(afterWorkMinutes work: Int, extended: Bool) -> Int {
+    if extended || work > sectionMinutes.upperBound {
+      return longBreakMinutes
+    }
+    return work > defaultSectionMinutes ? mediumBreakMinutes : breakMinutes
   }
 
   /// Monday to Friday, from `workDayStartHour` up to `workDayEndHour`, in the Journal's Toronto time.
