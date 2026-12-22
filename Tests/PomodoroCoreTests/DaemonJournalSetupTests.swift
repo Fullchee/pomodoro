@@ -8,7 +8,7 @@ internal struct DaemonJournalSetupTests {
   internal func savedWithoutAPasswordYet() async throws {
     let daemon = try Harness()
     #expect(await daemon.cli(.setJournal(kJournalConfig, password: "")) == .ok)
-    #expect(try daemon.store.loadConfig()?.journal == kJournalConfig)
+    #expect(daemon.saved.config.journal == kJournalConfig)
   }
 
   @Test
@@ -33,7 +33,7 @@ internal struct DaemonJournalSetupTests {
   @Test
   internal func savedInTheConfigAndLogged() async throws {
     let daemon = try await syncing()
-    #expect(try daemon.store.loadConfig()?.journal == kJournalConfig)
+    #expect(daemon.saved.config.journal == kJournalConfig)
     #expect(daemon.log.all.contains(.journalSet))
   }
 

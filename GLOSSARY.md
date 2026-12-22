@@ -67,3 +67,7 @@ _Avoid_: Outbox, notifications
 **Task source**:
 A service the **Break** lock lists items from to pick as an **Intention**: Jira or Todoist. Connecting again replaces its config, and only the newest config's answer counts.
 _Avoid_: Integration, provider
+
+**Saved state**:
+What the daemon keeps on disk so a restart can't end a **Work session** or **Break**: its timeline, its config with the **Settings password**'s hash, and what it owes the Journal. A reboot keeps all but the timeline. The config is lost when it can't be read, or when it's gone after a password was set.
+_Avoid_: Store, snapshot, persistence

@@ -82,7 +82,7 @@ internal struct DaemonMeetingTests {
   internal func patternsAreTrimmedAndShownInTheSettings() async throws {
     let daemon = try await withPatterns(["  Sprint planning ", "1:1"])
     #expect(await daemon.cli(.settings) == .settings(Rules(), meetingPatterns: ["Sprint planning", "1:1"]))
-    #expect(try daemon.store.loadConfig()?.meetingPatterns == ["Sprint planning", "1:1"])
+    #expect(daemon.saved.config.meetingPatterns == ["Sprint planning", "1:1"])
     #expect(daemon.log.all.contains(.meetingPatternsSet(["Sprint planning", "1:1"])))
   }
 
@@ -109,7 +109,7 @@ internal struct DaemonMeetingTests {
     let first = try await withPatterns()
     await runOut(first)
     _ = await first.poll(inEvent(first, title: "Sprint planning"))
-    let second = try Harness(store: first.store, clock: first.fakeClock)
+    let second = try Harness(directory: first.directory, clock: first.fakeClock)
     #expect(await second.poll(.quiet)?.meetingHoldToday == .used)
   }
 
@@ -120,7 +120,7 @@ internal struct DaemonMeetingTests {
     _ = await first.poll(inEvent(first, title: "Sprint planning", call: .zoom))
     #expect(await first.status()?.meetingHoldToday == .unused)
     _ = await first.poll(inEvent(first, title: "Sprint planning"))
-    let second = try Harness(store: first.store, clock: first.fakeClock)
+    let second = try Harness(directory: first.directory, clock: first.fakeClock)
     #expect(await second.poll(.quiet)?.meetingHoldToday == .used)
   }
 
@@ -129,7 +129,7 @@ internal struct DaemonMeetingTests {
     let first = try await withPatterns()
     await runOut(first)
     _ = await first.poll(inEvent(first, title: "Sprint planning"))
-    let second = try Harness(store: first.store, bootSession: "boot-2")
+    let second = try Harness(directory: first.directory, bootSession: "boot-2")
     #expect(await second.poll(.quiet)?.meetingHoldToday == .used)
   }
 
@@ -163,8 +163,8 @@ internal struct DaemonMeetingTests {
     await runOut(daemon)
     _ = await daemon.poll(inEvent(daemon, title: "Sprint planning"))
     _ = await daemon.poll(.quiet)
-    let types = try daemon.store.loadJournal()?.events.map(\.type)
-    #expect(types?.starts(with: ["meeting-hold", "meeting-hold-ended"]) == true)
+    let types = daemon.saved.journal.events.map(\.type)
+    #expect(types.starts(with: ["meeting-hold", "meeting-hold-ended"]))
     #expect(
       daemon.log.all.contains { if case .timeline(.callHoldStarted(_, .meeting, _)) = $0 { true } else { false } })
     #expect(!daemon.log.all.contains { if case .callHeld = $0 { true } else { false } })
@@ -177,7 +177,7 @@ internal struct DaemonMeetingTests {
     await runOut(daemon)
     #expect(await daemon.poll(inEvent(daemon, title: "Sprint planning", call: .zoom))?.phase == .meetingHold)
     #expect(daemon.log.all.contains(.callHeld(.zoom)))
-    let hold = try daemon.store.loadJournal()?.events.first { $0.type == "meeting-hold" }
+    let hold = daemon.saved.journal.events.first { $0.type == "meeting-hold" }
     #expect(hold?.detail.contains("Mic apps: us.zoom.xos") == true)
   }
 

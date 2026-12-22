@@ -1,7 +1,8 @@
 import Foundation
-import PomodoroCore
 import Synchronization
 import Testing
+
+@testable import PomodoroCore
 
 @Suite
 internal struct DaemonSettingsTests {
@@ -66,7 +67,7 @@ internal struct DaemonSettingsTests {
       return
     }
     #expect(rules.calendarGapMinutes == 6)
-    #expect(try daemon.store.loadConfig()?.rules.calendarGapMinutes == 6)
+    #expect(daemon.saved.config.rules.calendarGapMinutes == 6)
     #expect(daemon.log.all.contains(.settingChanged(name: "calendarGapMinutes", value: 6)))
   }
 
@@ -101,7 +102,7 @@ internal struct DaemonSettingsTests {
     let daemon = try await withPassword()
     #expect(await daemon.cli(.setPassword(current: nil, new: "mine")) == .failure(.wrongPassword))
     #expect(await daemon.cli(.setPassword(current: "holder", new: "next")) == .ok)
-    #expect(try daemon.store.loadConfig()?.password?.matches("next") == true)
+    #expect(daemon.saved.config.password?.matches("next") == true)
     #expect(daemon.log.all.filter { $0 == .passwordSet }.count == 2)
   }
 

@@ -4,7 +4,7 @@ import Testing
 
 @testable import PomodoroCore
 
-/// Every request that changes the timeline or the Journal queue is on disk when its answer comes back.
+/// Every request that changes the timeline, the config or the Journal queue is on disk when its answer comes back.
 @Suite
 internal struct DaemonDurabilityTests {
   @Test
@@ -32,16 +32,18 @@ internal struct DaemonDurabilityTests {
       .deleteSection(clientID: "s1"),
       .extendBreak,
       .report(.lockEscaped(reason: "test")),
+      .setPassword(current: nil, new: "holder"),
+      .changeSetting(name: "calendarGapMinutes", value: 6, password: "holder"),
+      .setAlerts(kAlerts, password: "holder"),
+      .setJournal(nil, password: "holder"),
+      .setMeetingPatterns(["Standup"], password: "holder"),
     ]
     for request in requests {
       _ = await daemon.cli(request)
-      let restarted = try Harness(store: daemon.store, clock: daemon.fakeClock)
-      #expect(journal(restarted) == journal(daemon), "\(request)")
-      #expect(timeline(restarted) == timeline(daemon), "\(request)")
+      let restarted = try Harness(directory: daemon.directory, clock: daemon.fakeClock)
+      #expect(saved(restarted) == saved(daemon), "\(request)")
     }
   }
 
-  private func journal(_ daemon: Harness) -> JournalSync { daemon.service.state.withLock { $0.journal } }
-
-  private func timeline(_ daemon: Harness) -> Timeline { daemon.service.state.withLock { $0.timeline } }
+  private func saved(_ daemon: Harness) -> SavedState { daemon.service.state.withLock { $0.saved } }
 }

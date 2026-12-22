@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 import Synchronization
 
 /// The logic of `pomodorod`, free of XPC so contract tests drive it with a fake clock, host and HTTP client.
@@ -8,23 +8,23 @@ public final class DaemonService: Sendable {
   /// Identifies one XPC connection.
   public typealias ConnectionID = Int
 
+  /// The saved state's parts read as its own, so `state.timeline` is `state.saved.timeline`.
+  @dynamicMemberLookup
   internal struct State {
-    internal var timeline: Timeline
-    internal var config: DaemonConfig
-    internal var lastTotalSleep: Duration
+    internal var saved: SavedState
     internal var apps: Set<ConnectionID> = []
     internal var wrongPasswords = 0
     internal var activity: (report: Activity, at: MonotonicInstant)?
     internal var watch = HostWatch()
     internal var alerts = AlertQueue()
-    internal var journal = JournalSync()
     internal var journalPass = JournalPass()
-    /// The password hash can't be trusted, so every password-guarded request is refused.
-    internal var configLost = false
+
+    internal subscript<Value>(dynamicMember part: WritableKeyPath<SavedState, Value>) -> Value {
+      get { saved[keyPath: part] }
+      set { saved[keyPath: part] = newValue }
+    }
   }
 
-  /// Sleep shorter than this is read noise between the two mach clocks.
-  internal static let minimumSleep = Duration.seconds(1)
   /// The app polls 4 times a second, so an older report means the app is gone.
   internal static let activityLifetime = Duration.seconds(activityLifetimeSeconds)
 
@@ -33,20 +33,19 @@ public final class DaemonService: Sendable {
   internal let clock: any MonotonicClock
   internal let host: any HostState
   internal let http: any HTTPClient
-  internal let store: FileDaemonStore
+  private let store: FileDaemonStore
   internal let tamperLog: TamperLog?
-  private let bootSession: String
   internal let passwordIterations: Int
   internal let log: @Sendable (DaemonLogEntry) -> Void
   internal let state: Mutex<State>
 
-  /// Creates the service and restores its saved state.
+  /// Creates the service and restores the state saved in `directory`.
   @preconcurrency
   public init(
     clock: any MonotonicClock,
     host: any HostState,
     http: any HTTPClient,
-    store: FileDaemonStore,
+    directory: URL,
     bootSession: String,
     passwordIterations: Int = PasswordHash.defaultIterations,
     log: @escaping @Sendable (DaemonLogEntry) -> Void
@@ -54,40 +53,21 @@ public final class DaemonService: Sendable {
     self.clock = clock
     self.host = host
     self.http = http
-    self.store = store
-    self.bootSession = bootSession
     self.passwordIterations = passwordIterations
     self.log = log
-
-    tamperLog = Self.openTamperLog(store: store, log: log)
-    let (config, configReadable) = Self.loadConfig(store: store, log: log)
-    var initial = State(timeline: Timeline(rules: config.rules), config: config, lastTotalSleep: clock.totalSleep)
-    initial.configLost = !configReadable || (store.passwordWasSet && config.password == nil)
-    do {
-      initial.journal = try store.loadJournal() ?? initial.journal
-    } catch {
-      log(.storeFailed("journal queue unreadable, starting empty: \(error)"))
-    }
-    let earlierBoot = Self.restoreTimeline(into: &initial, store: store, bootSession: bootSession, log: log)
-    state = Mutex(initial)
-    // Installs from before the marker existed, or whose marker write failed, get it now.
-    if config.password != nil, !store.passwordWasSet {
-      markPasswordSet()
-    }
+    tamperLog = Self.openTamperLog(in: directory, log: log)
+    store = FileDaemonStore(directory: directory, bootSession: bootSession, log: log)
+    state = Mutex(State(saved: store.restore(clockSleep: clock.totalSleep)))
     mutate { state in
-      if state.configLost {
-        tamper(.configLost, in: &state)
+      if state.configLost { tamper(.configLost, in: &state) }
+      guard let earlierBoot = state.earlierBoot else {
+        return
       }
-    }
-    guard let earlierBoot else {
-      return
-    }
-    mutate { state in
       state.journal.forgetOpenSection()
-      if case .onBreak = earlierBoot.timeline.state { tamper(.restartDuringBreak, in: &state) }
+      if case .onBreak = earlierBoot.state { tamper(.restartDuringBreak, in: &state) }
     }
-    // Replaces the earlier boot's file, so another restart in this boot doesn't report trigger 5 again.
-    state.withLock { saveTimeline($0) }
+    // A save of its own, so a crash before trigger 5 is in the Journal queue still reports it on the next start.
+    mutate { $0.earlierBoot = nil }
   }
 
   /// Called every second: passes deadlines with no client connected, auto-starts, and watches for tampering.
@@ -178,12 +158,12 @@ public final class DaemonService: Sendable {
   private func catchUp(_ state: inout State) {
     let now = clock.now
     let totalSleep = clock.totalSleep
-    let slept = totalSleep - state.lastTotalSleep
-    state.lastTotalSleep = totalSleep
+    let slept = totalSleep - state.totalSleep
+    state.totalSleep = totalSleep
     let activity = freshActivity(state)
     let inCall = activity?.report.call.isCall ?? false
     var events: [TimelineEvent]
-    if slept >= Self.minimumSleep {
+    if slept >= SavedState.minimumSleep {
       events = state.timeline.systemSlept(from: now - slept, to: now)
       state.alerts.wokeUp()
     } else {
@@ -233,42 +213,13 @@ public final class DaemonService: Sendable {
     state.journal.zone(on: JournalDay.of(host.wallClock))
   }
 
-  /// Runs `body` under the lock; the timeline and the Journal queue it changed are on disk before the lock opens.
+  /// Runs `body` under the lock; what it changed in the saved state is on disk before the lock opens.
   internal func mutate<Result>(_ body: (inout State) -> Result) -> Result {
     state.withLock { state in
-      let timeline = state.timeline
-      let journal = state.journal
-      let totalSleep = state.lastTotalSleep
+      let before = state.saved
       let result = body(&state)
-      // A restart replays sleep since the saved total, so an unsaved sleep would join the next one.
-      if state.timeline != timeline || state.lastTotalSleep - totalSleep >= Self.minimumSleep {
-        saveTimeline(state)
-      }
-      if state.journal != journal {
-        saveJournal(state)
-      }
+      store.save(from: before, to: state.saved)
       return result
-    }
-  }
-
-  private func saveTimeline(_ state: State) {
-    let saved = SavedTimeline(
-      bootSession: bootSession,
-      totalSleepNanoseconds: state.lastTotalSleep.nanoseconds,
-      timeline: state.timeline
-    )
-    do {
-      try store.save(saved)
-    } catch {
-      log(.storeFailed("timeline not saved: \(error)"))
-    }
-  }
-
-  private func saveJournal(_ state: State) {
-    do {
-      try store.save(state.journal)
-    } catch {
-      log(.storeFailed("journal queue not saved: \(error)"))
     }
   }
 

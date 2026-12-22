@@ -47,7 +47,7 @@ internal struct DaemonTamperAlertTests {
     _ = await first.poll(.quiet)
     _ = await first.cli(.start(minutes: 10, label: "Code"))
     _ = await first.cli(.done)
-    let second = try Harness(store: first.store, bootSession: "boot-2")
+    let second = try Harness(directory: first.directory, bootSession: "boot-2")
     #expect(try second.tamperRecords.map(\.trigger) == [5])
   }
 

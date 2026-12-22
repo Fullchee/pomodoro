@@ -16,7 +16,7 @@ internal enum PomodoroDaemon {
       clock: MachContinuousClock(),
       host: SystemHost(),
       http: URLSessionHTTPClient(),
-      store: FileDaemonStore(directory: directory),
+      directory: directory,
       bootSession: BootSession.current()
     ) { entry in
       do {

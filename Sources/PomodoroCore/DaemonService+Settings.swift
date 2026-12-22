@@ -79,7 +79,6 @@ extension DaemonService {
     }
     state.config.journal = journal
     state.journalPass.retryNow()
-    saveConfig(state.config)
     log(.journalSet)
     return .ok
   }
@@ -91,7 +90,6 @@ extension DaemonService {
       return .failure(.emptyMeetingPattern)
     }
     state.config.meetingPatterns = trimmed
-    saveConfig(state.config)
     log(.meetingPatternsSet(trimmed))
     return .settings(state.config.rules, meetingPatterns: trimmed)
   }
@@ -102,7 +100,6 @@ extension DaemonService {
     } catch {
       return .failure(.invalidSetting(error))
     }
-    saveConfig(state.config)
     log(.settingChanged(name: name, value: value))
     return .settings(state.config.rules, meetingPatterns: state.config.meetingPatterns)
   }
@@ -112,8 +109,6 @@ extension DaemonService {
       return .failure(.emptyPassword)
     }
     state.config.password = PasswordHash(password: new, iterations: passwordIterations)
-    saveConfig(state.config)
-    markPasswordSet()
     log(.passwordSet)
     return .ok
   }
@@ -126,7 +121,6 @@ extension DaemonService {
       return .failure(error)
     }
     state.config.alerts = alerts
-    saveConfig(state.config)
     log(.alertsSet)
     state.alerts.push(title: "Pomodoro alerts on", message: "Tamper alerts for this Mac now come here.")
     return .ok
@@ -161,21 +155,5 @@ extension DaemonService {
       tamper(.wrongPassword(times: state.wrongPasswords), in: &state)
     }
     return .wrongPassword
-  }
-
-  internal func markPasswordSet() {
-    do {
-      try store.markPasswordSet()
-    } catch {
-      log(.storeFailed("password marker not saved: \(error)"))
-    }
-  }
-
-  private func saveConfig(_ config: DaemonConfig) {
-    do {
-      try store.save(config)
-    } catch {
-      log(.storeFailed("config not saved: \(error)"))
-    }
   }
 }

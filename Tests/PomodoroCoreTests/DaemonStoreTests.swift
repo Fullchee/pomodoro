@@ -10,46 +10,120 @@ internal func temporaryDirectory() throws -> URL {
 }
 
 internal struct DaemonStoreTests {
+  private static let boot = "boot-1"
+
+  private let directory: URL
+  private let log = LogRecorder()
+
+  private var failures: [String] {
+    log.all.compactMap { if case .storeFailed(let detail) = $0 { detail } else { nil } }
+  }
+
+  internal init() throws { directory = try temporaryDirectory() }
+
   @Test
-  internal func missingFilesLoadAsNil() throws {
-    let store = FileDaemonStore(directory: try temporaryDirectory())
-    #expect(try store.loadConfig() == nil)
-    #expect(try store.loadTimeline() == nil)
-    #expect(try store.loadJournal() == nil)
+  internal func aFreshInstallStartsWithDefaults() {
+    let fresh = store().restore(clockSleep: .seconds(30))
+    #expect(fresh == SavedState(totalSleep: .seconds(30)))
+    #expect(log.all.isEmpty)
   }
 
   @Test
-  internal func journalQueueRoundTripsAndIsPrivate() throws {
-    let store = FileDaemonStore(directory: try temporaryDirectory())
-    var journal = JournalSync()
-    journal.log("break", detail: "5 min", at: Date(timeIntervalSince1970: 1_800_000_000))
-    try store.save(journal)
-    #expect(try store.loadJournal() == journal)
-    let attributes = try FileManager.default.attributesOfItem(
-      atPath: store.directory.appending(path: "journal.json").path
-    )
-    #expect(attributes[.posixPermissions] as? Int == 0o600)
+  internal func everyChangeRestoresFromPrivateFiles() throws {
+    let changed = try savedState()
+    #expect(store().restore(clockSleep: .zero) == changed)
+    #expect(log.all.isEmpty)
+    #expect(try files() == ["config.json", "journal.json", "password-set", "timeline.json"])
+    for file in try files() {
+      let attributes = try FileManager.default.attributesOfItem(atPath: url(file).path)
+      #expect(attributes[.posixPermissions] as? Int == 0o600, "\(file)")
+    }
   }
 
   @Test
-  internal func configRoundTripsAndIsPrivate() throws {
-    let store = FileDaemonStore(directory: try temporaryDirectory())
-    var config = DaemonConfig()
-    config.rules.calendarGapMinutes = 6
-    config.password = PasswordHash(password: "pw", iterations: 1_000)
-    config.alerts = AlertConfig(ntfyURL: URL(string: "https://ntfy.sh/t"))
-    config.journal = JournalConfig(
-      baseURL: URL(string: "https://journal.example.dev")!,
-      device: JournalConfig.defaultDevice,
-      clientID: "id",
-      clientSecret: "s"
-    )
-    try store.save(config)
-    #expect(try store.loadConfig() == config)
-    let attributes = try FileManager.default.attributesOfItem(
-      atPath: store.directory.appending(path: "config.json").path
-    )
-    #expect(attributes[.posixPermissions] as? Int == 0o600)
+  internal func savingWritesOnlyWhatChanged() throws {
+    let before = SavedState()
+    var after = before
+    store().save(from: before, to: after)
+    #expect(try files().isEmpty)
+    after.config.meetingPatterns = ["Standup"]
+    store().save(from: before, to: after)
+    #expect(try files() == ["config.json"])
+  }
+
+  /// An unsaved sleep would join the next one after a restart.
+  @Test(arguments: [(Duration.milliseconds(999), false), (.seconds(1), true)])
+  internal func aSleepAloneSavesTheTimeline(slept: Duration, saves: Bool) throws {
+    let before = SavedState()
+    var after = before
+    after.totalSleep = slept
+    store().save(from: before, to: after)
+    #expect(try files() == (saves ? ["timeline.json"] : []))
+  }
+
+  @Test
+  internal func anEarlierBootsTimelineIsHandedOverUntilItIsReplaced() throws {
+    let first = try savedState()
+    let restored = store(boot: "boot-2").restore(clockSleep: .seconds(3))
+    #expect(restored.earlierBoot == first.timeline)
+    #expect(restored.timeline == Timeline(rules: first.config.rules, meetingHoldDay: first.timeline.meetingHoldDay))
+    #expect(restored.totalSleep == .seconds(3))
+    // A crash before the hand-over is saved must hand it over again.
+    #expect(store(boot: "boot-2").restore(clockSleep: .seconds(3)) == restored)
+
+    var handled = restored
+    handled.earlierBoot = nil
+    store(boot: "boot-2").save(from: restored, to: handled)
+    #expect(store(boot: "boot-2").restore(clockSleep: .zero) == handled)
+  }
+
+  @Test
+  internal func aConfigGoneAfterAPasswordWasSetIsLost() throws {
+    _ = try savedState()
+    try FileManager.default.removeItem(at: url("config.json"))
+    let restored = store().restore(clockSleep: .zero)
+    #expect(restored.configLost)
+    #expect(restored.config == DaemonConfig())
+  }
+
+  @Test
+  internal func aConfigGoneBeforeAnyPasswordIsAFreshInstall() throws {
+    var state = SavedState()
+    state.config.meetingPatterns = ["Standup"]
+    store().save(from: SavedState(), to: state)
+    try FileManager.default.removeItem(at: url("config.json"))
+    #expect(!store().restore(clockSleep: .zero).configLost)
+  }
+
+  /// Installs from before the marker existed get it on restore.
+  @Test
+  internal func restoringAPasswordRepairsItsMarker() throws {
+    _ = try savedState()
+    try FileManager.default.removeItem(at: url("password-set"))
+    #expect(!store().restore(clockSleep: .zero).configLost)
+    try FileManager.default.removeItem(at: url("config.json"))
+    #expect(store().restore(clockSleep: .zero).configLost)
+  }
+
+  /// A marker with no saved password would lock every setting, so the config goes first.
+  @Test
+  internal func theConfigIsSavedBeforeThePasswordMarker() {
+    var state = SavedState()
+    state.config.password = PasswordHash(password: "pw", iterations: 1_000)
+    let missing = FileDaemonStore(directory: directory.appending(path: "gone"), bootSession: Self.boot) { entry in
+      log.record(entry)
+    }
+    missing.save(from: SavedState(), to: state)
+    #expect(failures.map { $0.prefix { $0 != ":" } } == ["config not saved", "password marker not saved"])
+  }
+
+  @Test
+  internal func unreadableFilesFallBackAndAreLogged() throws {
+    for file in ["config.json", "timeline.json", "journal.json"] { try Data("{".utf8).write(to: url(file)) }
+    var expected = SavedState()
+    expected.configLost = true
+    #expect(store().restore(clockSleep: .zero) == expected)
+    #expect(failures.count == 3)
   }
 
   @Test
@@ -62,16 +136,6 @@ internal struct DaemonStoreTests {
     #expect(loaded.password?.matches("pw") == true)
     #expect(loaded.alerts == AlertConfig())
     #expect(loaded.journal == nil)
-  }
-
-  @Test
-  internal func timelineRoundTrips() throws {
-    let store = FileDaemonStore(directory: try temporaryDirectory())
-    var timeline = Timeline()
-    _ = try timeline.start(.single(label: "Draft", minutes: 20), at: MonotonicInstant(nanoseconds: 9))
-    let saved = SavedTimeline(bootSession: "boot", totalSleepNanoseconds: 42, timeline: timeline)
-    try store.save(saved)
-    #expect(try store.loadTimeline() == saved)
   }
 
   /// An upgrade restarts the daemon in the same boot, so a running section or break must survive it.
@@ -120,16 +184,33 @@ internal struct DaemonStoreTests {
   }
 
   @Test
-  internal func corruptFileThrows() throws {
-    let store = FileDaemonStore(directory: try temporaryDirectory())
-    try Data("{".utf8).write(to: store.directory.appending(path: "config.json"))
-    #expect(throws: (any Error).self) { try store.loadConfig() }
-  }
-
-  @Test
   internal func bootSessionIsAStableUUID() {
     let session = BootSession.current()
     #expect(UUID(uuidString: session) != nil)
     #expect(BootSession.current() == session)
+  }
+
+  private func store(boot: String = Self.boot) -> FileDaemonStore {
+    FileDaemonStore(directory: directory, bootSession: boot) { log.record($0) }
+  }
+
+  private func url(_ file: String) -> URL { directory.appending(path: file) }
+
+  private func files() throws -> [String] {
+    try FileManager.default.contentsOfDirectory(atPath: directory.path).sorted()
+  }
+
+  /// Saves a change to every part of the state, and returns it.
+  private func savedState() throws -> SavedState {
+    var state = SavedState(totalSleep: .seconds(42))
+    state.config.rules.calendarGapMinutes = 6
+    state.config.password = PasswordHash(password: "pw", iterations: 1_000)
+    state.config.alerts = kAlerts
+    state.config.journal = kJournalConfig
+    state.timeline = Timeline(rules: state.config.rules, meetingHoldDay: "2027-01-15")
+    _ = try state.timeline.start(.single(label: "Draft", minutes: 20), at: MonotonicInstant(nanoseconds: 9))
+    state.journal.log("break", detail: "5 min", at: Date(timeIntervalSince1970: 1_800_000_000))
+    store().save(from: SavedState(), to: state)
+    return state
   }
 }

@@ -11,7 +11,7 @@ internal struct DaemonSyncStoreTests {
     first.http.goOffline(true)
     _ = await first.cli(.start(minutes: 10, label: "Code"))
     _ = await first.cli(.done)
-    let second = try Harness(store: first.store, clock: first.fakeClock)
+    let second = try Harness(directory: first.directory, clock: first.fakeClock)
     await second.service.deliver()
     #expect(second.http.requests(to: kUploadPath).count == 1)
   }

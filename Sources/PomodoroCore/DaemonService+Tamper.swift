@@ -2,6 +2,15 @@ import Foundation
 import Synchronization
 
 extension DaemonService {
+  internal static func openTamperLog(in directory: URL, log: (DaemonLogEntry) -> Void) -> TamperLog? {
+    do {
+      return try TamperLog(url: directory.appending(path: TamperLog.fileName))
+    } catch {
+      log(.storeFailed("tamper log unavailable: \(error)"))
+      return nil
+    }
+  }
+
   /// Logs every event; the first of a burst also pushes to the holder.
   internal func tamper(_ found: Tamper, in state: inout State) {
     log(.tamper(found))

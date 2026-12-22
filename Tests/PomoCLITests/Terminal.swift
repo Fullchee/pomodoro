@@ -41,7 +41,7 @@ internal final class Terminal: Sendable {
       clock: clock,
       host: StillHost(),
       http: SilentHTTP(),
-      store: FileDaemonStore(directory: directory),
+      directory: directory,
       bootSession: "boot",
       passwordIterations: Self.passwordIterations
     ) { _ in

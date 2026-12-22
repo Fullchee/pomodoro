@@ -25,7 +25,7 @@ internal struct DaemonAlertSettingsTests {
   @Test
   internal func savesAndSendsATestPush() async throws {
     let daemon = try await alerting()
-    #expect(try daemon.store.loadConfig()?.alerts == kAlerts)
+    #expect(daemon.saved.config.alerts == kAlerts)
     #expect(daemon.log.all.contains(.alertsSet))
     #expect(pushes(daemon.http) == ["Pomodoro alerts on"])
   }

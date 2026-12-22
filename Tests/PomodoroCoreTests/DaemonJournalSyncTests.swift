@@ -43,13 +43,13 @@ internal struct DaemonJournalSyncTests {
     #expect(daemon.http.requests.count == 1)
     await daemon.service.deliver()
     #expect(daemon.http.requests.count == 1)
-    #expect(try daemon.store.loadJournal()?.claims.count == 1)
+    #expect(daemon.saved.journal.claims.count == 1)
 
     daemon.http.goOffline(false)
     daemon.fakeClock.advance(by: JournalPass.retry)
     await daemon.service.deliver()
     #expect(daemon.http.requests(to: kNowPath).count == 2)
-    #expect(try daemon.store.loadJournal()?.claims.isEmpty == true)
+    #expect(daemon.saved.journal.claims.isEmpty)
   }
 
   @Test
@@ -82,7 +82,7 @@ internal struct DaemonJournalSyncTests {
     daemon.http.route(kNowPath, status: 200, body: #"{"now":{"state":"break","clientId":"other"}}"#)
     _ = await daemon.cli(.start(minutes: 10, label: "Code"))
     await daemon.service.deliver()
-    #expect(try daemon.store.loadJournal()?.claims.isEmpty == true)
+    #expect(daemon.saved.journal.claims.isEmpty)
     #expect(await daemon.status()?.phase == .working)
   }
 
@@ -111,12 +111,12 @@ internal struct DaemonJournalSyncTests {
     _ = await daemon.cli(.start(minutes: 10, label: "Code"))
     _ = await daemon.cli(.done)
     await daemon.service.deliver()
-    #expect(try daemon.store.loadJournal()?.sections.count == 1)
+    #expect(daemon.saved.journal.sections.count == 1)
     daemon.http.route(kUploadPath, status: 200, body: "")
     daemon.fakeClock.advance(by: JournalPass.retry)
     await daemon.service.deliver()
     #expect(daemon.http.requests(to: kUploadPath).count == 2)
-    #expect(try daemon.store.loadJournal()?.sections.isEmpty == true)
+    #expect(daemon.saved.journal.sections.isEmpty)
   }
 
   @Test
@@ -124,7 +124,7 @@ internal struct DaemonJournalSyncTests {
     let daemon = try await syncing()
     _ = await daemon.app(.report(.lockEscaped(reason: "a")))
     _ = await daemon.app(.report(.lockEscaped(reason: "b")))
-    #expect(try daemon.store.loadJournal()?.events.map(\.type) == ["tamper-lock-escaped"])
+    #expect(daemon.saved.journal.events.map(\.type) == ["tamper-lock-escaped"])
   }
 
   @Test(arguments: [
@@ -137,7 +137,7 @@ internal struct DaemonJournalSyncTests {
     _ = await daemon.cli(.start(minutes: 10, label: "Code"))
     daemon.fakeClock.advance(by: .seconds(600))
     _ = await daemon.poll(Activity(idleSeconds: Activity.quiet.idleSeconds, call: call))
-    #expect(try daemon.store.loadJournal()?.events.first?.detail == detail)
+    #expect(daemon.saved.journal.events.first?.detail == detail)
   }
 
   @Test
@@ -172,9 +172,9 @@ internal struct DaemonJournalSyncTests {
   internal func aRestartInANewBootForgetsTheOpenSection() async throws {
     let first = try await syncing()
     _ = await first.cli(.start(minutes: 10, label: "Code"))
-    #expect(try first.store.loadJournal()?.open != nil)
-    let second = try Harness(store: first.store, bootSession: "boot-2")
-    #expect(try second.store.loadJournal()?.open == nil)
-    #expect(try second.store.loadJournal()?.claims.count == 1)
+    #expect(first.saved.journal.open != nil)
+    let second = try Harness(directory: first.directory, bootSession: "boot-2")
+    #expect(second.saved.journal.open == nil)
+    #expect(second.saved.journal.claims.count == 1)
   }
 }

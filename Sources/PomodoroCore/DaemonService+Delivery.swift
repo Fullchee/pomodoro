@@ -52,7 +52,7 @@ extension DaemonService {
     for call in pass.calls {
       let response = await fetch(call.request(pass.config))
       let step = mutate { state in
-        state.journalPass.finished(call, response, at: clock.now, queue: &state.journal)
+        state.journalPass.finished(call, response, at: clock.now, queue: &state.saved.journal)
       }
       switch step {
       case .next:
