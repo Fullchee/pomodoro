@@ -1,0 +1,110 @@
+import AppKit
+import PomodoroCore
+
+/// Everything a lock draws and asks, on whatever views the lock covers the screens with.
+///
+/// Call `fill` and `show` in any order: every shield always shows the newest screen.
+@MainActor
+internal final class LockContent {
+  private static let lineSpacing: CGFloat = 20
+
+  /// Called with what a click or a typed intention asks the daemon for.
+  internal var onRequest: (DaemonRequest) -> Void = { _ in
+    // Requests before the app sets a handler go nowhere.
+  }
+
+  private var shown: LockScreen?
+  private var lineFields: [[NSTextField]] = []
+  private var checkInRows: [NSStackView] = []
+  private let picker = CheckInPicker()
+  private let prompt = IntentionPrompt()
+  private let standup: StandupPanel
+  private let agenda: LockAgenda
+  private let day: LockDayTimeline
+  private let tickets: LockPickList
+
+  /// The view on the first shield that should take typing, or nil while no Intention is asked for.
+  internal var typingView: NSView? { prompt.isAskingForIntention ? prompt.field : nil }
+
+  /// `defaults` remembers which pick lists are folded.
+  internal init(
+    standup: StandupPanel,
+    calendar: LocalCalendar,
+    sources: [any PickSource],
+    timeline: DayTimeline,
+    defaults: UserDefaults
+  ) {
+    self.standup = standup
+    agenda = LockAgenda(calendar: calendar)
+    day = LockDayTimeline(timeline)
+    tickets = LockPickList(sources: sources, defaults: defaults)
+    tickets.onPick = { [prompt] intention in prompt.choose(intention) }
+    picker.onRequest = { [weak self] request in self?.onRequest(request) }
+    prompt.onRequest = { [weak self] request in self?.onRequest(request) }
+  }
+
+  /// Draws on these shields in place of the last ones; an empty list lets the old ones go.
+  ///
+  /// Only the first shield gets the prompts, so typing has one target.
+  internal func fill(_ shields: [NSView]) {
+    lineFields = []
+    checkInRows = []
+    for shield in shields {
+      addRows(to: shield, withPrompts: shield === shields.first)
+    }
+    drawRows()
+  }
+
+  /// Called every tick while a lock shows, and with nil once it lifts.
+  internal func show(_ screen: LockScreen?) {
+    shown = screen
+    drawRows()
+    if screen != nil { agenda.refresh(now: Date()) }
+    prompt.show(screen)
+    tickets.show(prompt.isAskingForIntention)
+  }
+
+  /// Updates the rows that every shield has its own copy of.
+  private func drawRows() {
+    let lines = shown?.lines ?? []
+    for fields in lineFields {
+      for (index, field) in fields.enumerated() {
+        field.stringValue = index < lines.count ? lines[index] : ""
+      }
+    }
+    for row in checkInRows {
+      row.isHidden = shown?.checkInDue != true
+    }
+  }
+
+  private func addRows(to shield: NSView, withPrompts: Bool) {
+    let fields = ShieldLines.makeFields()
+    let checkIn = picker.makeRow()
+    lineFields.append(fields)
+    checkInRows.append(checkIn)
+    let stack = NSStackView(views: fields + [checkIn] + (withPrompts ? takePrompts() : []))
+    stack.orientation = .vertical
+    stack.alignment = .centerX
+    stack.spacing = Self.lineSpacing
+    stack.translatesAutoresizingMaskIntoConstraints = false
+    shield.addSubview(stack)
+    NSLayoutConstraint.activate([
+      stack.centerXAnchor.constraint(equalTo: shield.centerXAnchor),
+      stack.centerYAnchor.constraint(equalTo: shield.centerYAnchor),
+    ])
+    if withPrompts {
+      agenda.attach(to: shield, above: day.view)
+      tickets.attach(to: shield)
+    }
+  }
+
+  /// Only one window can show the Stand-up note's view, so its panel closes first.
+  private func takePrompts() -> [NSView] {
+    standup.close()
+    return [prompt.reviewRow, prompt.intentionRow, prompt.extendRow, standup.note.view]
+  }
+
+  deinit {
+    // Lives as long as the app; nothing to release.
+  }
+}

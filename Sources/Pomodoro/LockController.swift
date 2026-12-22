@@ -5,28 +5,15 @@ import PomodoroCore
 /// one shield-level window per screen, kiosk options, a key event tap and a front check.
 @MainActor
 internal final class LockController: CheckedLock {
-  private static let lineSpacing: CGFloat = 20
   private static let screenUnlockedNotification = Notification.Name("com.apple.screenIsUnlocked")
 
-  /// The lock that shows, or nil when none does.
-  private var shown: LockScreen?
   private var windows: [ShieldWindow] = []
-  private var lineFields: [[NSTextField]] = []
-  private var checkInRows: [NSStackView] = []
-  private var lines: [String] = []
   private let tap = KeyTap()
-  internal let picker = CheckInPicker()
-  /// The review, extend and intention controls; the app sets their handlers.
-  internal let prompt = IntentionPrompt()
-  /// Holds the Stand-up note; the lock closes it, because only one window can show the note's view.
-  internal let standup = StandupPanel(note: StandupNote(file: StandupNote.defaultFile))
-  private let agenda: LockAgenda
-  private let day: LockDayTimeline
-  private let tickets: LockPickList
+  private let content: LockContent?
   private var observers: [any NSObjectProtocol] = []
   internal private(set) lazy var selfTest = SelfTest(lock: self)
 
-  internal var isLocked: Bool { shown != nil }
+  internal private(set) var isLocked = false
   internal var screens: [CGRect] { NSScreen.screens.map(\.frame) }
   internal var shields: [CGRect] { windows.filter(\.isVisible).map(\.frame) }
   internal var tapEnabled: Bool { tap.isEnabled }
@@ -41,37 +28,27 @@ internal final class LockController: CheckedLock {
   /// Whether a Break holds the user at this moment, read at each front event.
   internal var enforcesBreak: () -> Bool = { false }
 
-  internal init(calendar: LocalCalendar, sources: [any PickSource], timeline: DayTimeline) {
-    agenda = LockAgenda(calendar: calendar)
-    day = LockDayTimeline(timeline)
-    tickets = LockPickList(sources: sources, defaults: .standard)
-    tickets.onPick = { [prompt] intention in prompt.choose(intention) }
+  /// `content` is nil for a controller that only runs the Self-test, whose shields are invisible.
+  internal init(content: LockContent?) {
+    self.content = content
     observeFront()
   }
 
   /// Called every tick while a lock shows.
   internal func show(_ screen: LockScreen) {
-    let isStarting = !isLocked
-    shown = screen
-    update(lines: screen.lines)
-    agenda.refresh(now: Date())
-    if isStarting {
-      startLock()
-    } else {
+    let wasTyping = content?.typingView != nil
+    content?.show(screen)
+    if isLocked {
       checkFrontAtTick()
+    } else {
+      isLocked = true
+      startLock()
     }
-    for row in checkInRows {
-      row.isHidden = !screen.checkInDue
-    }
-    let wasAsking = prompt.isAskingForIntention
-    prompt.show(screen)
-    tickets.show(prompt.isAskingForIntention)
-    if prompt.isAskingForIntention, !wasAsking { focusPrompt() }
+    if !wasTyping, content?.typingView != nil { focusPrompt() }
   }
 
   /// Activation is async, so the front check starts on the tick after the lock.
   private func startLock() {
-    standup.close()
     NSApp.setActivationPolicy(.regular)
     applyKiosk()
     buildShields(visible: true)
@@ -81,22 +58,13 @@ internal final class LockController: CheckedLock {
     NSApp.activate(ignoringOtherApps: true)
   }
 
-  private func update(lines: [String]) {
-    self.lines = lines
-    for fields in lineFields {
-      for (field, text) in zip(fields, lines + Array(repeating: "", count: max(fields.count - lines.count, 0))) {
-        field.stringValue = text
-      }
-    }
-  }
-
   internal func unlock() {
     guard isLocked else {
       return
     }
     selfTest.lockWillLift()
-    shown = nil
-    prompt.show(nil)
+    isLocked = false
+    content?.show(nil)
     tap.stop()
     removeShields()
     NSApp.presentationOptions = []
@@ -153,30 +121,32 @@ internal final class LockController: CheckedLock {
       return
     }
     window.makeKeyAndOrderFront(nil)
-    if prompt.isAskingForIntention { window.makeFirstResponder(prompt.field) }
+    if let view = content?.typingView { window.makeFirstResponder(view) }
   }
 
   private func buildShields(visible: Bool) {
     removeShields()
-    for screen in NSScreen.screens {
+    windows = NSScreen.screens.map { screen in
       let window = ShieldWindow(contentRect: screen.frame, styleMask: .borderless, backing: .buffered, defer: false)
       window.level = NSWindow.Level(rawValue: Int(CGShieldingWindowLevel()))
       window.collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]
       window.backgroundColor = ShieldWindow.color
       window.isReleasedWhenClosed = false
-      if visible {
-        lineFields.append(addLines(to: window, withPrompt: windows.isEmpty))
-        window.setFrame(screen.frame, display: true)
-        window.makeKeyAndOrderFront(nil)
-      } else {
+      window.setFrame(screen.frame, display: false)
+      return window
+    }
+    guard visible else {
+      for window in windows {
         window.alphaValue = 0
         window.ignoresMouseEvents = true
-        window.setFrame(screen.frame, display: false)
         window.orderFrontRegardless()
       }
-      windows.append(window)
+      return
     }
-    update(lines: lines)
+    content?.fill(windows.compactMap(\.contentView))
+    for window in windows {
+      window.makeKeyAndOrderFront(nil)
+    }
     focusPrompt()
   }
 
@@ -185,34 +155,7 @@ internal final class LockController: CheckedLock {
       window.orderOut(nil)
     }
     windows = []
-    lineFields = []
-    checkInRows = []
-  }
-
-  private func addLines(to window: NSWindow, withPrompt: Bool) -> [NSTextField] {
-    let fields = ShieldLines.makeFields()
-    let checkIn = picker.makeRow()
-    checkIn.isHidden = shown?.checkInDue != true
-    checkInRows.append(checkIn)
-    let prompts = withPrompt ? [prompt.reviewRow, prompt.intentionRow, prompt.extendRow, standup.note.view] : []
-    let stack = NSStackView(views: fields + [checkIn] + prompts)
-    stack.orientation = .vertical
-    stack.alignment = .centerX
-    stack.spacing = Self.lineSpacing
-    stack.translatesAutoresizingMaskIntoConstraints = false
-    guard let content = window.contentView else {
-      preconditionFailure("a new NSWindow always has a content view")
-    }
-    content.addSubview(stack)
-    NSLayoutConstraint.activate([
-      stack.centerXAnchor.constraint(equalTo: content.centerXAnchor),
-      stack.centerYAnchor.constraint(equalTo: content.centerYAnchor),
-    ])
-    if withPrompt {
-      agenda.attach(to: content, above: day.view)
-      tickets.attach(to: content)
-    }
-    return fields
+    content?.fill([])
   }
 
   private func observeFront() {

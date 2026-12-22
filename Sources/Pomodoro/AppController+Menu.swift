@@ -16,8 +16,8 @@ extension AppController {
     for failure in lock.selfTest.failures {
       menu.addItem(disabled("Lock check: \(failure)"))
     }
-    menu.addItem(lock.standup.menuItem())
-    let note = lock.standup.note
+    menu.addItem(standup.menuItem())
+    let note = standup.note
     menu.addItem(item("Copy stand-up for Slack", #selector(StandupNote.copyForSlack(_:)), target: note))
     connect.addItems(to: menu)
     menu.addItem(item("Check lock", #selector(checkLock)))

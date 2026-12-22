@@ -19,11 +19,15 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
   private let jira = TaskSource.jira()
   private let todoist = TaskSource.todoist()
   private lazy var dayTimeline = DayTimeline(daemon: daemon, clock: clock)
-  internal private(set) lazy var lock = LockController(
+  internal let standup = StandupPanel(note: StandupNote(file: StandupNote.defaultFile))
+  private lazy var lockContent = LockContent(
+    standup: standup,
     calendar: calendar,
     sources: [jira, todoist],
-    timeline: dayTimeline
+    timeline: dayTimeline,
+    defaults: .standard
   )
+  internal private(set) lazy var lock = LockController(content: lockContent)
   internal private(set) lazy var connect = ConnectDialog(jira: jira, todoist: todoist)
   private let warningPanel = WarningPanel()
   private let badge = IntentionBadge()
@@ -45,8 +49,7 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
       self?.log.warning("tamper 6, lock escaped: \(reason, privacy: .public)")
       self?.link.send(.report(.lockEscaped(reason: reason)))
     }
-    lock.picker.onRequest = { [weak self] request in self?.link.send(request) }
-    lock.prompt.onRequest = { [weak self] request in self?.link.send(request) }
+    lockContent.onRequest = { [weak self] request in self?.link.send(request) }
     lock.selfTest.onFailure = { [weak self] failures in
       self?.log.error("tamper 7, lock check failed: \(failures.description, privacy: .public)")
       self?.link.send(.report(.selfTestFailed(failures.map(\.description))))

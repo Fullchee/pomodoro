@@ -20,6 +20,10 @@ _Avoid_: Goal, next task
 The lock that covers the screens while idle when auto-start waits for an **Intention**; setting it starts the **Work session**. Unlike a **Break**, it is not enforced, and it lifts when the daemon is unreachable.
 _Avoid_: Idle lock, ready screen
 
+**Lock content**:
+What a **Break** lock or **Start lock** shows: the big text and Check-in on every screen, and on the first screen also the review, **Intention**, **Extension** button, **Stand-up note**, today's events, **Day timeline** and **Task source** lists. Those lists show only while an Intention is asked for. The **Self-test**'s invisible lock has none.
+_Avoid_: Lock UI, lock view, shield content
+
 **Warning**:
 The banner over the screen as a **Work session** runs out: a notice, then an urgent one with a beep, then a countdown. The first two offer to start the **Break** now. Its level only gets stronger, and it starts over once a lock or a clear screen has shown.
 _Avoid_: Alert, reminder, warning tracker
