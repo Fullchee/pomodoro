@@ -26,12 +26,7 @@ internal struct ActivityLogTests {
   }
 
   @Test(arguments: [
-    (DaemonLogEntry.callHeld(.noCall), "Break held for a call. Mic apps: none."),
-    (
-      .callHeld(CallReading(micInUse: true, cameraInUse: false, micApps: nil)),
-      "Break held for a call. Mic apps: unknown."
-    ),
-    (.deliveryFailed("POST ntfy.sh: offline"), "Alert not delivered: POST ntfy.sh: offline."),
+    (DaemonLogEntry.deliveryFailed("POST ntfy.sh: offline"), "Alert not delivered: POST ntfy.sh: offline."),
     (.journalRefused("400"), "Journal refused: 400."),
     (.settingChanged(name: "warningMinutes", value: 3), "Setting warningMinutes = 3."),
     (.storeFailed("disk full"), "Store failed: disk full."),
@@ -47,7 +42,11 @@ internal struct ActivityLogTests {
     (.timeline(.callHoldEnded(reason: .meeting, capReached: false, at: kStart)), "Held meeting ended."),
     (
       .timeline(.callHoldStarted(label: "Draft", reason: .call, call: .zoom, at: kStart)),
-      "Section \"Draft\" ran out during a call; the break waits."
+      "Section \"Draft\" ran out during a call; the break waits. Mic apps: us.zoom.xos."
+    ),
+    (
+      .timeline(.callHoldStarted(label: "Draft", reason: .meeting, call: .zoom, at: kStart)),
+      "Section \"Draft\" ran out during a Held meeting; the break waits. Mic apps: us.zoom.xos."
     ),
     (
       .timeline(.callHoldStarted(label: "Draft", reason: .meeting, call: nil, at: kStart)),
@@ -68,6 +67,17 @@ internal struct ActivityLogTests {
     let url = try temporaryDirectory().appending(path: ActivityLog.fileName)
     try ActivityLog(url: url).append(entry, at: Date())
     #expect(try String(contentsOf: url, encoding: .utf8).hasSuffix("  \(text)\n"))
+  }
+
+  @Test(arguments: [
+    (CallReading(micInUse: false, cameraInUse: true, micApps: []), "none"),
+    (CallReading(micInUse: true, cameraInUse: false, micApps: nil), "unknown"),
+  ])
+  internal func aHoldWithNoMicAppsToNameSaysWhy(call: CallReading, micApps: String) throws {
+    let url = try temporaryDirectory().appending(path: ActivityLog.fileName)
+    let hold = TimelineEvent.callHoldStarted(label: "Draft", reason: .call, call: call, at: kStart)
+    try ActivityLog(url: url).append(.timeline(hold), at: Date())
+    #expect(try String(contentsOf: url, encoding: .utf8).hasSuffix(" Mic apps: \(micApps).\n"))
   }
 
   @Test(arguments: [TimelineEvent.planStarted(task: "Spec", at: kStart), .extended(label: "Draft", at: kStart)])

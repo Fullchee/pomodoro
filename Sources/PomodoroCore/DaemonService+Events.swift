@@ -17,8 +17,6 @@ extension DaemonService {
       return
     }
     for event in events {
-      // A call inside a Held meeting makes a Meeting hold, and its mic apps still go in the log.
-      if case .callHoldStarted(_, _, let call?, _) = event { log(.callHeld(call)) }
       log(.timeline(event))
       // The daemon can't draw, so a break with no app attached has no lock. Logged out, no app can run.
       if case .breakStarted = event, state.apps.isEmpty, host.userLoggedIn {

@@ -19,10 +19,7 @@ internal struct DaemonCallTests {
     #expect(await daemon.poll(.onZoom)?.phase == .callHold)
     let ranOut = MonotonicInstant(nanoseconds: 600_000_000_000)
     #expect(
-      daemon.log.all.suffix(2) == [
-        .callHeld(.zoom),
-        .timeline(.callHoldStarted(label: "Code", reason: .call, call: .zoom, at: ranOut)),
-      ])
+      daemon.log.all.last == .timeline(.callHoldStarted(label: "Code", reason: .call, call: .zoom, at: ranOut)))
     daemon.fakeClock.advance(by: .seconds(120))
     #expect(await daemon.poll(.onZoom)?.phase == .callHold)
     let afterCall = await daemon.poll(.quiet)

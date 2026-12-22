@@ -23,9 +23,6 @@ public struct ActivityLog: Sendable {
 
   private static func text(_ entry: DaemonLogEntry) -> String? {
     switch entry {
-    case .callHeld(let reading):
-      "Break held for a call. Mic apps: \(reading.micAppsText)."
-
     case .deliveryFailed(let detail):
       "Alert not delivered: \(detail)."
 
@@ -64,8 +61,8 @@ public struct ActivityLog: Sendable {
     case .callHoldEnded(let reason, let capReached, _):
       holdEndedText(reason, capReached: capReached)
 
-    case .callHoldStarted(let label, let reason, _, _):
-      "Section \"\(label)\" ran out during \(reason == .call ? "a call" : "a Held meeting"); the break waits."
+    case .callHoldStarted(let label, let reason, let call, _):
+      holdStartedText(label, reason: reason, call: call)
 
     case .intentionSet(let intention, _):
       "Intention set: \"\(intention)\"."
@@ -111,6 +108,11 @@ public struct ActivityLog: Sendable {
     default:
       "Break ended."
     }
+  }
+
+  private static func holdStartedText(_ label: String, reason: HoldReason, call: CallReading?) -> String {
+    let text = "Section \"\(label)\" ran out during \(reason == .call ? "a call" : "a Held meeting"); the break waits."
+    return call.map { "\(text) Mic apps: \($0.micAppsText)." } ?? text
   }
 
   private static func holdEndedText(_ reason: HoldReason, capReached: Bool) -> String {

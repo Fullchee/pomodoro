@@ -166,8 +166,7 @@ internal struct DaemonMeetingTests {
     let types = daemon.saved.journal.events.map(\.type)
     #expect(types.starts(with: ["meeting-hold", "meeting-hold-ended"]))
     #expect(
-      daemon.log.all.contains { if case .timeline(.callHoldStarted(_, .meeting, _, _)) = $0 { true } else { false } })
-    #expect(!daemon.log.all.contains { if case .callHeld = $0 { true } else { false } })
+      daemon.log.all.contains { if case .timeline(.callHoldStarted(_, .meeting, nil, _)) = $0 { true } else { false } })
   }
 
   @Test
@@ -176,7 +175,10 @@ internal struct DaemonMeetingTests {
     _ = await daemon.cli(.setMeetingPatterns(["Sprint planning"], password: "holder"))
     await runOut(daemon)
     #expect(await daemon.poll(inEvent(daemon, title: "Sprint planning", call: .zoom))?.phase == .meetingHold)
-    #expect(daemon.log.all.contains(.callHeld(.zoom)))
+    #expect(
+      daemon.log.all.contains { entry in
+        if case .timeline(.callHoldStarted(_, .meeting, let call, _)) = entry { call == .zoom } else { false }
+      })
     let hold = daemon.saved.journal.events.first { $0.type == "meeting-hold" }
     #expect(hold?.detail.contains("Mic apps: us.zoom.xos") == true)
   }
