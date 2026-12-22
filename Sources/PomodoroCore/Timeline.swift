@@ -295,7 +295,7 @@ public struct Timeline: Codable, Equatable, Sendable {
 
   private mutating func rest(_ active: ActiveSection, at now: MonotonicInstant) -> [TimelineEvent] {
     state = .idle
-    return [.sectionEnded(label: active.section.label, outcome: .rested, at: now)]
+    return [.sectionEnded(label: active.section.label, outcome: .rested, breakMinutes: nil, at: now)]
   }
 
   private mutating func startBreak(
@@ -314,7 +314,9 @@ public struct Timeline: Codable, Equatable, Sendable {
       )
     )
     return [
-      .sectionEnded(label: active.section.label, outcome: outcome, at: now),
+      .sectionEnded(
+        label: active.section.label, outcome: outcome, breakMinutes: Display.wholeMinutes(length), at: now
+      ),
       .breakStarted(length: length, at: now),
     ]
   }

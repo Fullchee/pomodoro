@@ -92,7 +92,7 @@ public struct ActivityLog: Sendable {
     case .sectionExtended(let label, let length, _):
       "Section \"\(label)\" extended to \(length.minutes) min."
 
-    case .sectionEnded(let label, let outcome, _):
+    case .sectionEnded(let label, let outcome, _, _):
       "Section \"\(label)\" ended: \(outcome.rawValue)."
 
     default:

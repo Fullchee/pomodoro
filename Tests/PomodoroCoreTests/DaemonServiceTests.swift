@@ -93,7 +93,7 @@ internal struct DaemonServiceTests {
     daemon.fakeClock.advance(by: .seconds(60))
     daemon.fakeClock.sleep(for: .seconds(6 * 60))
     #expect(await daemon.status()?.phase == .idle)
-    #expect(daemon.log.all.contains { if case .timeline(.sectionEnded(_, .rested, _)) = $0 { true } else { false } })
+    #expect(daemon.log.all.contains { if case .timeline(.sectionEnded(_, .rested, _, _)) = $0 { true } else { false } })
   }
 
   @Test

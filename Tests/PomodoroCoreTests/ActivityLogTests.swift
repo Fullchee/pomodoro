@@ -59,7 +59,10 @@ internal struct ActivityLogTests {
     (.timeline(.intentionSet("Ship\nit", at: kStart)), "Intention set: \"Ship / it\"."),
     (.timeline(.relabeled(from: "A", to: "B", at: kStart)), "Section renamed from \"A\" to \"B\"."),
     (.timeline(.reviewed(label: "Draft", review: .partly, at: kStart)), "Did you do \"Draft\"? Partly."),
-    (.timeline(.sectionEnded(label: "Draft", outcome: .missed, at: kStart)), "Section \"Draft\" ended: missed."),
+    (
+      .timeline(.sectionEnded(label: "Draft", outcome: .missed, breakMinutes: 5, at: kStart)),
+      "Section \"Draft\" ended: missed."
+    ),
   ])
   internal func writesEachEntryAsPlainText(entry: DaemonLogEntry, text: String) throws {
     let url = try temporaryDirectory().appending(path: ActivityLog.fileName)

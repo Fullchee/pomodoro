@@ -28,7 +28,7 @@ internal struct JournalSyncSectionTests {
   @Test
   internal func anEndUploadsTheSectionAndRepostsTheClaim() throws {
     var sync = started()
-    record(.sectionEnded(label: "", outcome: .done, at: at(20)), in: &sync)
+    record(.sectionEnded(label: "", outcome: .done, breakMinutes: 5, at: at(20)), in: &sync)
     let calls = sync.due(at: minutes(20))
     let claim = try #require(claims(calls).first)
     #expect(claims(calls).count == 1)
@@ -44,12 +44,12 @@ internal struct JournalSyncSectionTests {
   @Test
   internal func sectionsOfOnePlanShareItsID() {
     var sync = started("A", minutes: 25, autoStarted: false, at: kMorning)
-    record(.sectionEnded(label: "", outcome: .missed, at: at(25)), in: &sync)
+    record(.sectionEnded(label: "", outcome: .missed, breakMinutes: 5, at: at(25)), in: &sync)
     record(.sectionStarted(label: "B", length: SectionLength(minutes: 20, breakMinutes: 5), at: at(30)), in: &sync)
-    record(.sectionEnded(label: "", outcome: .done, at: at(50)), in: &sync)
+    record(.sectionEnded(label: "", outcome: .done, breakMinutes: 5, at: at(50)), in: &sync)
     record(.planStarted(task: "Other", at: at(60)), in: &sync)
     record(.sectionStarted(label: "C", length: SectionLength(minutes: 20, breakMinutes: 5), at: at(60)), in: &sync)
-    record(.sectionEnded(label: "", outcome: .done, at: at(80)), in: &sync)
+    record(.sectionEnded(label: "", outcome: .done, breakMinutes: 5, at: at(80)), in: &sync)
     let sections = sync.history
     #expect(sections.map(\.label) == ["A", "B", "C"])
     #expect(sections[0].planID == sections[1].planID)
@@ -61,14 +61,14 @@ internal struct JournalSyncSectionTests {
   internal func aSectionWithNoPlanIsItsOwnTask() {
     var sync = JournalSync()
     record(.sectionStarted(label: "Solo", length: SectionLength(minutes: 15, breakMinutes: 5), at: at(0)), in: &sync)
-    record(.sectionEnded(label: "", outcome: .done, at: at(15)), in: &sync)
+    record(.sectionEnded(label: "", outcome: .done, breakMinutes: 5, at: at(15)), in: &sync)
     #expect(sync.history.first?.task == "Solo")
   }
 
   @Test
   internal func restedLeavesAnEvent() {
     var sync = started()
-    record(.sectionEnded(label: "", outcome: .rested, at: at(10)), in: &sync)
+    record(.sectionEnded(label: "", outcome: .rested, breakMinutes: nil, at: at(10)), in: &sync)
     #expect(sync.events.map(\.type) == ["rested"])
     #expect(sync.events.first?.detail == "Write")
   }
@@ -76,14 +76,14 @@ internal struct JournalSyncSectionTests {
   @Test
   internal func anEndWithNothingOpenIsIgnored() {
     var sync = JournalSync()
-    record(.sectionEnded(label: "", outcome: .done, at: at(0)), in: &sync)
+    record(.sectionEnded(label: "", outcome: .done, breakMinutes: 5, at: at(0)), in: &sync)
     #expect(sync == JournalSync())
   }
 
   @Test
   internal func anEndBeforeTheStartIsClampedToTheStart() {
     var sync = started()
-    record(.sectionEnded(label: "", outcome: .done, at: at(-1)), in: &sync)
+    record(.sectionEnded(label: "", outcome: .done, breakMinutes: 5, at: at(-1)), in: &sync)
     #expect(sync.history.first?.endedAt == kMorning)
   }
 
@@ -98,7 +98,7 @@ internal struct JournalSyncSectionTests {
   @Test
   internal func anEarlyEndOfAnAutoStartSendsAtOnce() throws {
     var sync = started("Write", minutes: 25, autoStarted: true, at: kMorning)
-    record(.sectionEnded(label: "", outcome: .rested, at: at(2)), in: &sync)
+    record(.sectionEnded(label: "", outcome: .rested, breakMinutes: nil, at: at(2)), in: &sync)
     let claim = try #require(claims(sync.due(at: minutes(2))).first)
     #expect(claim.endedAt == minutes(2))
     #expect(sync.claims.count == 1)
@@ -134,16 +134,16 @@ internal struct JournalSyncSectionTests {
     sync.forgetOpenSection()
     #expect(sync.open == nil)
     #expect(sync.plan == nil)
-    record(.sectionEnded(label: "", outcome: .done, at: at(5)), in: &sync)
+    record(.sectionEnded(label: "", outcome: .done, breakMinutes: 5, at: at(5)), in: &sync)
     #expect(sync.history.isEmpty)
   }
 
   @Test
   internal func historyKeepsThirtyDays() {
     var sync = started("Write", minutes: 25, autoStarted: false, at: minutes(-31 * 24 * 60))
-    record(.sectionEnded(label: "", outcome: .done, at: at(-31 * 24 * 60 + 20)), in: &sync)
+    record(.sectionEnded(label: "", outcome: .done, breakMinutes: 5, at: at(-31 * 24 * 60 + 20)), in: &sync)
     record(.sectionStarted(label: "Now", length: SectionLength(minutes: 20, breakMinutes: 5), at: at(0)), in: &sync)
-    record(.sectionEnded(label: "", outcome: .done, at: at(20)), in: &sync)
+    record(.sectionEnded(label: "", outcome: .done, breakMinutes: 5, at: at(20)), in: &sync)
     #expect(sync.history.map(\.label) == ["Now"])
     #expect(sync.sections.count == 2)
   }

@@ -75,7 +75,7 @@ internal struct TimelineTests {
     let events = timeline.catchUp(MacReading(now: instant(minutes: 20)))
     #expect(
       events == [
-        .sectionEnded(label: "Draft", outcome: .missed, at: instant(minutes: 20)),
+        .sectionEnded(label: "Draft", outcome: .missed, breakMinutes: 5, at: instant(minutes: 20)),
         .breakStarted(length: .seconds(300), at: instant(minutes: 20)),
       ])
   }
@@ -97,7 +97,7 @@ internal struct TimelineTests {
   internal func doneMarksTheSectionDone() throws {
     var timeline = try startedTimeline()
     let events = try timeline.finishSection(at: instant(minutes: 12))
-    #expect(events.first == .sectionEnded(label: "Draft", outcome: .done, at: instant(minutes: 12)))
+    #expect(events.first == .sectionEnded(label: "Draft", outcome: .done, breakMinutes: 5, at: instant(minutes: 12)))
   }
 
   @Test
@@ -172,7 +172,7 @@ internal struct TimelineTests {
   internal func sleepAsLongAsTheBreakEndsTheSectionAsRested() throws {
     var timeline = try startedTimeline()
     let events = timeline.catchUp(MacReading(now: instant(minutes: 10), slept: .seconds(5 * 60)))
-    #expect(events == [.sectionEnded(label: "Draft", outcome: .rested, at: instant(minutes: 5))])
+    #expect(events == [.sectionEnded(label: "Draft", outcome: .rested, breakMinutes: nil, at: instant(minutes: 5))])
     #expect(timeline.state == .idle)
   }
 

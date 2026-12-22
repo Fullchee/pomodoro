@@ -15,7 +15,7 @@ internal struct CatchUpTests {
   internal func idleInAHeldMeetingWithNoCallRests() throws {
     var timeline = try working()
     let events = timeline.catchUp(MacReading(now: at(8), heldMeetingDay: "2027-01-15", idleSince: at(3)))
-    #expect(events == [.sectionEnded(label: "Code", outcome: .rested, at: at(3))])
+    #expect(events == [.sectionEnded(label: "Code", outcome: .rested, breakMinutes: nil, at: at(3))])
   }
 
   @Test
@@ -29,7 +29,7 @@ internal struct CatchUpTests {
   internal func idleCountsAfterAShortSleep() throws {
     var timeline = try working()
     let events = timeline.catchUp(MacReading(now: at(10), slept: .seconds(120), idleSince: at(4)))
-    #expect(events == [.sectionEnded(label: "Code", outcome: .rested, at: at(4))])
+    #expect(events == [.sectionEnded(label: "Code", outcome: .rested, breakMinutes: nil, at: at(4))])
   }
 
   @Test

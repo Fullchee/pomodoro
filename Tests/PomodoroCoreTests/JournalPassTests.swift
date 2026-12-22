@@ -185,7 +185,7 @@ internal struct JournalPassTests {
   @Test
   internal func thisMacsCopyWinsOverTheAnswer() {
     var queue = started("Mac", minutes: 25, autoStarted: false, at: minutes(360))
-    record(.sectionEnded(label: "Mac", outcome: .done, at: at(385)), in: &queue)
+    record(.sectionEnded(label: "Mac", outcome: .done, breakMinutes: 5, at: at(385)), in: &queue)
     let mac = queue.history.map(\.clientID.wireID)
     let pass = Self.answered(mac.map { Self.section("Journal", id: $0, at: 360) })
     #expect(Self.labels(pass, queue) == ["Mac"])
@@ -231,7 +231,7 @@ internal struct JournalPassTests {
   internal func aSavedSectionIsTrimmedInTheQueueAndInThisMacsCopy() throws {
     var pass = JournalPass()
     var queue = started()
-    record(.sectionEnded(label: "", outcome: .done, at: at(20)), in: &queue)
+    record(.sectionEnded(label: "", outcome: .done, breakMinutes: 5, at: at(20)), in: &queue)
     var own = try #require(queue.history.first.map(DaySection.init))
     own.label = "  Review "
     own.task = " PR\n"

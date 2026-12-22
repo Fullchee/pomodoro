@@ -7,7 +7,7 @@ internal struct IdleTests {
   internal func idleAsLongAsTheBreakRestsTheSection() throws {
     var timeline = try working()
     let events = timeline.catchUp(MacReading(now: at(8), idleSince: at(3)))
-    #expect(events == [.sectionEnded(label: "Code", outcome: .rested, at: at(3))])
+    #expect(events == [.sectionEnded(label: "Code", outcome: .rested, breakMinutes: nil, at: at(3))])
     #expect(timeline.state == .idle)
   }
 
@@ -23,7 +23,7 @@ internal struct IdleTests {
     _ = try timeline.start(.single(label: "Code", minutes: 20), at: at(10))
     #expect(timeline.catchUp(MacReading(now: at(14), idleSince: at(0))).isEmpty)
     let events = timeline.catchUp(MacReading(now: at(15), idleSince: at(0)))
-    #expect(events == [.sectionEnded(label: "Code", outcome: .rested, at: at(10))])
+    #expect(events == [.sectionEnded(label: "Code", outcome: .rested, breakMinutes: nil, at: at(10))])
   }
 
   @Test

@@ -16,7 +16,8 @@ public enum TimelineEvent: Equatable, Sendable {
   /// The running section's intention changed.
   case relabeled(from: String, to: String, at: MonotonicInstant)
   case reviewed(label: String, review: SectionReview, at: MonotonicInstant)
-  case sectionEnded(label: String, outcome: SectionOutcome, at: MonotonicInstant)
+  /// `breakMinutes`: the Break the section earned, or nil when rest already counted as its Break.
+  case sectionEnded(label: String, outcome: SectionOutcome, breakMinutes: Int?, at: MonotonicInstant)
   /// The running section got more time; `length` is its new one.
   case sectionExtended(label: String, length: SectionLength, at: MonotonicInstant)
   /// `autoStarted`: a plan can still take the section over in its first minutes.

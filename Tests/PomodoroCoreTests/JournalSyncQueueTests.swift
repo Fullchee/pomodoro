@@ -38,7 +38,7 @@ internal struct JournalSyncQueueTests {
   @Test
   internal func sentAndRejectedLeaveTheQueue() {
     var sync = started()
-    record(.sectionEnded(label: "Write", outcome: .done, at: at(20)), in: &sync)
+    record(.sectionEnded(label: "Write", outcome: .done, breakMinutes: 5, at: at(20)), in: &sync)
     sync.log("break", detail: "", at: minutes(20))
     sync.checkIn(score: 5, doing: "Write", at: minutes(21))
     let calls = sync.due(at: minutes(21))
@@ -56,7 +56,7 @@ internal struct JournalSyncQueueTests {
   internal func aNewerClaimReplacesOneStillWaiting() {
     var sync = started()
     let first = claims(sync.due(at: kMorning))[0]
-    record(.sectionEnded(label: "Write", outcome: .done, at: at(10)), in: &sync)
+    record(.sectionEnded(label: "Write", outcome: .done, breakMinutes: 5, at: at(10)), in: &sync)
     // The start claim went out while the end was queued; finishing it must not drop the end.
     sync.finished(.claim(first), .sent)
     #expect(claims(sync.due(at: minutes(10))).map(\.endedAt) == [minutes(10)])

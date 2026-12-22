@@ -42,23 +42,27 @@ internal struct JournalSyncExtendTests {
 
   @Test
   internal func theEndedClaimCarriesTheBreakItGot() throws {
-    var sync = started("Write", minutes: 25, autoStarted: false, at: kMorning)
-    record(.sectionEnded(label: "Write", outcome: .missed, at: at(40)), in: &sync)
-    record(.breakStarted(length: .minutes(10), at: at(40)), in: &sync)
+    var timeline = Timeline()
+    var sync = JournalSync()
+    record(try timeline.start(.single(label: "Write", minutes: 25), at: at(0)), in: &sync)
+    record(timeline.catchUp(MacReading(now: at(25), inCall: true)), in: &sync)
+    record(timeline.catchUp(MacReading(now: at(40))), in: &sync)
     let claim = try #require(claims(sync.due(at: kMorning)).first)
-    #expect(claim.endedAt != nil)
+    #expect(claim.endedAt == minutes(40))
     #expect(claim.breakMinutes == 10)
   }
 
   @Test
-  internal func theEndedClaimCarriesItsBreakWhenTheWallClockMovesBetweenEvents() throws {
-    var sync = started("Write", minutes: 25, autoStarted: false, at: kMorning)
-    record(.sectionEnded(label: "Write", outcome: .missed, at: at(40)), in: &sync)
-    // The daemon reads the wall clock again for each event, so the same instant maps a little later.
-    sync.record(.breakStarted(length: .minutes(10), at: at(40)), call: nil) { instant in
-      journalWall(instant).addingTimeInterval(0.001)
-    }
-    #expect(try #require(claims(sync.due(at: kMorning)).first).breakMinutes == 10)
+  internal func aRestedClaimKeepsTheBreakItPredicted() throws {
+    var timeline = Timeline()
+    var sync = JournalSync()
+    record(try timeline.start(.single(label: "Write", minutes: 45), at: at(0)), in: &sync)
+    // The next event trims the session to a length that would earn a shorter break.
+    record(timeline.catchUp(MacReading(now: at(1), nextEventAt: at(25))), in: &sync)
+    record(timeline.catchUp(MacReading(now: at(11), idleSince: at(5))), in: &sync)
+    let claim = try #require(claims(sync.due(at: kMorning)).first)
+    #expect(claim.endedAt == minutes(5))
+    #expect(claim.breakMinutes == 10)
   }
 
   @Test

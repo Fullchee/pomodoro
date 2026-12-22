@@ -58,7 +58,11 @@ internal struct DaemonCallTests {
     #expect(await daemon.poll(Activity(idleSeconds: 5 * 60, call: .noCall))?.phase == .idle)
     #expect(
       daemon.log.all.contains(
-        .timeline(.sectionEnded(label: "Read", outcome: .rested, at: MonotonicInstant(nanoseconds: 180_000_000_000)))
+        .timeline(
+          .sectionEnded(
+            label: "Read", outcome: .rested, breakMinutes: nil, at: MonotonicInstant(nanoseconds: 180_000_000_000)
+          )
+        )
       ))
   }
 }

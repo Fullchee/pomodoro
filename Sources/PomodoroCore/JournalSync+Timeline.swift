@@ -30,8 +30,8 @@ extension JournalSync {
     case .extended, .sectionExtended:
       recordExtension(event, wall: wall)
 
-    case .sectionEnded(_, let outcome, let at):
-      sectionEnded(outcome: outcome, at: wall(at))
+    case .sectionEnded(_, let outcome, let breakMinutes, let at):
+      sectionEnded(outcome: outcome, breakMinutes: breakMinutes, at: wall(at))
 
     case .autoStartReplaced(_, let at):
       openSectionReplaced(at: wall(at))
@@ -93,8 +93,10 @@ extension JournalSync {
   }
 
   /// The section goes up as finished, and the shared timeline hears when it ended.
-  private mutating func sectionEnded(outcome: SectionOutcome, at: Date) {
-    guard let section = open else {
+  ///
+  /// The open section only predicts its Break; one that rested got none, so its claim keeps the prediction.
+  private mutating func sectionEnded(outcome: SectionOutcome, breakMinutes: Int?, at: Date) {
+    guard var section = open else {
       return
     }
     open = nil
@@ -110,6 +112,7 @@ extension JournalSync {
     )
     sections = Self.capped(sections + [finished])
     history = (history + [finished]).filter { at.timeIntervalSince($0.startedAt) <= Self.historyLength }
+    if let breakMinutes { section.breakMinutes = breakMinutes }
     queue(claim(section, endedAt: finished.endedAt, sendAfter: nil))
     if outcome == .rested { log("rested", detail: section.label, at: at) }
   }
@@ -152,12 +155,7 @@ extension JournalSync {
   private mutating func recordBreak(_ event: TimelineEvent, wall: (MonotonicInstant) -> Date) {
     switch event {
     case .breakStarted(let length, let at):
-      let minutes = Display.wholeMinutes(length)
-      // A claim only predicts its break; the section that just ended goes up with the one it got.
-      if let ended = history.last, let index = claims.firstIndex(where: { $0.clientID == ended.clientID }) {
-        claims[index].breakMinutes = minutes
-      }
-      log("break", detail: "\(minutes) min", at: wall(at))
+      log("break", detail: "\(Display.wholeMinutes(length)) min", at: wall(at))
 
     case .breakExtended(let minutes, let at):
       log("break-extended", detail: "+\(minutes) min", at: wall(at))
