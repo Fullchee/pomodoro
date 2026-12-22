@@ -23,8 +23,7 @@ extension DaemonService {
     let cap = autoStarted ? nil : state.config.rules.maxSectionMinutes(zone: zone(state))
     do {
       let events = try state.timeline.start(plan, at: clock.now, autoStarted: autoStarted, maxMinutes: cap)
-      state.journal.planStarted(task: Status(state.timeline, at: clock.now).section?.task ?? plan.task)
-      record(events, autoStarted: autoStarted, in: &state)
+      record(events, in: &state)
       return nil
     } catch .invalidPlan(let reason) {
       return .invalidPlan(reason)
@@ -35,7 +34,7 @@ extension DaemonService {
 
   internal func finish(in state: inout State) -> DaemonResponse {
     do {
-      record(try state.timeline.finishSection(at: clock.now), autoStarted: false, in: &state)
+      record(try state.timeline.finishSection(at: clock.now), in: &state)
     } catch {
       return .failure(.notWorking)
     }
@@ -57,7 +56,7 @@ extension DaemonService {
     }
     state.journal.extensions.spend(at: now)
     state.journal.extended(label: active.section.label, at: now)
-    record(events, autoStarted: false, in: &state)
+    record(events, in: &state)
     return .status(status(state))
   }
 
@@ -110,7 +109,7 @@ extension DaemonService {
 
   internal func setIntention(_ text: String, in state: inout State) -> DaemonResponse {
     do {
-      record(try state.timeline.setIntention(text, at: clock.now), autoStarted: false, in: &state)
+      record(try state.timeline.setIntention(text, at: clock.now), in: &state)
     } catch {
       return .failure(.emptyIntention)
     }
@@ -119,7 +118,7 @@ extension DaemonService {
 
   internal func review(_ review: SectionReview, in state: inout State) -> DaemonResponse {
     do {
-      record(try state.timeline.review(review, at: clock.now), autoStarted: false, in: &state)
+      record(try state.timeline.review(review, at: clock.now), in: &state)
     } catch {
       return .failure(.reviewNotDue)
     }
@@ -128,7 +127,7 @@ extension DaemonService {
 
   internal func extendBreak(in state: inout State) -> DaemonResponse {
     do {
-      record(try state.timeline.extendBreak(at: clock.now), autoStarted: false, in: &state)
+      record(try state.timeline.extendBreak(at: clock.now), in: &state)
     } catch {
       return .failure(.notOnBreak)
     }

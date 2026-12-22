@@ -6,8 +6,10 @@ import Testing
 internal struct JournalSyncExtendTests {
   @Test
   internal func anExtensionRepostsTheClaimWithTheNewLength() throws {
-    var sync = started()
-    record(.sectionExtended(label: "Write", minutes: 55, at: at(20)), in: &sync)
+    var timeline = Timeline()
+    var sync = JournalSync()
+    record(try timeline.start(.single(label: "Write", minutes: 25), at: at(0)), in: &sync)
+    record(try timeline.extend(at: at(20)), in: &sync)
     let calls = sync.due(at: kMorning)
     #expect(claims(calls).count == 1)
     let claim = try #require(claims(calls).first)
@@ -23,18 +25,19 @@ internal struct JournalSyncExtendTests {
   }
 
   @Test
-  internal func anExtensionThatEndsItsBreakClaimsTheLongBreak() throws {
+  internal func anExtensionThatEndsItsBreakClaimsTheLongBreakUnderTheSamePlan() throws {
     var timeline = Timeline()
-    _ = try timeline.start(.single(label: "Write", minutes: 25), at: at(0))
-    _ = timeline.advance(to: at(25))
     var sync = JournalSync()
-    sync.planStarted(task: "Task")
-    for event in try timeline.extend(at: at(26)) {
-      sync.record(event, autoStarted: false, call: nil, wall: journalWall)
-    }
+    let plan = Plan(task: "Task", sections: [PlannedSection(label: "Write", minutes: 25)])
+    record(try timeline.start(plan, at: at(0)), in: &sync)
+    record(timeline.advance(to: at(25)), in: &sync)
+    record(try timeline.extend(at: at(26)), in: &sync)
     let claim = try #require(claims(sync.due(at: kMorning)).last)
     #expect(claim.plannedMinutes == Rules.extensionMinutes)
     #expect(claim.breakMinutes == Rules.longBreakMinutes)
+    record(timeline.advance(to: at(56)), in: &sync)
+    #expect(sync.history.map(\.task) == ["Task", "Task"])
+    #expect(Set(sync.history.map(\.planID)).count == 1)
   }
 
   @Test
@@ -52,7 +55,7 @@ internal struct JournalSyncExtendTests {
     var sync = started("Write", minutes: 25, autoStarted: false, at: kMorning)
     record(.sectionEnded(label: "Write", outcome: .missed, at: at(40)), in: &sync)
     // The daemon reads the wall clock again for each event, so the same instant maps a little later.
-    sync.record(.breakStarted(length: .minutes(10), at: at(40)), autoStarted: false, call: nil) { instant in
+    sync.record(.breakStarted(length: .minutes(10), at: at(40)), call: nil) { instant in
       journalWall(instant).addingTimeInterval(0.001)
     }
     #expect(try #require(claims(sync.due(at: kMorning)).first).breakMinutes == 10)

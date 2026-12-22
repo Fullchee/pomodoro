@@ -46,6 +46,7 @@ public struct Timeline: Codable, Equatable, Sendable {
       throw .invalidPlan(error)
     }
     pendingIntention = nil
+    events.append(.planStarted(task: plan.task, at: startAt))
     return events + [startSection(plan, index: 0, autoStarted: autoStarted, at: startAt)]
   }
 
@@ -166,7 +167,7 @@ public struct Timeline: Codable, Equatable, Sendable {
       active.minutes += added
       active.endsAt += .minutes(added)
       state = .working(active)
-      return [.sectionExtended(label: active.section.label, minutes: active.minutes, at: now)]
+      return [.sectionExtended(label: active.section.label, length: active.length, at: now)]
 
     case .callHold(var active, let reason):
       // The run's length includes the time held, so the Journal's end matches `endsAt`.
@@ -176,7 +177,7 @@ public struct Timeline: Codable, Equatable, Sendable {
       state = .working(active)
       return [
         .callHoldEnded(reason: reason, capReached: false, at: now),
-        .sectionExtended(label: active.section.label, minutes: active.minutes, at: now),
+        .sectionExtended(label: active.section.label, length: active.length, at: now),
       ]
 
     case .onBreak(let rest):
@@ -186,7 +187,7 @@ public struct Timeline: Codable, Equatable, Sendable {
       var run = ActiveSection(plan: plan, index: rest.index, minutes: added, startedAt: now, autoStarted: false)
       run.extended = true
       state = .working(run)
-      return [.breakEnded(at: now), .sectionStarted(label: run.section.label, minutes: added, extended: true, at: now)]
+      return [.breakEnded(at: now), run.started]
     }
   }
 
@@ -284,11 +285,11 @@ public struct Timeline: Codable, Equatable, Sendable {
   private mutating func startSection(
     _ plan: Plan, index: Int, autoStarted: Bool, at now: MonotonicInstant
   ) -> TimelineEvent {
-    let section = plan.sections[index]
-    state = .working(
-      ActiveSection(plan: plan, index: index, minutes: section.minutes, startedAt: now, autoStarted: autoStarted)
+    let run = ActiveSection(
+      plan: plan, index: index, minutes: plan.sections[index].minutes, startedAt: now, autoStarted: autoStarted
     )
-    return .sectionStarted(label: section.label, minutes: section.minutes, at: now)
+    state = .working(run)
+    return run.started
   }
 
   private mutating func rest(_ active: ActiveSection, at now: MonotonicInstant) -> [TimelineEvent] {

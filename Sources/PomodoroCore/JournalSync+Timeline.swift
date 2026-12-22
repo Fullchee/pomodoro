@@ -17,16 +17,18 @@ extension JournalSync {
   /// `call` is the newest fresh call reading, nil when there is none; a hold names its mic apps from it.
   internal mutating func record(
     _ event: TimelineEvent,
-    autoStarted: Bool,
     call: CallReading?,
     wall: (MonotonicInstant) -> Date
   ) {
     switch event {
-    case .sectionStarted(let label, let minutes, let extended, let at):
-      sectionStarted(label: label, minutes: minutes, extended: extended, autoStarted: autoStarted, at: wall(at))
+    case .planStarted(let task, _):
+      planStarted(task: task)
 
-    case .sectionExtended(_, let minutes, _):
-      openSectionExtended(minutes: minutes)
+    case .sectionStarted(let label, let length, let autoStarted, let at):
+      sectionStarted(label: label, length: length, autoStarted: autoStarted, at: wall(at))
+
+    case .sectionExtended(_, let length, _):
+      openSectionExtended(length)
 
     case .sectionEnded(_, let outcome, let at):
       sectionEnded(outcome: outcome, at: wall(at))
@@ -52,7 +54,12 @@ extension JournalSync {
     }
   }
 
-  private mutating func sectionStarted(label: String, minutes: Int, extended: Bool, autoStarted: Bool, at: Date) {
+  /// A new plan gets its own id; its sections share it.
+  private mutating func planStarted(task: String) {
+    plan = CurrentPlan(id: UUID(), task: task)
+  }
+
+  private mutating func sectionStarted(label: String, length: SectionLength, autoStarted: Bool, at: Date) {
     let current = plan ?? CurrentPlan(id: UUID(), task: label)
     plan = current
     let section = OpenSection(
@@ -60,8 +67,8 @@ extension JournalSync {
       planID: current.id,
       task: current.task,
       label: label,
-      minutes: minutes,
-      breakMinutes: Rules.breakMinutes(afterWorkMinutes: minutes, extended: extended),
+      minutes: length.minutes,
+      breakMinutes: length.breakMinutes,
       startedAt: at
     )
     open = section
@@ -147,12 +154,12 @@ extension JournalSync {
   }
 
   /// The open section runs longer, so the shared timeline hears its new length.
-  private mutating func openSectionExtended(minutes: Int) {
+  private mutating func openSectionExtended(_ length: SectionLength) {
     guard var section = open else {
       return
     }
-    section.minutes = minutes
-    section.breakMinutes = Rules.breakMinutes(afterWorkMinutes: minutes, extended: true)
+    section.minutes = length.minutes
+    section.breakMinutes = length.breakMinutes
     open = section
     queue(claim(section, endedAt: nil, sendAfter: nil))
   }

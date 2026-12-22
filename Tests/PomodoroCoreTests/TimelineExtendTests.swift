@@ -19,7 +19,8 @@ internal struct TimelineExtendTests {
     var timeline = Timeline()
     _ = try timeline.start(kTwoSections, at: at(0))
     let events = try timeline.extend(at: at(5))
-    #expect(events == [.sectionExtended(label: "Draft", minutes: 50, at: at(5))])
+    let length = SectionLength(minutes: 50, breakMinutes: 15)
+    #expect(events == [.sectionExtended(label: "Draft", length: length, at: at(5))])
     #expect(timeline.remaining(at: at(5)) == .seconds(45 * 60))
     #expect(timeline.advance(to: at(49)).isEmpty)
     let ended = timeline.advance(to: at(50))
@@ -52,7 +53,7 @@ internal struct TimelineExtendTests {
     #expect(
       events == [
         .callHoldEnded(reason: .call, capReached: false, at: at(25)),
-        .sectionExtended(label: "Draft", minutes: 55, at: at(25)),
+        .sectionExtended(label: "Draft", length: SectionLength(minutes: 55, breakMinutes: 15), at: at(25)),
       ])
     #expect(timeline.phase(at: at(25)) == .working)
     #expect(timeline.remaining(at: at(25)) == .seconds(30 * 60))
@@ -67,12 +68,13 @@ internal struct TimelineExtendTests {
     #expect(
       events == [
         .breakEnded(at: at(21)),
-        .sectionStarted(label: "Draft", minutes: 30, extended: true, at: at(21)),
+        .sectionStarted(label: "Draft", length: SectionLength(minutes: 30, breakMinutes: 15), at: at(21)),
       ])
     _ = timeline.advance(to: at(51))
     _ = try timeline.setIntention("Edit", at: at(52))
     let next = timeline.advance(to: at(66))
-    #expect(next.last == .sectionStarted(label: "Edit", minutes: 25, at: at(66)))
+    let length = SectionLength(minutes: 25, breakMinutes: 5)
+    #expect(next.last == .sectionStarted(label: "Edit", length: length, at: at(66)))
   }
 
   @Test

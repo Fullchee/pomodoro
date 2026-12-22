@@ -9,12 +9,14 @@ public enum TimelineEvent: Equatable, Sendable {
   case callHoldStarted(label: String, reason: HoldReason, at: MonotonicInstant)
   /// Set on the break lock for the next section, or while idle for the next auto-start.
   case intentionSet(String, at: MonotonicInstant)
+  /// A plan began; every section until the next one belongs to it.
+  case planStarted(task: String, at: MonotonicInstant)
   /// The running section's intention changed.
   case relabeled(from: String, to: String, at: MonotonicInstant)
   case reviewed(label: String, review: SectionReview, at: MonotonicInstant)
   case sectionEnded(label: String, outcome: SectionOutcome, at: MonotonicInstant)
-  /// The running section got more time; `minutes` is its new length.
-  case sectionExtended(label: String, minutes: Int, at: MonotonicInstant)
-  /// `extended`: an Extension ended a Break to start this run, so it earns the long Break.
-  case sectionStarted(label: String, minutes: Int, extended: Bool = false, at: MonotonicInstant)
+  /// The running section got more time; `length` is its new one.
+  case sectionExtended(label: String, length: SectionLength, at: MonotonicInstant)
+  /// `autoStarted`: a plan can still take the section over in its first minutes.
+  case sectionStarted(label: String, length: SectionLength, autoStarted: Bool = false, at: MonotonicInstant)
 }

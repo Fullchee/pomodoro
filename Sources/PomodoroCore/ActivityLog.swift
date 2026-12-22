@@ -17,11 +17,11 @@ public struct ActivityLog: Sendable {
   }
 
   /// Intentions can hold line breaks, but each entry must stay on one line.
-  private static func line(_ entry: DaemonLogEntry, at date: Date) -> String {
-    "\(date.formatted(format))  \(text(entry).replacing("\n", with: " / "))\n"
+  private static func line(_ text: String, at date: Date) -> String {
+    "\(date.formatted(format))  \(text.replacing("\n", with: " / "))\n"
   }
 
-  private static func text(_ entry: DaemonLogEntry) -> String {
+  private static func text(_ entry: DaemonLogEntry) -> String? {
     switch entry {
     case .callHeld(let reading):
       "Break held for a call. Mic apps: \(reading.micAppsText)."
@@ -52,7 +52,8 @@ public struct ActivityLog: Sendable {
     }
   }
 
-  private static func text(_ event: TimelineEvent) -> String {
+  /// Nil for a plan's start, which its first section's line already shows.
+  private static func text(_ event: TimelineEvent) -> String? {
     switch event {
     case .autoStartReplaced(let label, _):
       "Plan replaced the auto-started section \"\(label)\"."
@@ -69,20 +70,33 @@ public struct ActivityLog: Sendable {
     case .intentionSet(let intention, _):
       "Intention set: \"\(intention)\"."
 
+    case .planStarted:
+      nil
+
     case .relabeled(let from, let to, _):
       "Section renamed from \"\(from)\" to \"\(to)\"."
 
     case .reviewed(let label, let review, _):
       "Did you do \"\(label)\"? \(review.title)."
 
-    case .sectionExtended(let label, let minutes, _):
-      "Section \"\(label)\" extended to \(minutes) min."
+    case .sectionStarted, .sectionExtended, .sectionEnded:
+      sectionText(event)
+    }
+  }
+
+  private static func sectionText(_ event: TimelineEvent) -> String? {
+    switch event {
+    case .sectionStarted(let label, let length, _, _):
+      "Section \"\(label)\" started: \(length.minutes) min."
+
+    case .sectionExtended(let label, let length, _):
+      "Section \"\(label)\" extended to \(length.minutes) min."
 
     case .sectionEnded(let label, let outcome, _):
       "Section \"\(label)\" ended: \(outcome.rawValue)."
 
-    case .sectionStarted(let label, let minutes, _, _):
-      "Section \"\(label)\" started: \(minutes) min."
+    default:
+      nil
     }
   }
 
@@ -109,9 +123,12 @@ public struct ActivityLog: Sendable {
     }
   }
 
-  /// Appends one entry, creating the file on the first line.
+  /// Appends the entry's line, if it has one, creating the file on the first line.
   public func append(_ entry: DaemonLogEntry, at date: Date) throws {
-    let data = Data(Self.line(entry, at: date).utf8)
+    guard let text = Self.text(entry) else {
+      return
+    }
+    let data = Data(Self.line(text, at: date).utf8)
     let manager = FileManager.default
     if !manager.fileExists(atPath: url.path) {
       // The daemon runs as root; 0o644 lets the logged-in user read it.

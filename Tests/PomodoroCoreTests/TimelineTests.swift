@@ -29,7 +29,20 @@ internal struct TimelineTests {
   internal func startsTheFirstSection() throws {
     var timeline = Timeline()
     let events = try timeline.start(kTwoSections, at: instant(minutes: 0))
-    #expect(events == [.sectionStarted(label: "Draft", minutes: 20, at: instant(minutes: 0))])
+    #expect(
+      events == [
+        .planStarted(task: "Spec", at: instant(minutes: 0)),
+        .sectionStarted(label: "Draft", length: SectionLength(minutes: 20, breakMinutes: 5), at: instant(minutes: 0)),
+      ])
+  }
+
+  @Test
+  internal func anAutoStartSaysSo() throws {
+    var timeline = Timeline()
+    let events = try timeline.start(kTwoSections, at: instant(minutes: 0), autoStarted: true)
+    let length = SectionLength(minutes: 20, breakMinutes: 5)
+    #expect(
+      events.last == .sectionStarted(label: "Draft", length: length, autoStarted: true, at: instant(minutes: 0)))
   }
 
   @Test
@@ -92,7 +105,7 @@ internal struct TimelineTests {
     #expect(
       events == [
         .breakEnded(at: instant(minutes: 25)),
-        .sectionStarted(label: "Edit", minutes: 40, at: instant(minutes: 25)),
+        .sectionStarted(label: "Edit", length: SectionLength(minutes: 40, breakMinutes: 10), at: instant(minutes: 25)),
       ])
   }
 
@@ -175,10 +188,11 @@ internal struct TimelineTests {
     _ = timeline.advance(to: instant(minutes: 20))
     _ = try timeline.setIntention("Edit", at: instant(minutes: 20))
     let events = timeline.systemSlept(from: instant(minutes: 21), to: instant(minutes: 50))
+    let length = SectionLength(minutes: kEditMinutes, breakMinutes: 10)
     #expect(
       events == [
         .breakEnded(at: instant(minutes: 25)),
-        .sectionStarted(label: "Edit", minutes: kEditMinutes, at: instant(minutes: 50)),
+        .sectionStarted(label: "Edit", length: length, at: instant(minutes: 50)),
       ]
     )
     #expect(timeline.remaining(at: instant(minutes: 50)) == .seconds(Int64(kEditMinutes * 60)))
@@ -191,7 +205,8 @@ internal struct TimelineTests {
     #expect(timeline.systemSlept(from: instant(minutes: 21), to: instant(minutes: 50)).isEmpty)
     #expect(timeline.phase(at: instant(minutes: 50)) == .onBreak)
     let events = try timeline.setIntention("Edit", at: instant(minutes: 51))
-    #expect(events.last == .sectionStarted(label: "Edit", minutes: kEditMinutes, at: instant(minutes: 51)))
+    let length = SectionLength(minutes: kEditMinutes, breakMinutes: 10)
+    #expect(events.last == .sectionStarted(label: "Edit", length: length, at: instant(minutes: 51)))
   }
 
   @Test

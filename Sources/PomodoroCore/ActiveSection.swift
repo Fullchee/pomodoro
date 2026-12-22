@@ -19,6 +19,16 @@ public struct ActiveSection: Codable, Equatable, Sendable {
   /// The planned section that is running.
   public var section: PlannedSection { plan.sections[index] }
 
+  /// The run's length now, with the break it earns if it ends on time.
+  internal var length: SectionLength {
+    SectionLength(minutes: minutes, breakMinutes: Display.wholeMinutes(breakLength(endingAt: endsAt)))
+  }
+
+  /// The event for this run's start.
+  internal var started: TimelineEvent {
+    .sectionStarted(label: section.label, length: length, autoStarted: autoStarted, at: startedAt)
+  }
+
   internal init(
     plan: Plan, index: Int, minutes: Int, startedAt: MonotonicInstant, autoStarted: Bool
   ) {

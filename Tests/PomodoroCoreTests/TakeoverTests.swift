@@ -9,7 +9,9 @@ internal struct TakeoverTests {
     let events = try timeline.start(.single(label: "Plan", minutes: 40), at: at(3))
     #expect(
       events == [
-        .autoStartReplaced(label: "Code", at: at(3)), .sectionStarted(label: "Plan", minutes: 40, at: at(0)),
+        .autoStartReplaced(label: "Code", at: at(3)),
+        .planStarted(task: "Plan", at: at(0)),
+        .sectionStarted(label: "Plan", length: SectionLength(minutes: 40, breakMinutes: 10), at: at(0)),
       ])
     #expect(timeline.remaining(at: at(3)) == .seconds(37 * 60))
   }
@@ -69,6 +71,7 @@ internal struct TakeoverTests {
   internal func aPlanInsideTheCapStartsWhenIdle() throws {
     var timeline = Timeline()
     let events = try timeline.start(.single(label: "Plan", minutes: 25), at: at(0), maxMinutes: 25)
-    #expect(events == [.sectionStarted(label: "Plan", minutes: 25, at: at(0))])
+    let length = SectionLength(minutes: 25, breakMinutes: 5)
+    #expect(events.last == .sectionStarted(label: "Plan", length: length, at: at(0)))
   }
 }

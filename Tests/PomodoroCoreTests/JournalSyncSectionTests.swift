@@ -45,10 +45,10 @@ internal struct JournalSyncSectionTests {
   internal func sectionsOfOnePlanShareItsID() {
     var sync = started("A", minutes: 25, autoStarted: false, at: kMorning)
     record(.sectionEnded(label: "", outcome: .missed, at: at(25)), in: &sync)
-    record(.sectionStarted(label: "B", minutes: 20, at: at(30)), in: &sync)
+    record(.sectionStarted(label: "B", length: SectionLength(minutes: 20, breakMinutes: 5), at: at(30)), in: &sync)
     record(.sectionEnded(label: "", outcome: .done, at: at(50)), in: &sync)
-    sync.planStarted(task: "Other")
-    record(.sectionStarted(label: "C", minutes: 20, at: at(60)), in: &sync)
+    record(.planStarted(task: "Other", at: at(60)), in: &sync)
+    record(.sectionStarted(label: "C", length: SectionLength(minutes: 20, breakMinutes: 5), at: at(60)), in: &sync)
     record(.sectionEnded(label: "", outcome: .done, at: at(80)), in: &sync)
     let sections = sync.history
     #expect(sections.map(\.label) == ["A", "B", "C"])
@@ -60,7 +60,7 @@ internal struct JournalSyncSectionTests {
   @Test
   internal func aSectionWithNoPlanIsItsOwnTask() {
     var sync = JournalSync()
-    record(.sectionStarted(label: "Solo", minutes: 15, at: at(0)), in: &sync)
+    record(.sectionStarted(label: "Solo", length: SectionLength(minutes: 15, breakMinutes: 5), at: at(0)), in: &sync)
     record(.sectionEnded(label: "", outcome: .done, at: at(15)), in: &sync)
     #expect(sync.history.first?.task == "Solo")
   }
@@ -117,6 +117,18 @@ internal struct JournalSyncSectionTests {
   }
 
   @Test
+  internal func aTakeoverGoesUpUnderItsOwnPlanAtOnce() throws {
+    var timeline = Timeline()
+    var sync = JournalSync()
+    record(try timeline.start(.single(label: "Untitled"), at: at(0), autoStarted: true), in: &sync)
+    let plan = Plan(task: "Spec", sections: [PlannedSection(label: "Draft", minutes: 40)])
+    record(try timeline.start(plan, at: at(2)), in: &sync)
+    #expect(claims(sync.due(at: minutes(2))).map(\.label) == ["Draft"])
+    record(try timeline.finishSection(at: at(20)), in: &sync)
+    #expect(sync.history.map(\.task) == ["Spec"])
+  }
+
+  @Test
   internal func aNewBootForgetsTheOpenSection() {
     var sync = started()
     sync.forgetOpenSection()
@@ -130,7 +142,7 @@ internal struct JournalSyncSectionTests {
   internal func historyKeepsThirtyDays() {
     var sync = started("Write", minutes: 25, autoStarted: false, at: minutes(-31 * 24 * 60))
     record(.sectionEnded(label: "", outcome: .done, at: at(-31 * 24 * 60 + 20)), in: &sync)
-    record(.sectionStarted(label: "Now", minutes: 20, at: at(0)), in: &sync)
+    record(.sectionStarted(label: "Now", length: SectionLength(minutes: 20, breakMinutes: 5), at: at(0)), in: &sync)
     record(.sectionEnded(label: "", outcome: .done, at: at(20)), in: &sync)
     #expect(sync.history.map(\.label) == ["Now"])
     #expect(sync.sections.count == 2)

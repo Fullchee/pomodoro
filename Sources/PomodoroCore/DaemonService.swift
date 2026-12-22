@@ -201,7 +201,7 @@ public final class DaemonService: Sendable {
     if let activity, inCall, events.contains(where: { if case .callHoldStarted = $0 { true } else { false } }) {
       log(.callHeld(activity.report.call))
     }
-    record(events, autoStarted: false, in: &state)
+    record(events, in: &state)
   }
 
   /// Starts the waiting intention as a section; with none, `status` asks for one on the lock.

@@ -9,7 +9,7 @@ internal struct JournalSyncTimelineTests {
 
   private static func heard(_ events: [TimelineEvent], call: CallReading?) -> [String] {
     var sync = started()
-    for event in events { sync.record(event, autoStarted: false, call: call, wall: journalWall) }
+    for event in events { sync.record(event, call: call, wall: journalWall) }
     return sync.events.map { "\($0.type): \($0.detail)" }
   }
 

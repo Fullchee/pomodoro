@@ -12,7 +12,7 @@ extension DaemonService {
     }
   }
 
-  internal func record(_ events: [TimelineEvent], autoStarted: Bool, in state: inout State) {
+  internal func record(_ events: [TimelineEvent], in state: inout State) {
     guard !events.isEmpty else {
       return
     }
@@ -20,7 +20,7 @@ extension DaemonService {
       log(.timeline(event))
       // The daemon can't draw, so a break with no app attached has no lock. Logged out, no app can run.
       if case .breakStarted = event, state.apps.isEmpty, host.userLoggedIn { tamper(.appGoneDuringBreak, in: &state) }
-      state.journal.record(event, autoStarted: autoStarted, call: freshActivity(state)?.report.call, wall: wall)
+      state.journal.record(event, call: freshActivity(state)?.report.call, wall: wall)
     }
   }
 

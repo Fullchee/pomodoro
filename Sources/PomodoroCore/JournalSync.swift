@@ -79,11 +79,6 @@ public struct JournalSync: Codable, Equatable, Sendable {
     Array(items.suffix(queueLimit))
   }
 
-  /// A new plan gets its own id; its sections share it.
-  internal mutating func planStarted(task: String) {
-    plan = CurrentPlan(id: UUID(), task: task)
-  }
-
   /// A new boot restarts the timeline idle, so a section open in the last boot can't end.
   internal mutating func forgetOpenSection() {
     open = nil

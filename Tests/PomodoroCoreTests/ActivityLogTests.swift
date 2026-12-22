@@ -10,7 +10,8 @@ internal struct ActivityLogTests {
     let url = try temporaryDirectory().appending(path: ActivityLog.fileName)
     let log = ActivityLog(url: url)
     let date = Date(timeIntervalSince1970: 1_800_000_000)
-    try log.append(.timeline(.sectionStarted(label: "Draft", minutes: 25, at: kStart)), at: date)
+    let length = SectionLength(minutes: 25, breakMinutes: 5)
+    try log.append(.timeline(.sectionStarted(label: "Draft", length: length, at: kStart)), at: date)
     try log.append(.timeline(.breakStarted(length: Rules.breakLength, at: kStart)), at: date)
     try log.append(.tamper(.lockEscaped(reason: "app activated: x")), at: date)
 
@@ -64,6 +65,13 @@ internal struct ActivityLogTests {
     let url = try temporaryDirectory().appending(path: ActivityLog.fileName)
     try ActivityLog(url: url).append(entry, at: Date())
     #expect(try String(contentsOf: url, encoding: .utf8).hasSuffix("  \(text)\n"))
+  }
+
+  @Test
+  internal func aPlanStartLeavesNoLineOfItsOwn() throws {
+    let url = try temporaryDirectory().appending(path: ActivityLog.fileName)
+    try ActivityLog(url: url).append(.timeline(.planStarted(task: "Spec", at: kStart)), at: Date())
+    #expect(!FileManager.default.fileExists(atPath: url.path))
   }
 
   @Test

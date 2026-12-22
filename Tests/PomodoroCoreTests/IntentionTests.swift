@@ -43,7 +43,7 @@ internal struct IntentionTests {
       events == [
         .intentionSet("Tighten the intro", at: at(40)),
         .breakEnded(at: at(40)),
-        .sectionStarted(label: "Tighten the intro", minutes: 40, at: at(40)),
+        .sectionStarted(label: "Tighten the intro", length: SectionLength(minutes: 40, breakMinutes: 10), at: at(40)),
       ])
     #expect(timeline.remaining(at: at(40)) == .minutes(40))
   }
@@ -56,7 +56,8 @@ internal struct IntentionTests {
     #expect(!Status(timeline, at: at(22)).intentionDue)
     #expect(!Status(timeline, at: at(22)).holdsForIntention(remaining: .zero))
     let events = timeline.advance(to: at(25))
-    #expect(events.last == .sectionStarted(label: "Tighten", minutes: 40, at: at(25)))
+    let length = SectionLength(minutes: 40, breakMinutes: 10)
+    #expect(events.last == .sectionStarted(label: "Tighten", length: length, at: at(25)))
   }
 
   @Test

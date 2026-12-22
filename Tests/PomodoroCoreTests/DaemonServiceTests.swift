@@ -35,7 +35,9 @@ internal struct DaemonServiceTests {
     #expect(status.phase == .working)
     #expect(status.section?.label == "Email")
     #expect(status.remainingSeconds == 1_200)
-    #expect(daemon.log.all.contains(.timeline(.sectionStarted(label: "Email", minutes: 20, at: daemon.fakeClock.now))))
+    let length = SectionLength(minutes: 20, breakMinutes: 5)
+    let started = TimelineEvent.sectionStarted(label: "Email", length: length, at: daemon.fakeClock.now)
+    #expect(daemon.log.all.contains(.timeline(started)))
   }
 
   @Test

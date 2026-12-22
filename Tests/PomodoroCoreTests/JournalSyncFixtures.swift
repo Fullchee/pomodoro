@@ -17,15 +17,15 @@ internal func started() -> JournalSync {
   started("Write", minutes: kSectionMinutes, autoStarted: false, at: kMorning)
 }
 
+/// A queue that heard a real Timeline start a one-section plan for "Task".
 internal func started(_ label: String, minutes: Int, autoStarted: Bool, at: Date) -> JournalSync {
+  let plan = Plan(task: "Task", sections: [PlannedSection(label: label, minutes: minutes)])
+  var timeline = Timeline()
+  guard let events = try? timeline.start(plan, at: instant(at), autoStarted: autoStarted) else {
+    preconditionFailure("the fixture plan is valid and the timeline is idle")
+  }
   var sync = JournalSync()
-  sync.planStarted(task: "Task")
-  sync.record(
-    .sectionStarted(label: label, minutes: minutes, at: instant(at)),
-    autoStarted: autoStarted,
-    call: nil,
-    wall: journalWall
-  )
+  record(events, in: &sync)
   return sync
 }
 
@@ -40,5 +40,9 @@ private func instant(_ date: Date) -> MonotonicInstant {
 
 /// Records a Timeline event the way the daemon does, with the fixtures' clock and no call.
 internal func record(_ event: TimelineEvent, in sync: inout JournalSync) {
-  sync.record(event, autoStarted: false, call: nil, wall: journalWall)
+  sync.record(event, call: nil, wall: journalWall)
+}
+
+internal func record(_ events: [TimelineEvent], in sync: inout JournalSync) {
+  for event in events { record(event, in: &sync) }
 }
