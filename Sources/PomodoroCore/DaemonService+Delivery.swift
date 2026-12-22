@@ -3,7 +3,7 @@ import Synchronization
 
 extension DaemonService {
   internal func deliverAlerts() async {
-    let (pending, config) = mutate { state in
+    let (pending, config) = mutate { state, _ in
       (state.alerts.takePending(), state.config.alerts)
     }
     var results: [(delivery: Delivery, sent: Bool)] = []
@@ -11,8 +11,8 @@ extension DaemonService {
       guard let request = delivery.request(config) else { continue }
       results.append((delivery, sent: await send(request)))
     }
-    mutate { state in
-      for blocked in state.alerts.finished(results, online: host.online) { tamper(blocked, in: &state) }
+    mutate { state, moment in
+      for blocked in state.alerts.finished(results, online: host.online) { tamper(blocked, at: moment, in: &state) }
     }
   }
 
@@ -38,12 +38,12 @@ extension DaemonService {
 
   /// One pass over the Journal: every call `JournalPass` finds due, in order, until one backs off.
   internal func syncJournal() async {
-    let pass: (calls: [JournalCall], config: JournalConfig)? = mutate { state in
+    let pass: (calls: [JournalCall], config: JournalConfig)? = mutate { state, moment in
       guard let config = state.config.journal else {
         return nil
       }
       let onBreak = if case .onBreak = state.timeline.state { true } else { false }
-      let calls = state.journalPass.calls(state.journal, at: clock.now, wall: host.wallClock, onBreak: onBreak)
+      let calls = state.journalPass.calls(state.journal, at: moment.now, wall: moment.wall, onBreak: onBreak)
       return (calls, config)
     }
     guard let pass else {
@@ -51,8 +51,8 @@ extension DaemonService {
     }
     for call in pass.calls {
       let response = await fetch(call.request(pass.config))
-      let step = mutate { state in
-        state.journalPass.finished(call, response, at: clock.now, queue: &state.saved.journal)
+      let step = mutate { state, moment in
+        state.journalPass.finished(call, response, at: moment.now, queue: &state.saved.journal)
       }
       switch step {
       case .next:

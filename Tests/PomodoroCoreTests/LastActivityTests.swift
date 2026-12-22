@@ -32,13 +32,13 @@ internal struct LastActivityTests {
 
   private func reading(_ last: LastActivity, at now: Int, slept: Duration = .zero) -> MacReading {
     let wall = kMorning.addingTimeInterval(Double(now - 100))
-    return last.reading(at: seconds(now), wall: wall, slept: slept, meetingPatterns: Self.patterns)
+    return last.reading(at: Moment(now: seconds(now), wall: wall), slept: slept, meetingPatterns: Self.patterns)
   }
 
   private func autoStartMinutes(
     _ last: LastActivity, at now: Int = 100, rules: Rules = Rules(), zone: CheckInZone? = nil
   ) -> Int? {
-    last.autoStartMinutes(at: seconds(now), wall: kMorning, rules: rules, zone: zone)
+    last.autoStartMinutes(at: Moment(now: seconds(now), wall: kMorning), rules: rules, zone: zone)
   }
 
   @Test
@@ -47,7 +47,7 @@ internal struct LastActivityTests {
     #expect(reading(last, at: 100, slept: .seconds(60)) == MacReading(now: seconds(100), slept: .seconds(60)))
     #expect(last.busy == .unread)
     #expect(last.call(at: seconds(100)) == nil)
-    #expect(last.autoStartMinutes(at: seconds(100), wall: kMorning, rules: Rules(), zone: nil) == nil)
+    #expect(autoStartMinutes(last) == nil)
   }
 
   @Test

@@ -12,21 +12,17 @@ extension DaemonService {
     }
   }
 
-  internal func record(_ events: [TimelineEvent], in state: inout State) {
+  internal func record(_ events: [TimelineEvent], at moment: Moment, in state: inout State) {
     guard !events.isEmpty else {
       return
     }
     for event in events {
       log(.timeline(event))
       // The daemon can't draw, so a break with no app attached has no lock. Logged out, no app can run.
-      if case .breakStarted = event, state.apps.isEmpty, host.userLoggedIn { tamper(.appGoneDuringBreak, in: &state) }
-      state.journal.record(event, call: state.lastActivity.call(at: clock.now), wall: wall)
+      if case .breakStarted = event, state.apps.isEmpty, host.userLoggedIn {
+        tamper(.appGoneDuringBreak, at: moment, in: &state)
+      }
+      state.journal.record(event, call: state.lastActivity.call(at: moment.now), wall: moment.wall(at:))
     }
-  }
-
-  /// Monotonic instants become wall-clock ones for the Journal, measured back from now.
-  private func wall(_ instant: MonotonicInstant) -> Date {
-    let offset = Double((instant - clock.now).nanoseconds) / Double(TimeUnits.nanosecondsPerSecond)
-    return host.wallClock.addingTimeInterval(offset)
   }
 }

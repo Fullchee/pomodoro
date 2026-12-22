@@ -1,10 +1,10 @@
 import Foundation
 
 extension DaemonService {
-  internal func meetingHoldToday(_ state: State) -> MeetingHoldToday {
+  internal func meetingHoldToday(_ state: State, at moment: Moment) -> MeetingHoldToday {
     if state.config.meetingPatterns.isEmpty {
       return .off
     }
-    return state.timeline.meetingHoldUnused(on: JournalDay.of(host.wallClock)) ? .unused : .used
+    return state.timeline.meetingHoldUnused(on: moment.day) ? .unused : .used
   }
 }

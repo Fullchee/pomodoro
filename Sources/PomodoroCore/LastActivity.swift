@@ -22,19 +22,17 @@ internal struct LastActivity {
     last = Report(activity: activity, at: now)
   }
 
-  /// What the Mac is doing at one moment, given as the same instant on both clocks.
-  internal func reading(
-    at now: MonotonicInstant, wall: Date, slept: Duration, meetingPatterns: [String]
-  ) -> MacReading {
-    let report = fresh(at: now)
-    let inHeldMeeting = report?.activity.busy.hasHeldMeeting(at: wall, patterns: meetingPatterns) ?? false
+  /// What the Mac is doing at one moment.
+  internal func reading(at moment: Moment, slept: Duration, meetingPatterns: [String]) -> MacReading {
+    let report = fresh(at: moment.now)
+    let inHeldMeeting = report?.activity.busy.hasHeldMeeting(at: moment.wall, patterns: meetingPatterns) ?? false
     return MacReading(
-      now: now,
+      now: moment.now,
       slept: slept,
       inCall: report?.activity.call.isCall ?? false,
-      heldMeetingDay: inHeldMeeting ? JournalDay.of(wall) : nil,
+      heldMeetingDay: inHeldMeeting ? moment.day : nil,
       idleSince: report.map { $0.at - .seconds($0.activity.idleSeconds) },
-      nextEventAt: busy.nextStart(after: wall).map { now + .seconds($0.timeIntervalSince(wall)) }
+      nextEventAt: busy.nextStart(after: moment.wall).map { moment.now + .seconds($0.timeIntervalSince(moment.wall)) }
     )
   }
 
@@ -47,12 +45,12 @@ internal struct LastActivity {
   ///
   /// It is the default length, under the Storm or Rain cap for `zone`, and its Break ends before the next event.
   /// Unknown busy times mean no event.
-  internal func autoStartMinutes(at now: MonotonicInstant, wall: Date, rules: Rules, zone: CheckInZone?) -> Int? {
-    guard let report = fresh(at: now), report.activity.isActive else {
+  internal func autoStartMinutes(at moment: Moment, rules: Rules, zone: CheckInZone?) -> Int? {
+    guard let report = fresh(at: moment.now), report.activity.isActive else {
       return nil
     }
     let longest = min(Rules.defaultSectionMinutes, rules.maxSectionMinutes(zone: zone))
-    guard let free = busy.freeMinutes(from: wall) else {
+    guard let free = busy.freeMinutes(from: moment.wall) else {
       return longest
     }
     let room = free - rules.minutesBeforeEvent

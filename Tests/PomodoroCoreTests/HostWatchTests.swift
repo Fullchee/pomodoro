@@ -14,7 +14,7 @@ internal struct HostWatchTests {
     let clock = FakeClock()
     let host = FakeHost(clock: clock)
     var watch = HostWatch()
-    #expect(watch.check(host, at: clock.now).isEmpty)
+    #expect(watch.check(host, at: host.moment).isEmpty)
     return Watching(watch: watch, host: host, clock: clock)
   }
 
@@ -25,7 +25,7 @@ internal struct HostWatchTests {
     let host = setup.host
     let clock = setup.clock
     clock.advance(by: .seconds(3_600))
-    #expect(watch.check(host, at: clock.now).isEmpty)
+    #expect(watch.check(host, at: host.moment).isEmpty)
   }
 
   @Test
@@ -35,7 +35,7 @@ internal struct HostWatchTests {
     let host = setup.host
     let clock = setup.clock
     clock.sleep(for: .seconds(8 * 3_600))
-    #expect(watch.check(host, at: clock.now).isEmpty)
+    #expect(watch.check(host, at: host.moment).isEmpty)
   }
 
   @Test(arguments: [(600.0, 600), (-600.0, -600)])
@@ -46,9 +46,9 @@ internal struct HostWatchTests {
     let clock = setup.clock
     clock.advance(by: .seconds(1))
     host.moveWallClock(by: moved)
-    #expect(watch.check(host, at: clock.now) == [.clockChanged(seconds: reported)])
+    #expect(watch.check(host, at: host.moment) == [.clockChanged(seconds: reported)])
     clock.advance(by: .seconds(1))
-    #expect(watch.check(host, at: clock.now).isEmpty)
+    #expect(watch.check(host, at: host.moment).isEmpty)
   }
 
   @Test
@@ -56,9 +56,8 @@ internal struct HostWatchTests {
     let setup = watching()
     var watch = setup.watch
     let host = setup.host
-    let clock = setup.clock
     host.moveWallClock(by: 90)
-    #expect(watch.check(host, at: clock.now).isEmpty)
+    #expect(watch.check(host, at: host.moment).isEmpty)
   }
 
   @Test
@@ -66,9 +65,8 @@ internal struct HostWatchTests {
     let setup = watching()
     var watch = setup.watch
     let host = setup.host
-    let clock = setup.clock
     host.setZone("Europe/Paris")
-    #expect(watch.check(host, at: clock.now) == [.timeZoneChanged(from: "America/Toronto", to: "Europe/Paris")])
+    #expect(watch.check(host, at: host.moment) == [.timeZoneChanged(from: "America/Toronto", to: "Europe/Paris")])
   }
 
   @Test
@@ -76,17 +74,16 @@ internal struct HostWatchTests {
     let setup = watching()
     var watch = setup.watch
     let host = setup.host
-    let clock = setup.clock
     let plist = HostWatch.helperFiles[1]
     host.remove(plist)
     host.remove(HostWatch.appFiles[0])
     #expect(
-      watch.check(host, at: clock.now) == [.helperRemoved(path: plist), .appRemoved(path: HostWatch.appFiles[0])])
-    #expect(watch.check(host, at: clock.now).isEmpty)
+      watch.check(host, at: host.moment) == [.helperRemoved(path: plist), .appRemoved(path: HostWatch.appFiles[0])])
+    #expect(watch.check(host, at: host.moment).isEmpty)
     host.restore(plist)
-    #expect(watch.check(host, at: clock.now).isEmpty)
+    #expect(watch.check(host, at: host.moment).isEmpty)
     host.remove(plist)
-    #expect(watch.check(host, at: clock.now) == [.helperRemoved(path: plist)])
+    #expect(watch.check(host, at: host.moment) == [.helperRemoved(path: plist)])
   }
 
   @Test

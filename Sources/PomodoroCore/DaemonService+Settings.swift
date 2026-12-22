@@ -13,9 +13,9 @@ extension DaemonService {
   private static let wrongPasswordsPerTamper = 3
 
   /// The only way into the settings: checks the request's password guard, then applies its change.
-  internal func answerSettings(_ request: DaemonRequest, in state: inout State) -> DaemonResponse {
+  internal func answerSettings(_ request: DaemonRequest, at moment: Moment, in state: inout State) -> DaemonResponse {
     let (passwordGuard, change) = settingsChange(for: request)
-    if let refusal = refusal(by: passwordGuard, in: &state) {
+    if let refusal = refusal(by: passwordGuard, at: moment, in: &state) {
       return .failure(refusal)
     }
     return change(&state)
@@ -52,7 +52,7 @@ extension DaemonService {
   }
 
   /// A lost config refuses every guarded request: its password hash can't be trusted.
-  private func refusal(by passwordGuard: PasswordGuard, in state: inout State) -> DaemonError? {
+  private func refusal(by passwordGuard: PasswordGuard, at moment: Moment, in state: inout State) -> DaemonError? {
     switch passwordGuard {
     case .open:
       nil
@@ -61,10 +61,10 @@ extension DaemonService {
       .configLost
 
     case .required(let password):
-      checkPassword(password, in: &state)
+      checkPassword(password, at: moment, in: &state)
 
     case .waivedUntilSet(let password):
-      state.config.password == nil ? nil : checkPassword(password, in: &state)
+      state.config.password == nil ? nil : checkPassword(password, at: moment, in: &state)
     }
   }
 
@@ -142,7 +142,7 @@ extension DaemonService {
   /// nil when the password matches.
   ///
   /// Every third wrong guess in a row is trigger 8.
-  private func checkPassword(_ password: String, in state: inout State) -> DaemonError? {
+  private func checkPassword(_ password: String, at moment: Moment, in state: inout State) -> DaemonError? {
     guard let hash = state.config.password else {
       return .passwordNotSet
     }
@@ -152,7 +152,7 @@ extension DaemonService {
     }
     state.wrongPasswords += 1
     if state.wrongPasswords.isMultiple(of: Self.wrongPasswordsPerTamper) {
-      tamper(.wrongPassword(times: state.wrongPasswords), in: &state)
+      tamper(.wrongPassword(times: state.wrongPasswords), at: moment, in: &state)
     }
     return .wrongPassword
   }

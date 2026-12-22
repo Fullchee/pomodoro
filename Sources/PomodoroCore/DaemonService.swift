@@ -53,26 +53,25 @@ public final class DaemonService: Sendable {
     tamperLog = Self.openTamperLog(in: directory, log: log)
     store = FileDaemonStore(directory: directory, bootSession: bootSession, log: log)
     state = Mutex(State(saved: store.restore(clockSleep: clock.totalSleep)))
-    mutate { state in
-      if state.configLost { tamper(.configLost, in: &state) }
+    mutate { state, moment in
+      if state.configLost { tamper(.configLost, at: moment, in: &state) }
       guard let earlierBoot = state.earlierBoot else {
         return
       }
       state.journal.forgetOpenSection()
-      if case .onBreak = earlierBoot.state { tamper(.restartDuringBreak, in: &state) }
+      if case .onBreak = earlierBoot.state { tamper(.restartDuringBreak, at: moment, in: &state) }
     }
     // A save of its own, so a crash before trigger 5 is in the Journal queue still reports it on the next start.
-    mutate { $0.earlierBoot = nil }
+    mutate { state, _ in state.earlierBoot = nil }
   }
 
   /// Called every second: passes deadlines with no client connected, auto-starts, and watches for tampering.
   public func tick() {
-    mutate { state in
-      catchUp(&state)
-      autoStart(&state)
-      let now = clock.now
-      for found in state.watch.check(host, at: now) { tamper(found, in: &state) }
-      state.alerts.queuePings(at: now, appAttached: !state.apps.isEmpty)
+    mutate { state, moment in
+      catchUp(&state, at: moment)
+      autoStart(&state, at: moment)
+      for found in state.watch.check(host, at: moment) { tamper(found, at: moment, in: &state) }
+      state.alerts.queuePings(at: moment.now, appAttached: !state.apps.isEmpty)
     }
   }
 
@@ -86,13 +85,13 @@ public final class DaemonService: Sendable {
 
   /// Answers one request from the given connection.
   public func handle(_ request: DaemonRequest, from connection: ConnectionID) -> DaemonResponse {
-    mutate { state in
+    mutate { state, moment in
       if case .attachApp(let activity) = request {
         state.apps.insert(connection)
-        state.lastActivity.take(activity, at: clock.now)
+        state.lastActivity.take(activity, at: moment.now)
       }
-      catchUp(&state)
-      return answer(request, in: &state)
+      catchUp(&state, at: moment)
+      return answer(request, at: moment, in: &state)
     }
   }
 
@@ -100,53 +99,52 @@ public final class DaemonService: Sendable {
   ///
   /// If it was the app and a break is on, the lock is gone: trigger 1.
   public func disconnected(_ connection: ConnectionID) {
-    mutate { state in
-      catchUp(&state)
+    mutate { state, moment in
+      catchUp(&state, at: moment)
       guard state.apps.remove(connection) != nil, case .onBreak = state.timeline.state else {
         return
       }
-      tamper(.appGoneDuringBreak, in: &state)
+      tamper(.appGoneDuringBreak, at: moment, in: &state)
     }
   }
 
-  private func answer(_ request: DaemonRequest, in state: inout State) -> DaemonResponse {
+  private func answer(_ request: DaemonRequest, at moment: Moment, in state: inout State) -> DaemonResponse {
     switch request {
     case .status, .attachApp:
-      return .status(status(state))
+      return .status(status(state, at: moment))
 
     case .start(let minutes, let label):
-      return start(.single(label: label, minutes: minutes), in: &state)
+      return start(.single(label: label, minutes: minutes), at: moment, in: &state)
 
     case .plan(let plan):
-      return start(plan, in: &state)
+      return start(plan, at: moment, in: &state)
 
     case .done:
-      return finish(in: &state)
+      return finish(at: moment, in: &state)
 
     case .extend:
-      return extend(in: &state)
+      return extend(at: moment, in: &state)
 
     case .report(let report):
-      tamper(Self.tamper(for: report), in: &state)
+      tamper(Self.tamper(for: report), at: moment, in: &state)
       return .ok
 
     case .checkIn, .skipCheckIn, .setIntention, .review, .extendBreak, .today, .standupNote, .saveSection,
       .deleteSection:
-      return answerLock(request, in: &state)
+      return answerLock(request, at: moment, in: &state)
 
     case .context:
-      return .context(context(state))
+      return .context(context(state, at: moment))
 
     case .settings, .changeSetting, .setPassword, .setAlerts, .authorizeUninstall, .setJournal, .setMeetingPatterns:
-      return answerSettings(request, in: &state)
+      return answerSettings(request, at: moment, in: &state)
     }
   }
 
-  private func catchUp(_ state: inout State) {
+  private func catchUp(_ state: inout State, at moment: Moment) {
     let totalSleep = clock.totalSleep
     let reading = state.lastActivity.reading(
-      at: clock.now,
-      wall: host.wallClock,
+      at: moment,
       slept: totalSleep - state.totalSleep,
       meetingPatterns: state.config.meetingPatterns
     )
@@ -158,36 +156,38 @@ public final class DaemonService: Sendable {
     if holdStarted, reading.inCall, let call = state.lastActivity.call(at: reading.now) {
       log(.callHeld(call))
     }
-    record(events, in: &state)
+    record(events, at: moment, in: &state)
   }
 
   /// Starts the waiting intention as a section; with none, `status` asks for one on the lock.
-  private func autoStart(_ state: inout State) {
-    guard let minutes = autoStartMinutes(state), let intention = state.timeline.pendingIntention else {
+  private func autoStart(_ state: inout State, at moment: Moment) {
+    guard let minutes = autoStartMinutes(state, at: moment), let intention = state.timeline.pendingIntention else {
       return
     }
-    begin(.single(label: intention, minutes: minutes), autoStarted: true, in: &state)
+    begin(.single(label: intention, minutes: minutes), autoStarted: true, at: moment, in: &state)
   }
 
   /// The minutes a Work session may auto-start for now; nil unless idle.
-  internal func autoStartMinutes(_ state: State) -> Int? {
+  internal func autoStartMinutes(_ state: State, at moment: Moment) -> Int? {
     guard state.timeline.state == .idle else {
       return nil
     }
     return state.lastActivity.autoStartMinutes(
-      at: clock.now, wall: host.wallClock, rules: state.config.rules, zone: zone(state)
+      at: moment, rules: state.config.rules, zone: zone(state, at: moment)
     )
   }
 
-  internal func zone(_ state: State) -> CheckInZone? {
-    state.journal.zone(on: JournalDay.of(host.wallClock))
+  internal func zone(_ state: State, at moment: Moment) -> CheckInZone? {
+    state.journal.zone(on: moment.day)
   }
 
   /// Runs `body` under the lock; what it changed in the saved state is on disk before the lock opens.
-  internal func mutate<Result>(_ body: (inout State) -> Result) -> Result {
+  ///
+  /// This is the only place the daemon reads `now` and the wall clock: everything in `body` runs at the one `Moment`.
+  internal func mutate<Result>(_ body: (inout State, Moment) -> Result) -> Result {
     state.withLock { state in
       let before = state.saved
-      let result = body(&state)
+      let result = body(&state, Moment(now: clock.now, wall: host.wallClock))
       store.save(from: before, to: state.saved)
       return result
     }

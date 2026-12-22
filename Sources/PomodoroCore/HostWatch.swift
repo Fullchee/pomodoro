@@ -6,8 +6,7 @@ import SystemConfiguration
 /// Triggers 2, 3 and 4 as the daemon sees them each tick: installed files vanishing and the clock moving.
 internal struct HostWatch {
   private struct Reading {
-    var at: MonotonicInstant
-    var wall: Date
+    var at: Moment
     var zone: String
   }
 
@@ -25,19 +24,18 @@ internal struct HostWatch {
   /// Reported once each until the file comes back.
   private var missing: Set<String> = []
 
-  internal mutating func check(_ host: any HostState, at now: MonotonicInstant) -> [Tamper] {
+  internal mutating func check(_ host: any HostState, at moment: Moment) -> [Tamper] {
     var found: [Tamper] = []
-    let wall = host.wallClock
     let zone = host.timeZone
     if let last {
       // Both clocks run through sleep, so any gap between them is the wall clock being set.
-      let drift = Duration.seconds(wall.timeIntervalSince(last.wall)) - (now - last.at)
+      let drift = Duration.seconds(moment.wall.timeIntervalSince(last.at.wall)) - (moment.now - last.at.now)
       if drift > Self.clockTolerance || drift < .zero - Self.clockTolerance {
         found.append(.clockChanged(seconds: Int(drift.components.seconds)))
       }
       if zone != last.zone { found.append(.timeZoneChanged(from: last.zone, to: zone)) }
     }
-    last = Reading(at: now, wall: wall, zone: zone)
+    last = Reading(at: moment, zone: zone)
     found += checkFiles(Self.helperFiles, host: host, tamper: Tamper.helperRemoved)
     found += checkFiles(Self.appFiles, host: host, tamper: Tamper.appRemoved)
     return found
