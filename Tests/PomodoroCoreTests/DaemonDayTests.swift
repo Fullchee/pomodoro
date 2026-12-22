@@ -70,21 +70,4 @@ internal struct DaemonDayTests {
     await daemon.service.deliver()
     #expect(try noteDetails(daemon) == ["Shipped the timeline", "Shipped it"])
   }
-
-  @Test
-  internal func theBreakLockStripesThePlansNextSection() async throws {
-    let daemon = try Harness()
-    _ = await daemon.poll(.quiet)
-    let plan = Plan(
-      task: "Ship",
-      sections: [PlannedSection(label: "Code", minutes: 10), PlannedSection(label: "Test", minutes: 25)]
-    )
-    _ = await daemon.cli(.plan(plan))
-    daemon.fakeClock.advance(by: .seconds(600))
-    let status = try #require(await daemon.poll(.quiet))
-    var daemonView = DaemonView()
-    daemonView.apply(.status(status), at: daemon.fakeClock.now)
-    let upcoming = daemonView.upcoming(breakEndsAt: minutes(15))
-    #expect(upcoming == DayLayout.Upcoming(label: "Test", task: "Ship", start: minutes(15), minutes: 25))
-  }
 }

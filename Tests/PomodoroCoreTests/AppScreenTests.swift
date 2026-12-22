@@ -1,6 +1,7 @@
 import Foundation
-import PomodoroCore
 import Testing
+
+@testable import PomodoroCore
 
 /// The screen `elapsed` after the daemon answered with `status`.
 private func screen(_ status: Status, elapsed: Duration = .zero) -> AppScreen {

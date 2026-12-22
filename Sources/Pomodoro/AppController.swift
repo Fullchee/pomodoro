@@ -10,11 +10,10 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
   /// Lets macOS batch the poll's wakeups with other timers; a lock up to 50 ms late is unnoticeable.
   private static let pollTolerance = 0.05
 
-  internal let clock = MachContinuousClock()
+  private let clock = MachContinuousClock()
   internal let log = Logger(subsystem: "local.pomodoro", category: "app")
-  internal let daemon = DaemonClient(transport: XPCTransport.daemon())
-  internal var daemonView = DaemonView()
-  private var polling = false
+  private let daemon = DaemonClient(transport: XPCTransport.daemon())
+  internal private(set) lazy var link = DaemonLink(daemon: daemon, clock: clock)
   private var warnings = WarningTracker()
   private let calendar = LocalCalendar(store: EventKitCalendarStore())
   private let jira = TaskSource.jira()
@@ -30,8 +29,6 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
   private let badge = IntentionBadge()
   private var statusItem: NSStatusItem?
   internal private(set) var selfTestFailures: [SelfTestFailure] = []
-  /// Whether a Break holds the user now; the Start lock doesn't.
-  internal var enforcesBreak: Bool { daemonView.screen(at: clock.now).enforcesBreak }
 
   internal func applicationDidFinishLaunching(_: Notification) {
     let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
@@ -41,26 +38,28 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
     item.button?.imagePosition = .imageLeading
     statusItem = item
 
+    link.onChange = { [weak self] in self?.render() }
+    link.onRefusal = { error in showRefusal(error) }
+    link.onLog = { [weak self] line in self?.log.error("\(line, privacy: .public)") }
     lock.onEscape = { [weak self] reason in
       // Only a break is enforced; the lock that asks for an intention before auto-start is not.
-      guard self?.enforcesBreak == true else {
+      guard self?.link.screen.enforcesBreak == true else {
         return
       }
       self?.log.warning("tamper 6, lock escaped: \(reason, privacy: .public)")
-      self?.report(.lockEscaped(reason: reason))
+      self?.link.report(.lockEscaped(reason: reason))
     }
-    // A failed answer (already answered, or the break ended) needs no alert over the lock.
-    lock.picker.onPick = { [weak self] score in self?.answerLock(score.map { .checkIn(score: $0) } ?? .skipCheckIn) }
-    lock.prompt.onIntention = { [weak self] intention in self?.answerLock(.setIntention(intention)) }
-    lock.prompt.onReview = { [weak self] review in self?.answerLock(.review(review)) }
-    lock.prompt.onExtend = { [weak self] in self?.answerLock(.extendBreak) }
-    lock.prompt.onExtendSection = { [weak self] in self?.extend() }
+    lock.picker.onPick = { [weak self] score in self?.link.send(score.map { .checkIn(score: $0) } ?? .skipCheckIn) }
+    lock.prompt.onIntention = { [weak self] intention in self?.link.send(.setIntention(intention)) }
+    lock.prompt.onReview = { [weak self] review in self?.link.send(.review(review)) }
+    lock.prompt.onExtend = { [weak self] in self?.link.send(.extendBreak) }
+    lock.prompt.onExtendSection = { [weak self] in self?.link.extend() }
     lock.onSelfTestFailed = { [weak self] failures in
       self?.selfTestFailures = failures
       self?.log.error("tamper 7, lock check failed: \(failures.description, privacy: .public)")
-      self?.report(.selfTestFailed(failures.map(\.description)))
+      self?.link.report(.selfTestFailed(failures.map(\.description)))
     }
-    warningPanel.onStoppingPoint = { [weak self] in self?.send(.done) }
+    warningPanel.onStoppingPoint = { [weak self] in self?.link.send(.done) }
     setUpStandupPanel()
     runLaunchSelfTest()
     calendar.start()
@@ -79,55 +78,18 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
   ///
   /// Outside a break, logout and restart must still work.
   internal func applicationShouldTerminate(_: NSApplication) -> NSApplication.TerminateReply {
-    enforcesBreak ? .terminateCancel : .terminateNow
+    link.screen.enforcesBreak ? .terminateCancel : .terminateNow
   }
 
-  /// The poll is `attachApp`, so a daemon restart re-learns which connection is the lock app.
-  ///
-  /// It carries idle time, the call reading and the Mac's Calendar, which the root daemon can't read outside the login
-  /// session.
   private func tick() {
     render()
-    guard !polling else {
-      return
-    }
-    polling = true
     var activity = SystemActivity.read()
     activity.busy = calendar.busyTimes(at: Date())
-    Task {
-      apply(await daemon.send(.attachApp(activity)))
-      polling = false
-    }
+    link.poll(activity)
   }
 
-  private func answerLock(_ request: DaemonRequest) {
-    Task { apply(await daemon.send(request)) }
-  }
-
-  internal func send(_ request: DaemonRequest) {
-    Task {
-      let response = await daemon.send(request)
-      if case .failure(let error) = response { showRefusal(error) }
-      apply(response)
-    }
-  }
-
-  /// Reports fire during a lock, where a refusal alert would sit unseen behind the shield, so failures only log.
-  private func report(_ report: AppReport) {
-    Task {
-      if case .failure(let error) = await daemon.send(.report(report)) {
-        log.error("report not delivered: \(error.description, privacy: .public)")
-      }
-    }
-  }
-
-  private func apply(_ response: DaemonResponse) {
-    daemonView.apply(response, at: clock.now)
-    render()
-  }
-
-  internal func render() {
-    let shown = daemonView.screen(at: clock.now)
+  private func render() {
+    let shown = link.screen
     statusItem?.button?.title = shown.menuTitle
     statusItem?.button?.image = MenuGlyphImage.image(for: shown.glyph)
     badge.show(shown.badge?.text, link: shown.badge.flatMap { ticketLink($0.label) })
@@ -136,7 +98,8 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
       warningPanel.hide()
       // An app-modal dialog blocks clicks on the shields, so the intention field and buttons couldn't be reached.
       if NSApp.modalWindow != nil { NSApp.abortModal() }
-      dayTimeline.show(daemonView, breakLeft: lockScreen.breakLeft, at: Date())
+      let now = Date()
+      dayTimeline.show(upcoming: link.upcoming(at: now), at: now)
       lock.show(lockScreen)
       return
     }
@@ -176,7 +139,7 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
 }
 
 @MainActor
-internal func showRefusal(_ error: DaemonError) {
+private func showRefusal(_ error: DaemonError) {
   let alert = NSAlert()
   alert.messageText = "Pomodoro"
   alert.informativeText = error.description

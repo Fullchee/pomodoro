@@ -1,6 +1,6 @@
 /// What the app shows for the last polled status: the menu bar and its menu, the badge, and what covers the screens.
 ///
-/// `DaemonView` makes one for any instant, counting down between polls.
+/// `DaemonLink` makes one for any instant, counting down between polls.
 public struct AppScreen: Equatable, Sendable {
   /// What covers the screens.
   public enum Content: Equatable, Sendable {

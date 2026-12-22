@@ -34,7 +34,7 @@ internal struct DayTimelineTests {
 
   @discardableResult
   private func show() -> Task<Void, Never>? {
-    timeline.show(DaemonView(), breakLeft: nil, at: daemon.host.wallClock)
+    timeline.show(upcoming: nil, at: daemon.host.wallClock)
   }
 
   /// Presses at `from`, drags to each of `path` and releases at the last point, or at `from` for a click.
@@ -66,16 +66,13 @@ internal struct DayTimelineTests {
   }
 
   @Test
-  internal func theBreakLockStripesThePlansNextSection() async {
-    let sections = [PlannedSection(label: "Design", minutes: 10), PlannedSection(label: "Test", minutes: 25)]
-    _ = await daemon.poll(.quiet)
-    _ = await daemon.cli(.plan(Plan(task: "Ship", sections: sections)))
-    daemon.fakeClock.advance(by: .seconds(600))
-    var daemonView = DaemonView()
-    daemonView.apply(await daemon.app(.status), at: daemon.fakeClock.now)
-    timeline.show(daemonView, breakLeft: .seconds(300), at: daemon.host.wallClock)
+  internal func theBreakLockStripesThePlansNextSection() {
+    let next = DayLayout.Upcoming(
+      label: "Test", task: "Ship", start: daemon.host.wallClock.addingTimeInterval(900), minutes: 25
+    )
+    timeline.show(upcoming: next, at: daemon.host.wallClock)
     #expect(blocks == ["3:15 AM 25min Test"])
-    timeline.show(daemonView, breakLeft: nil, at: daemon.host.wallClock)
+    show()
     #expect(blocks.isEmpty)
   }
 

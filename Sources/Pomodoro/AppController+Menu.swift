@@ -1,5 +1,4 @@
 import AppKit
-import OSLog
 import PomodoroCore
 
 private let kLabelFieldWidth: CGFloat = 260
@@ -7,10 +6,10 @@ private let kLabelFieldWidth: CGFloat = 260
 extension AppController {
   internal func menuNeedsUpdate(_ menu: NSMenu) {
     menu.removeAllItems()
-    if let error = daemonView.error {
+    if let error = link.error {
       menu.addItem(disabled(error.description))
     }
-    for item in daemonView.screen(at: clock.now).menuItems {
+    for item in link.screen.menuItems {
       menu.addItem(menuItem(for: item))
     }
     menu.addItem(.separator())
@@ -58,7 +57,7 @@ extension AppController {
     guard let label = asked?.trimmingCharacters(in: .whitespacesAndNewlines), !label.isEmpty else {
       return
     }
-    send(.plan(.single(label: label)))
+    link.send(.plan(.single(label: label)))
   }
 
   /// Working, it renames the running section; idle, it labels the next one.
@@ -68,34 +67,17 @@ extension AppController {
     guard let intention = askForText("What's your intention for this session?", button: "Set", text: seed) else {
       return
     }
-    send(.setIntention(intention))
+    link.send(.setIntention(intention))
   }
 
-  /// On the break lock a refusal alert would sit unseen behind the shield, so there it only logs.
   @objc
-  internal func extend() {
-    guard daemonView.beginExtension() else {
-      return
-    }
-    render()
-    Task {
-      let response = await daemon.send(.extend)
-      daemonView.endExtension(response, at: clock.now)
-      // Before the alert, so a lock that just ended doesn't cover it.
-      render()
-      if case .failure(let error) = response {
-        if enforcesBreak {
-          log.error("extend refused on the lock: \(error.description, privacy: .public)")
-        } else {
-          showRefusal(error)
-        }
-      }
-    }
+  private func extend() {
+    link.extend()
   }
 
   @objc
   private func done() {
-    send(.done)
+    link.send(.done)
   }
 
   @objc

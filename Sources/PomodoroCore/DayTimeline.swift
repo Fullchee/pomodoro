@@ -64,14 +64,11 @@ public final class DayTimeline {
 
   /// Shows the day at `now`, with the plan's next Work session after the Break, and reads today again when it's due.
   ///
-  /// `breakLeft` is nil on the Start lock, which has no next Work session to stripe. Like every task here, the returned
-  /// one ends once the daemon's answer is in; nil means nothing was sent.
+  /// Like every task here, the returned one ends once the daemon's answer is in; nil means nothing was sent.
   @discardableResult
-  public func show(_ daemonView: DaemonView, breakLeft: Duration?, at now: Date) -> Task<Void, Never>? {
+  public func show(upcoming: DayLayout.Upcoming?, at now: Date) -> Task<Void, Never>? {
     shownAt = now
-    upcoming = breakLeft.flatMap { left in
-      daemonView.upcoming(breakEndsAt: now.addingTimeInterval(Double(left.components.seconds)))
-    }
+    self.upcoming = upcoming
     onChange?()
     guard askedAt.map({ clock.now - $0 >= Self.refreshInterval }) ?? true else {
       return nil

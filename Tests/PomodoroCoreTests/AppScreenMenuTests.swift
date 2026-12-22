@@ -1,5 +1,6 @@
-import PomodoroCore
 import Testing
+
+@testable import PomodoroCore
 
 private let kStart = MenuItem("Start…", .start)
 private let kSetNextIntention = MenuItem("Set intention for the next session…", .setIntention(seed: ""))

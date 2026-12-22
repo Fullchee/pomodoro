@@ -4,8 +4,11 @@ import Synchronization
 @testable import PomodoroCore
 
 /// Reaches the daemon at once, but keeps the next answer back until the test releases it.
+///
+/// A test can also cut it off, as when the daemon stops.
 internal final class HeldTransport: DaemonTransport {
   private struct State {
+    var connected = true
     var holdsNext = false
     var waiting: CheckedContinuation<Void, Never>?
   }
@@ -17,7 +20,10 @@ internal final class HeldTransport: DaemonTransport {
     self.transport = transport
   }
 
-  internal func send(_ request: Data) async -> Data {
+  internal func send(_ request: Data) async throws -> Data {
+    guard state.withLock({ $0.connected }) else {
+      throw URLError(.cannotConnectToHost)
+    }
     let answer = transport.send(request)
     let holds = state.withLock { state in
       defer { state.holdsNext = false }
@@ -27,6 +33,10 @@ internal final class HeldTransport: DaemonTransport {
       await withCheckedContinuation { continuation in state.withLock { $0.waiting = continuation } }
     }
     return answer
+  }
+
+  internal func setConnected(_ connected: Bool) {
+    state.withLock { $0.connected = connected }
   }
 
   internal func holdNext() {
