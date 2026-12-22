@@ -39,6 +39,10 @@ public final class DaemonLink {
       case .standupNote:
         (isOneAtATime, refusal) = (false, .onlyLogged("stand-up note not sent"))
 
+      case .setStopNote:
+        // The Break lock is going up when a half-typed note is sent.
+        (isOneAtATime, refusal) = (false, .onlyLogged("stop note not saved"))
+
       default:
         (isOneAtATime, refusal) = (false, .shown)
       }
@@ -91,8 +95,8 @@ public final class DaemonLink {
 
   /// Sends `request`, unless it is a `done` or an Extension and the last one still waits for its answer.
   ///
-  /// A refusal under a lock, or of a lock's answer other than an Extension, is only logged. So is a report's or a
-  /// Stand-up note's, whose answers never change `screen`.
+  /// A refusal under a lock, or of a lock's answer other than an Extension, is only logged. So is a report's, a
+  /// Stand-up note's or a Stop note's, whose answers never change `screen`.
   @discardableResult
   public func send(_ request: DaemonRequest) -> Task<Void, Never>? {
     let delivery = Delivery(of: request)

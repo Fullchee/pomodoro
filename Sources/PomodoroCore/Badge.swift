@@ -4,4 +4,6 @@ public struct Badge: Equatable, Sendable {
   public let label: String
   /// Minutes left, then the label.
   public let text: String
+  /// The Stop note from the Work session before, for the tooltip.
+  public let stopNote: String?
 }

@@ -55,6 +55,7 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
       self?.link.send(.report(.selfTestFailed(failures.map(\.description))))
     }
     warningPanel.onStoppingPoint = { [weak self] in self?.link.send(.done) }
+    warningPanel.onStopNote = { [weak self] note in self?.link.send(.setStopNote(note)) }
     standup.onRequest = { [weak self] request in self?.link.send(request) }
     standup.registerHotKey()
     // An OS update always restarts the Mac and so relaunches the app, so this also covers "after an OS update".
@@ -89,7 +90,11 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
     let shown = link.screen
     statusItem?.button?.title = shown.menuTitle
     statusItem?.button?.image = MenuGlyphImage.image(for: shown.glyph)
-    badge.show(shown.badge?.text, link: shown.badge.flatMap { jira.config?.ticketPage(label: $0.label) })
+    badge.show(
+      shown.badge?.text,
+      link: shown.badge.flatMap { jira.config?.ticketPage(label: $0.label) },
+      stopNote: shown.badge?.stopNote
+    )
 
     let banner = warning.banner(for: shown.content)
     if banner?.beeps == true { NSSound.beep() }

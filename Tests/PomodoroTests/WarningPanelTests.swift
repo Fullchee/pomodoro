@@ -51,6 +51,59 @@ internal struct WarningPanelTests {
     let panel = WarningPanel()
     #expect(panel.stoppingPointButton.acceptsFirstMouse(for: nil))
   }
+
+  @Test
+  internal func theOneMinuteWarningShowsTheStopNoteFieldThroughTheCountdown() {
+    let panel = WarningPanel()
+    panel.show(banner(secondsLeft: 200))
+    #expect(panel.stopNoteField.isHidden)
+    panel.show(banner(secondsLeft: 50))
+    defer { panel.show(nil) }
+    #expect(!panel.stopNoteField.isHidden)
+    panel.show(banner(secondsLeft: 5))
+    #expect(!panel.stopNoteField.isHidden)
+  }
+
+  @Test
+  internal func returnSavesTheStopNoteOnce() {
+    let panel = WarningPanel()
+    var saved: [String] = []
+    panel.onStopNote = { saved.append($0) }
+    panel.show(banner(secondsLeft: 50))
+    panel.stopNoteField.stringValue = "Parser half done"
+    panel.stopNoteField.sendAction(panel.stopNoteField.action, to: panel.stopNoteField.target)
+    panel.show(nil)
+    #expect(saved == ["Parser half done"])
+  }
+
+  @Test
+  internal func theBreakSavesANoteStillBeingTyped() {
+    let panel = WarningPanel()
+    var saved: [String] = []
+    panel.onStopNote = { saved.append($0) }
+    panel.show(banner(secondsLeft: 50))
+    panel.stopNoteField.stringValue = "Parser half"
+    panel.show(nil)
+    panel.show(nil)
+    #expect(saved == ["Parser half"])
+    #expect(panel.stopNoteField.stringValue.isEmpty)
+  }
+
+  @Test
+  internal func aSkippedNoteSavesNothing() {
+    let panel = WarningPanel()
+    var saved: [String] = []
+    panel.onStopNote = { saved.append($0) }
+    panel.show(banner(secondsLeft: 50))
+    panel.stopNoteField.stringValue = "   "
+    panel.show(nil)
+    #expect(saved.isEmpty)
+  }
+
+  @Test
+  internal func aClickInTheFieldCanTakeKeystrokes() {
+    #expect(WarningPanel().panel.canBecomeKey)
+  }
 }
 
 private func banner(secondsLeft: Int) -> WarningBanner? {

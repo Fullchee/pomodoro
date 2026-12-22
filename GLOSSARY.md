@@ -16,6 +16,10 @@ _Avoid_: Rest, pause
 What you plan to do in the next **Work session**, typed on the **Break** lock, or on the lock before an auto-start. Every Work session has one.
 _Avoid_: Goal, next task
 
+**Stop note**:
+An optional line typed in the 1-minute warning: where you stopped, and the next tiny step. Return saves it, and the **Break** saves one still being typed. It shows in the menu bar and the badge tooltip through the next **Work session**, and goes to the Journal as a `stop-note` event with the Work session's label.
+_Avoid_: Handoff note, resume note
+
 **Start lock**:
 The lock that covers the screens while idle when auto-start waits for an **Intention**; setting it starts the **Work session**. Unlike a **Break**, it is not enforced, and it lifts when the daemon is unreachable.
 _Avoid_: Idle lock, ready screen

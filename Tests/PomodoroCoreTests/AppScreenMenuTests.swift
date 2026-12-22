@@ -47,6 +47,14 @@ internal struct AppScreenMenuTests {
     #expect(menuItems(held) == [MenuItem(line), kChangeIntention, kDone])
   }
 
+  @Test(arguments: [Phase.working, .warning, .callHold, .meetingHold])
+  internal func theStopNoteComesAfterTheCountdown(phase: Phase) throws {
+    var status = try draftPlanStatus(at: 5)
+    status.phase = phase
+    status.stopNote = "Parser half done"
+    #expect(menuItems(status).dropFirst().first == MenuItem("Where I stopped: Parser half done"))
+  }
+
   @Test
   internal func aWorkSessionOutOfTimeOffersWhatIdleDoes() throws {
     var status = try draftPlanStatus(at: 5)

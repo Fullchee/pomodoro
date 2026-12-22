@@ -37,6 +37,8 @@ public enum DaemonRequest: Codable, Equatable, Sendable {
   case setMeetingPatterns([String], password: String)
   /// Set once by the holder; changing it later needs the current password.
   case setPassword(current: String?, new: String)
+  /// The 1-minute warning's "Where I stopped" note for the running section, or the one the Break follows.
+  case setStopNote(String)
   case settings
   case skipCheckIn
   /// The Stand-up note's plain text, sent when a lock lifts; the daemon queues it for the Journal if it changed.

@@ -50,6 +50,13 @@ internal final class IntentionBadge {
     }
   }
 
+  /// What the badge last drew, so an unchanged poll skips the layout.
+  private struct Shown: Equatable {
+    let text: String
+    let link: URL?
+    let stopNote: String?
+  }
+
   private static let maxTextWidth: CGFloat = 320
   /// Padding goes on both sides of the text.
   private static let sides: CGFloat = 2
@@ -64,7 +71,7 @@ internal final class IntentionBadge {
   internal let field = NSTextField(labelWithString: "")
   private let gradient = CAGradientLayer()
   internal let clickView = ClickView()
-  private var shown: (text: String, link: URL?)?
+  private var shown: Shown?
   /// The badge's top-right corner after a drag; nil keeps it in the screen's top-right corner.
   private var dragAnchor: NSPoint?
 
@@ -112,19 +119,21 @@ internal final class IntentionBadge {
 
   /// Shows the text, or hides the badge when nil.
   ///
-  /// A link makes the badge clickable.
-  internal func show(_ text: String?, link: URL?) {
+  /// A link makes the badge clickable. The Stop note from the run before shows in the tooltip.
+  internal func show(_ text: String?, link: URL?, stopNote: String?) {
     guard let text else {
       hide()
       return
     }
     // The poll calls this four times a second, so skip the layout when nothing changed.
-    if let shown, shown.text == text, shown.link == link {
+    let next = Shown(text: text, link: link, stopNote: stopNote)
+    if shown == next {
       return
     }
-    shown = (text, link)
+    shown = next
     field.stringValue = text
-    field.toolTip = link.map { "Open \($0.absoluteString)" } ?? text
+    field.toolTip = [link.map { "Open \($0.absoluteString)" } ?? text, stopNote.map { "Where I stopped: \($0)" }]
+      .compactMap(\.self).joined(separator: "\n")
     clickView.onClick = link.map { url in { NSWorkspace.shared.open(url) } }
     layOut()
     panel.orderFrontRegardless()

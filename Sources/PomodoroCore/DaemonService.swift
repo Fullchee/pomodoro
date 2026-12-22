@@ -18,6 +18,10 @@ public final class DaemonService: Sendable {
     internal var watch = HostWatch()
     internal var alerts = AlertQueue()
     internal var journalPass = JournalPass()
+    /// The Stop note typed since the running Work session started; the next one shows it.
+    internal var pendingStopNote: String?
+    /// The Stop note the running Work session shows; its end clears it.
+    internal var stopNote: String?
 
     internal subscript<Value>(dynamicMember part: WritableKeyPath<SavedState, Value>) -> Value {
       get { saved[keyPath: part] }
@@ -132,8 +136,8 @@ public final class DaemonService: Sendable {
       tamper(Self.tamper(for: report), at: moment, in: &state)
       return .ok
 
-    case .checkIn, .skipCheckIn, .setIntention, .review, .extendBreak, .today, .standupNote, .saveSection,
-      .deleteSection:
+    case .checkIn, .skipCheckIn, .setIntention, .setStopNote, .review, .extendBreak, .today, .standupNote,
+      .saveSection, .deleteSection:
       return answerLock(request, at: moment, in: &state)
 
     case .context:

@@ -99,6 +99,11 @@ public struct JournalSync: Codable, Equatable, Sendable {
     log("standup-note", detail: note, at: at)
   }
 
+  /// Queues a `stop-note` event naming the Work session it was typed in.
+  internal mutating func stopNote(_ note: String, label: String, at: Date) {
+    log("stop-note", detail: "\(label): \(note)", at: at)
+  }
+
   /// A section saved on the Day timeline, trimmed: this Mac's copies change with it, and the Journal hears next pass.
   ///
   /// It needs a label, must end after it starts, and must start on `now`'s Journal Day and end by `now`.

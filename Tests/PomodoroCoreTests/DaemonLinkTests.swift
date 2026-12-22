@@ -209,14 +209,16 @@ internal final class DaemonLinkTests {
   }
 
   @Test
-  internal func reportsAndStandupNotesThatFailAreOnlyLogged() async {
+  internal func reportsAndNotesThatFailAreOnlyLogged() async {
     await startWork()
     transport.setConnected(false)
     await link.send(.report(.lockEscaped(reason: "Spaces")))?.value
     await link.send(.standupNote("Shipped it"))?.value
+    await link.send(.setStopNote("Parser half done"))?.value
     #expect(heard.isEmpty)
     #expect(link.error == nil)
-    #expect(logged.map { $0.prefix { $0 != ":" } } == ["report not delivered", "stand-up note not sent"])
+    let problems = logged.map { $0.prefix { $0 != ":" } }
+    #expect(problems == ["report not delivered", "stand-up note not sent", "stop note not saved"])
   }
 
   deinit {

@@ -1,9 +1,20 @@
 import AppKit
 import PomodoroCore
 
-/// A floating banner that never takes focus, so the warning can't steal keystrokes mid-sentence.
+/// A floating banner that takes focus only on a click in its note field, so the warning can't steal keystrokes.
 @MainActor
 internal final class WarningPanel {
+  /// A borderless panel refuses key status by default, so the note field could never take keystrokes.
+  internal final class KeyPanel: NSPanel {
+    override internal var canBecomeKey: Bool {
+      true
+    }
+
+    deinit {
+      // Lives as long as the warning panel; nothing to release.
+    }
+  }
+
   /// Takes the first click, so the button works without activating the app or a focus click first.
   internal final class FirstClickButton: NSButton {
     override internal func acceptsFirstMouse(for _: NSEvent?) -> Bool {
@@ -31,8 +42,11 @@ internal final class WarningPanel {
   /// Extra height for the stopping-point button under the text.
   private static let buttonRowHeight: CGFloat = 36
   private static let rowSpacing: CGFloat = 8
+  /// Extra height for the Stop note field under the button.
+  private static let noteRowHeight: CGFloat = 32
+  private static let noteWidth: CGFloat = 360
 
-  internal let panel: NSPanel
+  internal let panel: KeyPanel
   private let field = NSTextField(labelWithString: "")
   private let gradient = CAGradientLayer()
   internal private(set) lazy var stoppingPointButton = FirstClickButton(
@@ -42,9 +56,22 @@ internal final class WarningPanel {
   internal var onStoppingPoint: () -> Void = {
     // Set by the app controller.
   }
+  internal private(set) lazy var stopNoteField: NSTextField = {
+    let note = NSTextField(string: "")
+    note.placeholderString = "Where I stopped, and the next tiny step (optional)"
+    note.target = self
+    note.action = #selector(saveStopNote(_:))
+    return note
+  }()
+  /// Sends a non-blank Stop note; the app forwards it to the daemon.
+  internal var onStopNote: (String) -> Void = { _ in
+    // Set by the app controller.
+  }
+  /// The note last sent, so the Break doesn't send it a second time.
+  private var sentStopNote: String?
 
   internal init() {
-    panel = NSPanel(
+    panel = KeyPanel(
       contentRect: NSRect(x: 0, y: 0, width: Self.width, height: Self.initialHeight),
       styleMask: [.borderless, .nonactivatingPanel],
       backing: .buffered,
@@ -55,11 +82,13 @@ internal final class WarningPanel {
     panel.isOpaque = false
     panel.hasShadow = true
     panel.ignoresMouseEvents = true
+    panel.becomesKeyOnlyIfNeeded = true
     field.textColor = .white
     field.alignment = .center
     field.isSelectable = false
     stoppingPointButton.bezelStyle = .push
-    let rows = NSStackView(views: [field, stoppingPointButton])
+    stopNoteField.widthAnchor.constraint(equalToConstant: Self.noteWidth).isActive = true
+    let rows = NSStackView(views: [field, stoppingPointButton, stopNoteField])
     rows.orientation = .vertical
     rows.alignment = .centerX
     rows.spacing = Self.rowSpacing
@@ -83,7 +112,7 @@ internal final class WarningPanel {
   /// Draws the banner, or takes the panel off the screen when there is none.
   internal func show(_ banner: WarningBanner?) {
     guard let banner else {
-      panel.orderOut(nil)
+      hide()
       return
     }
     field.stringValue = banner.text
@@ -94,11 +123,14 @@ internal final class WarningPanel {
     gradient.colors = strong ? WarningGradient.strong : WarningGradient.calm
     let offers = banner.offersStoppingPoint
     stoppingPointButton.isHidden = !offers
+    // The countdown keeps the field, so a note typed at one minute can be finished.
+    stopNoteField.isHidden = !strong
     // The whole banner catches clicks while the button shows; otherwise clicks pass through to the app below.
     panel.ignoresMouseEvents = !offers
     let size = NSSize(
       width: level == .countdown ? Self.countdownWidth : Self.width,
       height: (strong ? Self.strongHeight : Self.noticeHeight) + (offers ? Self.buttonRowHeight : 0)
+        + (strong ? Self.noteRowHeight : 0)
     )
     if let screen = NSScreen.main {
       let frame = screen.visibleFrame
@@ -114,6 +146,28 @@ internal final class WarningPanel {
     }
     gradient.frame = NSRect(origin: .zero, size: size)
     panel.orderFrontRegardless()
+  }
+
+  /// The Break sends a note still being typed, so skipping Return loses nothing.
+  private func hide() {
+    sendStopNote()
+    stopNoteField.stringValue = ""
+    sentStopNote = nil
+    panel.orderOut(nil)
+  }
+
+  @objc
+  private func saveStopNote(_: NSTextField) {
+    sendStopNote()
+  }
+
+  private func sendStopNote() {
+    let note = stopNoteField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !note.isEmpty, note != sentStopNote else {
+      return
+    }
+    sentStopNote = note
+    onStopNote(note)
   }
 
   @objc

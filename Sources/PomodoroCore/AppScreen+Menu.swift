@@ -11,34 +11,45 @@ extension AppScreen {
     if phase == .idle || status?.canStartPlan == true {
       items.append(MenuItem("Start…", .start))
     }
-    items += phaseItems(phase: phase, label: status?.section?.label ?? "", remaining: remaining ?? .zero)
+    items += phaseItems(
+      phase: phase, label: status?.section?.label ?? "", remaining: remaining ?? .zero, stopNote: status?.stopNote
+    )
     if let extendTitle {
       items.append(MenuItem(extendTitle, .extend))
     }
     return items
   }
 
-  private static func phaseItems(phase: Phase, label: String, remaining: Duration) -> [MenuItem] {
+  private static func phaseItems(
+    phase: Phase, label: String, remaining: Duration, stopNote: String?
+  ) -> [MenuItem] {
     let left = Display.clock(remaining)
     switch phase {
     case .idle:
       return [MenuItem("Set intention for the next session…", .setIntention(seed: ""))]
 
     case .working, .warning:
-      return [MenuItem("\(label): \(left) left")] + workActions(label: label)
+      return workItems("\(label): \(left) left", label: label, stopNote: stopNote)
 
     case .callHold:
-      return [MenuItem("In a call: the break starts when it ends, or in \(left)")] + workActions(label: label)
+      return workItems("In a call: the break starts when it ends, or in \(left)", label: label, stopNote: stopNote)
 
     case .meetingHold:
-      return [MenuItem("In a Held meeting: the break starts when it ends, or in \(left)")] + workActions(label: label)
+      let countdown = "In a Held meeting: the break starts when it ends, or in \(left)"
+      return workItems(countdown, label: label, stopNote: stopNote)
 
     case .onBreak:
       return [MenuItem("On break")]
     }
   }
 
-  private static func workActions(label: String) -> [MenuItem] {
-    [MenuItem("Change intention…", .setIntention(seed: label)), MenuItem("Done, start break now", .done)]
+  private static func workItems(_ countdown: String, label: String, stopNote: String?) -> [MenuItem] {
+    [
+      MenuItem(countdown),
+      stopNote.map { MenuItem("Where I stopped: \($0)") },
+      MenuItem("Change intention…", .setIntention(seed: label)),
+      MenuItem("Done, start break now", .done),
+    ]
+    .compactMap(\.self)
   }
 }

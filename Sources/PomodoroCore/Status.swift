@@ -30,6 +30,8 @@ public struct Status: Codable, Equatable, Sendable {
   public var calendar = BusyTimes.Source.ok
   /// Whether a Held meeting can still hold today's break; the daemon fills it in.
   public var meetingHoldToday = MeetingHoldToday.off
+  /// The Stop note typed in the run before the running Work session; the daemon fills it in.
+  public var stopNote: String?
 
   /// Reads the status of a timeline at the given instant.
   public init(_ timeline: Timeline, at now: MonotonicInstant) {

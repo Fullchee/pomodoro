@@ -57,7 +57,7 @@ public struct AppScreen: Equatable, Sendable {
     let label = status?.section?.label
     menuTitle = Self.menuTitle(phase: phase, remaining: phase == .idle ? nil : remaining)
     glyph = MenuGlyph(phase: phase)
-    badge = Self.badge(phase: phase, label: label, remaining: remaining)
+    badge = Self.badge(phase: phase, label: label, remaining: remaining, stopNote: status?.stopNote)
     enforcesBreak = phase == .onBreak
     let extendTitle =
       extendPending || phase == .idle || status?.canExtend != true
@@ -118,11 +118,11 @@ public struct AppScreen: Equatable, Sendable {
     }
   }
 
-  private static func badge(phase: Phase, label: String?, remaining: Duration?) -> Badge? {
+  private static func badge(phase: Phase, label: String?, remaining: Duration?, stopNote: String?) -> Badge? {
     switch (phase, label, remaining) {
     case (.working, let label?, let remaining?), (.warning, let label?, let remaining?),
       (.callHold, let label?, let remaining?), (.meetingHold, let label?, let remaining?):
-      Badge(label: label, text: "\(Display.minutes(remaining)) · \(label)")
+      Badge(label: label, text: "\(Display.minutes(remaining)) · \(label)", stopNote: stopNote)
 
     default:
       nil

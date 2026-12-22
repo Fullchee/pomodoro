@@ -67,7 +67,7 @@ extension DaemonService {
     return .status(status(state, at: moment))
   }
 
-  /// The break lock's prompts, its Day timeline and Stand-up note, and the intention the menu bar sets.
+  /// The break lock's prompts, its Day timeline and Stand-up note, the intention the menu bar sets, and the Stop note.
   internal func answerLock(_ request: DaemonRequest, at moment: Moment, in state: inout State) -> DaemonResponse {
     switch request {
     case .checkIn(let score):
@@ -94,8 +94,8 @@ extension DaemonService {
     case .today:
       .today(today(state, at: moment))
 
-    case .standupNote(let text):
-      standupNote(text, at: moment, in: &state)
+    case .standupNote, .setStopNote:
+      answerNote(request, at: moment, in: &state)
 
     case .saveSection(let section):
       saveSection(section, at: moment, in: &state)
@@ -106,6 +106,33 @@ extension DaemonService {
     default:
       preconditionFailure("answer(_:at:in:) sends only the lock's requests here")
     }
+  }
+
+  private func answerNote(_ request: DaemonRequest, at moment: Moment, in state: inout State) -> DaemonResponse {
+    switch request {
+    case .standupNote(let text):
+      standupNote(text, at: moment, in: &state)
+
+    case .setStopNote(let text):
+      setStopNote(text, at: moment, in: &state)
+
+    default:
+      preconditionFailure("answerLock(_:at:in:) sends only the notes here")
+    }
+  }
+
+  /// A blank note keeps the last one, so a skipped field never wipes a note sent with Return.
+  private func setStopNote(_ text: String, at moment: Moment, in state: inout State) -> DaemonResponse {
+    guard let label = status(state, at: moment).section?.label else {
+      return .failure(.notWorking)
+    }
+    let note = text.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !note.isEmpty else {
+      return .ok
+    }
+    state.pendingStopNote = note
+    state.journal.stopNote(note, label: label, at: moment.wall)
+    return .ok
   }
 
   internal func skipCheckIn(at moment: Moment, in state: inout State) -> DaemonResponse {
@@ -171,6 +198,7 @@ extension DaemonService {
     }
     status.calendar = state.lastActivity.busy.source(at: moment.wall)
     status.meetingHoldToday = meetingHoldToday(state, at: moment)
+    status.stopNote = state.stopNote
     return status
   }
 }
