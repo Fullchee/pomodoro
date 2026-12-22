@@ -45,7 +45,7 @@ internal struct JournalSyncExtendTests {
     var timeline = Timeline()
     var sync = JournalSync()
     record(try timeline.start(.single(label: "Write", minutes: 25), at: at(0)), in: &sync)
-    record(timeline.catchUp(MacReading(now: at(25), inCall: true)), in: &sync)
+    record(timeline.catchUp(MacReading(now: at(25), call: .zoom)), in: &sync)
     record(timeline.catchUp(MacReading(now: at(40))), in: &sync)
     let claim = try #require(claims(sync.due(at: kMorning)).first)
     #expect(claim.endedAt == minutes(40))

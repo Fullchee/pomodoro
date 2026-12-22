@@ -29,7 +29,7 @@ internal struct MeetingHoldTests {
   internal func sectionEndingInAHeldMeetingWaits() throws {
     var timeline = try working()
     let events = timeline.catchUp(MacReading(now: at(20), heldMeetingDay: kToday))
-    #expect(events == [.callHoldStarted(label: "Code", reason: .meeting, at: at(20))])
+    #expect(events == [.callHoldStarted(label: "Code", reason: .meeting, call: nil, at: at(20))])
     #expect(timeline.phase(at: at(21)) == .meetingHold)
     #expect(timeline.remaining(at: at(21)) == .seconds(29 * 60))
     #expect(!timeline.meetingHoldUnused(on: kToday))
@@ -76,16 +76,16 @@ internal struct MeetingHoldTests {
   @Test
   internal func aCallInAHeldMeetingSharesOneHold() throws {
     var timeline = try longCallCap()
-    _ = timeline.catchUp(MacReading(now: at(20), inCall: true, heldMeetingDay: kToday))
+    _ = timeline.catchUp(MacReading(now: at(20), call: .zoom, heldMeetingDay: kToday))
     #expect(timeline.phase(at: at(20)) == .meetingHold)
-    let events = timeline.catchUp(MacReading(now: at(83), inCall: true, heldMeetingDay: kToday))
+    let events = timeline.catchUp(MacReading(now: at(83), call: .zoom, heldMeetingDay: kToday))
     #expect(events.first == .callHoldEnded(reason: .meeting, capReached: true, at: at(80)))
   }
 
   @Test
   internal func aCallAloneLeavesTheMeetingHoldUnused() throws {
     var timeline = try working()
-    _ = timeline.catchUp(MacReading(now: at(20), inCall: true))
+    _ = timeline.catchUp(MacReading(now: at(20), call: .zoom))
     _ = timeline.catchUp(MacReading(now: at(25)))
     #expect(timeline.meetingHoldUnused(on: kToday))
   }
@@ -93,7 +93,7 @@ internal struct MeetingHoldTests {
   @Test
   internal func aMeetingOutlastingTheCallUsesTheMeetingHold() throws {
     var timeline = try working()
-    _ = timeline.catchUp(MacReading(now: at(20), inCall: true, heldMeetingDay: kToday))
+    _ = timeline.catchUp(MacReading(now: at(20), call: .zoom, heldMeetingDay: kToday))
     #expect(timeline.meetingHoldUnused(on: kToday))
     #expect(timeline.catchUp(MacReading(now: at(25), heldMeetingDay: kToday)).isEmpty)
     #expect(!timeline.meetingHoldUnused(on: kToday))
@@ -102,9 +102,9 @@ internal struct MeetingHoldTests {
   @Test
   internal func aMeetingStartingInACallHoldJoinsIt() throws {
     var timeline = try longCallCap()
-    _ = timeline.catchUp(MacReading(now: at(20), inCall: true))
+    _ = timeline.catchUp(MacReading(now: at(20), call: .zoom))
     #expect(timeline.phase(at: at(20)) == .callHold)
-    _ = timeline.catchUp(MacReading(now: at(25), inCall: true, heldMeetingDay: kToday))
+    _ = timeline.catchUp(MacReading(now: at(25), call: .zoom, heldMeetingDay: kToday))
     #expect(timeline.phase(at: at(25)) == .meetingHold)
     #expect(timeline.remaining(at: at(25)) == .seconds(55 * 60))
   }
@@ -112,8 +112,8 @@ internal struct MeetingHoldTests {
   @Test
   internal func aMeetingStartingPastTheMeetingCapLeavesTheCallHold() throws {
     var timeline = try longCallCap()
-    _ = timeline.catchUp(MacReading(now: at(20), inCall: true))
-    #expect(timeline.catchUp(MacReading(now: at(85), inCall: true, heldMeetingDay: kToday)).isEmpty)
+    _ = timeline.catchUp(MacReading(now: at(20), call: .zoom))
+    #expect(timeline.catchUp(MacReading(now: at(85), call: .zoom, heldMeetingDay: kToday)).isEmpty)
     #expect(timeline.phase(at: at(85)) == .callHold)
     #expect(timeline.meetingHoldUnused(on: kToday))
   }
@@ -167,7 +167,7 @@ internal struct MeetingHoldTests {
   @Test
   internal func aTimelineSavedBeforeMeetingHoldsStillLoads() throws {
     var timeline = try working()
-    _ = timeline.catchUp(MacReading(now: at(20), inCall: true))
+    _ = timeline.catchUp(MacReading(now: at(20), call: .zoom))
     var json = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(timeline)) as? [String: Any])
     var state = try #require(json["state"] as? [String: Any])
     var hold = try #require(state["callHold"] as? [String: Any])

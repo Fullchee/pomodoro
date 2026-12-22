@@ -183,7 +183,7 @@ public struct Timeline: Codable, Equatable, Sendable {
     var events =
       reading.didSleep
       ? systemSlept(from: now - reading.slept, to: now)
-      : advance(to: now, inCall: reading.inCall, heldMeetingDay: reading.heldMeetingDay)
+      : advance(to: now, call: reading.call, heldMeetingDay: reading.heldMeetingDay)
     if let nextEventAt = reading.nextEventAt {
       endSection(by: nextEventAt - .minutes(rules.minutesBeforeEvent), at: now)
     }
@@ -195,11 +195,12 @@ public struct Timeline: Codable, Equatable, Sendable {
 
   /// Applies every deadline up to `now`, so one call catches up after a long sleep.
   ///
-  /// `inCall` is the call state now, and `heldMeetingDay` the Toronto Day when a Held meeting is on now.
+  /// `call` is the call on now, and `heldMeetingDay` the Toronto Day when a Held meeting is on now.
   /// A section that ran out waits in CallHold while either holds, up to the cap.
   private mutating func advance(
-    to now: MonotonicInstant, inCall: Bool = false, heldMeetingDay: String? = nil
+    to now: MonotonicInstant, call: CallReading? = nil, heldMeetingDay: String? = nil
   ) -> [TimelineEvent] {
+    let inCall = call != nil
     var events: [TimelineEvent] = []
     while true {
       switch state {
@@ -208,7 +209,7 @@ public struct Timeline: Codable, Equatable, Sendable {
         if inCall || meeting {
           let reason: HoldReason = meeting ? .meeting : .call
           state = .callHold(active, reason: reason)
-          events.append(.callHoldStarted(label: active.section.label, reason: reason, at: active.endsAt))
+          events.append(.callHoldStarted(label: active.section.label, reason: reason, call: call, at: active.endsAt))
         } else {
           events += startBreak(after: active, outcome: .missed, at: active.endsAt)
         }

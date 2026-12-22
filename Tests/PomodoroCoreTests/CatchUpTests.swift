@@ -7,7 +7,7 @@ internal struct CatchUpTests {
   @Test
   internal func idleInACallKeepsWorking() throws {
     var timeline = try working()
-    #expect(timeline.catchUp(MacReading(now: at(8), inCall: true, idleSince: at(1))).isEmpty)
+    #expect(timeline.catchUp(MacReading(now: at(8), call: .zoom, idleSince: at(1))).isEmpty)
     #expect(timeline.phase(at: at(8)) == .working)
   }
 
@@ -35,15 +35,15 @@ internal struct CatchUpTests {
   @Test
   internal func sleepEndsTheHoldOfACallThatIsOnAtWake() throws {
     var timeline = try working()
-    _ = timeline.catchUp(MacReading(now: at(20), inCall: true))
-    _ = timeline.catchUp(MacReading(now: at(23), slept: .seconds(120), inCall: true))
+    _ = timeline.catchUp(MacReading(now: at(20), call: .zoom))
+    _ = timeline.catchUp(MacReading(now: at(23), slept: .seconds(120), call: .zoom))
     #expect(breakOf(timeline)?.startedAt == at(21))
   }
 
   @Test
   internal func sleepUnderASecondIsClockNoise() throws {
     var timeline = try working()
-    _ = timeline.catchUp(MacReading(now: at(20), slept: .milliseconds(900), inCall: true))
+    _ = timeline.catchUp(MacReading(now: at(20), slept: .milliseconds(900), call: .zoom))
     #expect(timeline.phase(at: at(20)) == .callHold)
   }
 
@@ -68,7 +68,7 @@ internal struct CatchUpTests {
   @Test
   internal func anEventLimitsAWorkSessionInACall() throws {
     var timeline = try working()
-    let reading = MacReading(now: at(8), inCall: true, idleSince: at(1), nextEventAt: at(25))
+    let reading = MacReading(now: at(8), call: .zoom, idleSince: at(1), nextEventAt: at(25))
     #expect(timeline.catchUp(reading).isEmpty)
     #expect(timeline.remaining(at: at(8)) == .seconds(7 * 60))
   }

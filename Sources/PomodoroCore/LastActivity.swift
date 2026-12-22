@@ -29,16 +29,11 @@ internal struct LastActivity {
     return MacReading(
       now: moment.now,
       slept: slept,
-      inCall: report?.activity.call.isCall ?? false,
+      call: report.map(\.activity.call).flatMap { $0.isCall ? $0 : nil },
       heldMeetingDay: inHeldMeeting ? moment.day : nil,
       idleSince: report.map { $0.at - .seconds($0.activity.idleSeconds) },
       nextEventAt: busy.nextStart(after: moment.wall).map { moment.now + .seconds($0.timeIntervalSince(moment.wall)) }
     )
-  }
-
-  /// What the mic and camera are doing; nil once the report is too old to trust.
-  internal func call(at now: MonotonicInstant) -> CallReading? {
-    fresh(at: now)?.activity.call
   }
 
   /// The minutes an auto-started Work session may run now; nil with no recent input, or no room before an event.

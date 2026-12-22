@@ -46,17 +46,20 @@ internal struct LastActivityTests {
     let last = LastActivity()
     #expect(reading(last, at: 100, slept: .seconds(60)) == MacReading(now: seconds(100), slept: .seconds(60)))
     #expect(last.busy == .unread)
-    #expect(last.call(at: seconds(100)) == nil)
     #expect(autoStartMinutes(last) == nil)
   }
 
   @Test
   internal func aCallCountsForFiveSeconds() {
     let last = reported(call: .zoom)
-    #expect(reading(last, at: 105).inCall)
-    #expect(last.call(at: seconds(105)) == .zoom)
-    #expect(!reading(last, at: 106).inCall)
-    #expect(last.call(at: seconds(106)) == nil)
+    #expect(reading(last, at: 105).call == .zoom)
+    #expect(reading(last, at: 106).call == nil)
+  }
+
+  @Test
+  internal func dictationIsNotReadAsACall() {
+    let hex = CallReading(micInUse: true, cameraInUse: false, micApps: ["com.kitlangton.Hex"])
+    #expect(reading(reported(call: hex), at: 100).call == nil)
   }
 
   @Test

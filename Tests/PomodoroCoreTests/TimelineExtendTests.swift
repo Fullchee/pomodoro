@@ -52,7 +52,7 @@ internal struct TimelineExtendTests {
   internal func extendingACallHoldCountsFromNow() throws {
     var timeline = Timeline()
     _ = try timeline.start(kTwoSections, at: at(0))
-    _ = timeline.catchUp(MacReading(now: at(20), inCall: true))
+    _ = timeline.catchUp(MacReading(now: at(20), call: .zoom))
     let events = try timeline.extend(at: at(25))
     #expect(
       events == [

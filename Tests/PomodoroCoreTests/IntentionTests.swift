@@ -123,7 +123,7 @@ internal struct IntentionTests {
   internal func aCallHoldRenamesTheHeldSection() throws {
     var timeline = Timeline()
     _ = try timeline.start(kTwoSections, at: at(0))
-    _ = timeline.catchUp(MacReading(now: at(20), inCall: true))
+    _ = timeline.catchUp(MacReading(now: at(20), call: .zoom))
     _ = try timeline.setIntention("Outline", at: at(21))
     #expect(timeline.phase(at: at(21)) == .callHold)
     #expect(Status(timeline, at: at(21)).section?.label == "Outline")

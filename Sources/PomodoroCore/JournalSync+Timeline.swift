@@ -2,24 +2,17 @@ import Foundation
 
 /// What the Journal hears for each Timeline event.
 extension JournalSync {
-  /// A hold during a call names the apps on the mic; a Meeting hold with no call has only the section's label.
-  private static func holdDetail(_ label: String, reason: HoldReason, call: CallReading?) -> String {
-    guard reason == .call || call?.isCall == true else {
+  /// A hold during a call names the apps on the mic; one with no call has only the section's label.
+  private static func holdDetail(_ label: String, call: CallReading?) -> String {
+    guard let call else {
       return label
     }
-    let apps = call?.micAppsText ?? "unknown"
-    let camera = call?.cameraInUse == true ? ", camera on" : ""
-    return "\(label). Mic apps: \(apps)\(camera)"
+    let camera = call.cameraInUse ? ", camera on" : ""
+    return "\(label). Mic apps: \(call.micAppsText)\(camera)"
   }
 
   /// Turns a Timeline event into what the Journal hears: claims, finished sections and typed events.
-  ///
-  /// `call` is the newest fresh call reading, nil when there is none; a hold names its mic apps from it.
-  internal mutating func record(
-    _ event: TimelineEvent,
-    call: CallReading?,
-    wall: (MonotonicInstant) -> Date
-  ) {
+  internal mutating func record(_ event: TimelineEvent, wall: (MonotonicInstant) -> Date) {
     switch event {
     case .planStarted(let task, _):
       planStarted(task: task)
@@ -37,7 +30,7 @@ extension JournalSync {
       openSectionReplaced(at: wall(at))
 
     case .callHoldStarted, .callHoldEnded:
-      recordHold(event, call: call, wall: wall)
+      recordHold(event, wall: wall)
 
     case .breakStarted, .breakExtended, .breakEnded:
       recordBreak(event, wall: wall)
@@ -138,10 +131,10 @@ extension JournalSync {
     log("auto-start-replaced", detail: section.label, at: at)
   }
 
-  private mutating func recordHold(_ event: TimelineEvent, call: CallReading?, wall: (MonotonicInstant) -> Date) {
+  private mutating func recordHold(_ event: TimelineEvent, wall: (MonotonicInstant) -> Date) {
     switch event {
-    case .callHoldStarted(let label, let reason, let at):
-      log("\(reason.rawValue)-hold", detail: Self.holdDetail(label, reason: reason, call: call), at: wall(at))
+    case .callHoldStarted(let label, let reason, let call, let at):
+      log("\(reason.rawValue)-hold", detail: Self.holdDetail(label, call: call), at: wall(at))
 
     case .callHoldEnded(let reason, let capReached, let at):
       let ended = capReached ? "cap reached" : "\(reason.rawValue) ended"

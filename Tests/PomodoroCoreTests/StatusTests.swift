@@ -77,7 +77,7 @@ internal struct StatusTests {
   internal func callHoldShowsTimeToTheCap() throws {
     var timeline = Timeline()
     _ = try timeline.start(kPlan, at: minutes(0))
-    _ = timeline.catchUp(MacReading(now: minutes(20), inCall: true))
+    _ = timeline.catchUp(MacReading(now: minutes(20), call: .zoom))
     let status = Status(timeline, at: minutes(25))
     #expect(status.phase == .callHold)
     #expect(status.remainingSeconds == 25 * 60)
@@ -105,7 +105,7 @@ internal struct StatusTests {
   internal func aCallHoldCountsTheHeldMinutesTowardTheBreak() throws {
     var timeline = Timeline()
     _ = try timeline.start(kPlan, at: minutes(0))
-    _ = timeline.catchUp(MacReading(now: minutes(20), inCall: true))
+    _ = timeline.catchUp(MacReading(now: minutes(20), call: .zoom))
     #expect(Status(timeline, at: minutes(30)).section?.breakMinutes == 10)
   }
 

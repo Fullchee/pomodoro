@@ -97,7 +97,7 @@ The one instant a request or tick runs at, on both the monotonic clock and the w
 _Avoid_: Now, timestamp, clock reading
 
 **Mac reading**:
-What the Mac is doing at one **Moment**: how long it slept, whether a call or Held meeting is on, when input stopped, and when the next calendar event starts. The daemon takes one each second and on every request, and time passes on a **Work session** or **Break** only through one. A Mac that slept has no call to wait for, and idle time in a call doesn't count as rest.
+What the Mac is doing at one **Moment**: how long it slept, the call that is on and its mic apps, whether a Held meeting is on, when input stopped, and when the next calendar event starts. The daemon takes one each second and on every request, and time passes on a **Work session** or **Break** only through one. A Mac that slept has no call to wait for, and idle time in a call doesn't count as rest.
 _Avoid_: Snapshot, sample, activity
 
 **Last activity**:

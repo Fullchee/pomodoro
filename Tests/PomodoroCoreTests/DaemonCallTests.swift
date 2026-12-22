@@ -17,7 +17,12 @@ internal struct DaemonCallTests {
   internal func aCallDelaysTheLock() async throws {
     let daemon = try await runningOut()
     #expect(await daemon.poll(.onZoom)?.phase == .callHold)
-    #expect(daemon.log.all.contains(.callHeld(.zoom)))
+    let ranOut = MonotonicInstant(nanoseconds: 600_000_000_000)
+    #expect(
+      daemon.log.all.suffix(2) == [
+        .callHeld(.zoom),
+        .timeline(.callHoldStarted(label: "Code", reason: .call, call: .zoom, at: ranOut)),
+      ])
     daemon.fakeClock.advance(by: .seconds(120))
     #expect(await daemon.poll(.onZoom)?.phase == .callHold)
     let afterCall = await daemon.poll(.quiet)

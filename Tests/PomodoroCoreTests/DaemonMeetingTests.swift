@@ -166,7 +166,7 @@ internal struct DaemonMeetingTests {
     let types = daemon.saved.journal.events.map(\.type)
     #expect(types.starts(with: ["meeting-hold", "meeting-hold-ended"]))
     #expect(
-      daemon.log.all.contains { if case .timeline(.callHoldStarted(_, .meeting, _)) = $0 { true } else { false } })
+      daemon.log.all.contains { if case .timeline(.callHoldStarted(_, .meeting, _, _)) = $0 { true } else { false } })
     #expect(!daemon.log.all.contains { if case .callHeld = $0 { true } else { false } })
   }
 

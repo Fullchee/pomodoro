@@ -39,8 +39,8 @@ internal struct BreakLengthTests {
   @Test
   internal func aCallHoldPastFortyFiveMinutesGetsFifteenMinutes() throws {
     var timeline = try working(minutes: 40, autoStarted: false)
-    _ = timeline.catchUp(MacReading(now: at(40), inCall: true))
-    _ = timeline.catchUp(MacReading(now: at(50), inCall: false))
+    _ = timeline.catchUp(MacReading(now: at(40), call: .zoom))
+    _ = timeline.catchUp(MacReading(now: at(50)))
     #expect(breakOf(timeline)?.endsAt == at(65))
   }
 

@@ -7,14 +7,17 @@ public struct MacReading: Equatable, Sendable {
   public var now: MonotonicInstant
   /// How long the Mac slept since the last reading, ending now.
   public var slept: Duration
-  /// Whether a call is on.
-  public var inCall: Bool
+  /// What the mic and camera are doing in the call that is on; nil when none is.
+  public var call: CallReading?
   /// The Toronto Day when a Held meeting is on; nil when none is.
   public var heldMeetingDay: String?
   /// When input stopped; nil with no fresh Activity.
   public var idleSince: MonotonicInstant?
   /// When the next calendar event starts; nil when none is known.
   public var nextEventAt: MonotonicInstant?
+
+  /// Whether a call is on.
+  internal var inCall: Bool { call != nil }
 
   /// true when `slept` is a real sleep, not clock noise.
   internal var didSleep: Bool { slept >= Self.minimumSleep }
@@ -23,14 +26,14 @@ public struct MacReading: Equatable, Sendable {
   public init(
     now: MonotonicInstant,
     slept: Duration = .zero,
-    inCall: Bool = false,
+    call: CallReading? = nil,
     heldMeetingDay: String? = nil,
     idleSince: MonotonicInstant? = nil,
     nextEventAt: MonotonicInstant? = nil
   ) {
     self.now = now
     self.slept = slept
-    self.inCall = inCall
+    self.call = call
     self.heldMeetingDay = heldMeetingDay
     self.idleSince = idleSince
     self.nextEventAt = nextEventAt

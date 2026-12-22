@@ -46,11 +46,11 @@ internal struct ActivityLogTests {
     (.timeline(.callHoldEnded(reason: .meeting, capReached: true, at: kStart)), "Meeting hold reached its cap."),
     (.timeline(.callHoldEnded(reason: .meeting, capReached: false, at: kStart)), "Held meeting ended."),
     (
-      .timeline(.callHoldStarted(label: "Draft", reason: .call, at: kStart)),
+      .timeline(.callHoldStarted(label: "Draft", reason: .call, call: .zoom, at: kStart)),
       "Section \"Draft\" ran out during a call; the break waits."
     ),
     (
-      .timeline(.callHoldStarted(label: "Draft", reason: .meeting, at: kStart)),
+      .timeline(.callHoldStarted(label: "Draft", reason: .meeting, call: nil, at: kStart)),
       "Section \"Draft\" ran out during a Held meeting; the break waits."
     ),
     (.meetingPatternsSet(["Sprint planning", "1:1"]), "Meeting patterns set: \"Sprint planning\", \"1:1\"."),

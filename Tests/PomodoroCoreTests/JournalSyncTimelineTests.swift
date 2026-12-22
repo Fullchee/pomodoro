@@ -7,10 +7,16 @@ import Testing
 internal struct JournalSyncTimelineTests {
   private static let zoom = CallReading(micInUse: true, cameraInUse: true, micApps: ["us.zoom.xos"])
 
-  private static func heard(_ events: [TimelineEvent], call: CallReading?) -> [String] {
+  private static func heard(_ events: [TimelineEvent]) -> [String] {
     var sync = started()
-    for event in events { sync.record(event, call: call, wall: journalWall) }
+    for event in events { record(event, in: &sync) }
     return sync.events.map { "\($0.type): \($0.detail)" }
+  }
+
+  /// What the Journal hears of the hold as a 20-minute section runs through `readings`.
+  private static func heardOfAHold(_ readings: [MacReading]) throws -> [String] {
+    var timeline = try working()
+    return heard(readings.flatMap { timeline.catchUp($0) }).filter { $0.contains("-hold") }
   }
 
   @Test
@@ -20,7 +26,7 @@ internal struct JournalSyncTimelineTests {
       .breakExtended(minutes: 2, at: at(29)),
       .breakEnded(at: at(32)),
     ]
-    let heard = Self.heard(events, call: nil)
+    let heard = Self.heard(events)
     #expect(heard == ["break: 5 min", "break-extended: +2 min"])
   }
 
@@ -37,41 +43,31 @@ internal struct JournalSyncTimelineTests {
       .reviewed(label: "Write", review: .partly, at: at(25)),
       .intentionSet("Edit the intro", at: at(26)),
     ]
-    let heard = Self.heard(events, call: nil)
+    let heard = Self.heard(events)
     #expect(heard == ["review: partly: Write", "intention: Edit the intro"])
   }
 
   @Test
-  internal func aMeetingHoldWithNoCallNamesOnlyTheLabel() {
-    let events: [TimelineEvent] = [
-      .callHoldStarted(label: "Sprint planning", reason: .meeting, at: at(25)),
-      .callHoldEnded(reason: .meeting, capReached: false, at: at(40)),
-    ]
-    let heard = Self.heard(events, call: nil)
-    #expect(heard == ["meeting-hold: Sprint planning", "meeting-hold-ended: meeting ended"])
+  internal func aMeetingHoldWithNoCallNamesOnlyTheLabel() throws {
+    let heard = try Self.heardOfAHold([
+      MacReading(now: at(20), heldMeetingDay: "2027-01-15"),
+      MacReading(now: at(35)),
+    ])
+    #expect(heard == ["meeting-hold: Code", "meeting-hold-ended: meeting ended"])
   }
 
   @Test
-  internal func aCallHoldNamesTheMicAppsAndCamera() {
-    let heard = Self.heard(
-      [
-        .callHoldStarted(label: "Write", reason: .call, at: at(25)),
-        .callHoldEnded(reason: .call, capReached: true, at: at(85)),
-      ],
-      call: Self.zoom
-    )
-    #expect(heard == ["call-hold: Write. Mic apps: us.zoom.xos, camera on", "call-hold-ended: cap reached"])
+  internal func aCallHoldNamesTheMicAppsAndCamera() throws {
+    let heard = try Self.heardOfAHold([
+      MacReading(now: at(20), call: Self.zoom),
+      MacReading(now: at(85), call: Self.zoom),
+    ])
+    #expect(heard == ["call-hold: Code. Mic apps: us.zoom.xos, camera on", "call-hold-ended: cap reached"])
   }
 
   @Test
-  internal func aCallHoldWithNoReadingHasUnknownMicApps() {
-    let heard = Self.heard([.callHoldStarted(label: "Write", reason: .call, at: at(25))], call: nil)
-    #expect(heard == ["call-hold: Write. Mic apps: unknown"])
-  }
-
-  @Test
-  internal func aCallDuringAMeetingHoldNamesTheMicApps() {
-    let heard = Self.heard([.callHoldStarted(label: "Standup", reason: .meeting, at: at(25))], call: Self.zoom)
-    #expect(heard == ["meeting-hold: Standup. Mic apps: us.zoom.xos, camera on"])
+  internal func aCallDuringAMeetingHoldNamesTheMicApps() throws {
+    let heard = try Self.heardOfAHold([MacReading(now: at(20), call: Self.zoom, heldMeetingDay: "2027-01-15")])
+    #expect(heard == ["meeting-hold: Code. Mic apps: us.zoom.xos, camera on"])
   }
 }

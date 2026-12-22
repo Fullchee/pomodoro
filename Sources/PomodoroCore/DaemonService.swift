@@ -154,11 +154,6 @@ public final class DaemonService: Sendable {
     state.totalSleep = totalSleep
     let events = state.timeline.catchUp(reading)
     if reading.didSleep { state.alerts.wokeUp() }
-    // A call inside a Held meeting makes a Meeting hold, and its mic apps still go in the log.
-    let holdStarted = events.contains { if case .callHoldStarted = $0 { true } else { false } }
-    if holdStarted, reading.inCall, let call = state.lastActivity.call(at: reading.now) {
-      log(.callHeld(call))
-    }
     record(events, at: moment, in: &state)
   }
 

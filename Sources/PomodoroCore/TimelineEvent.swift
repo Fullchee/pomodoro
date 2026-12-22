@@ -6,7 +6,8 @@ public enum TimelineEvent: Equatable, Sendable {
   case breakExtended(minutes: Int, at: MonotonicInstant)
   case breakStarted(length: Duration, at: MonotonicInstant)
   case callHoldEnded(reason: HoldReason, capReached: Bool, at: MonotonicInstant)
-  case callHoldStarted(label: String, reason: HoldReason, at: MonotonicInstant)
+  /// `call`: the call that was on, or nil when only a Held meeting holds the Break.
+  case callHoldStarted(label: String, reason: HoldReason, call: CallReading?, at: MonotonicInstant)
   /// An Extension ran; the first of its events. `label` names the section it gave more time.
   case extended(label: String, at: MonotonicInstant)
   /// Set on the break lock for the next section, or while idle for the next auto-start.

@@ -64,7 +64,7 @@ public struct ActivityLog: Sendable {
     case .callHoldEnded(let reason, let capReached, _):
       holdEndedText(reason, capReached: capReached)
 
-    case .callHoldStarted(let label, let reason, _):
+    case .callHoldStarted(let label, let reason, _, _):
       "Section \"\(label)\" ran out during \(reason == .call ? "a call" : "a Held meeting"); the break waits."
 
     case .intentionSet(let intention, _):

@@ -38,9 +38,9 @@ private func instant(_ date: Date) -> MonotonicInstant {
   at(date.timeIntervalSince(kMorning) / Double(TimeUnits.secondsPerMinute))
 }
 
-/// Records a Timeline event the way the daemon does, with the fixtures' clock and no call.
+/// Records a Timeline event the way the daemon does, with the fixtures' clock.
 internal func record(_ event: TimelineEvent, in sync: inout JournalSync) {
-  sync.record(event, call: nil, wall: journalWall)
+  sync.record(event, wall: journalWall)
 }
 
 internal func record(_ events: [TimelineEvent], in sync: inout JournalSync) {
