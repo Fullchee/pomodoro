@@ -154,7 +154,7 @@ internal struct DaemonStoreTests {
     working["state"] = ["working": ["_0": active]]
     #expect(try decodeTimeline(working).state == timeline.state)
 
-    _ = timeline.advance(to: start + .seconds(20 * 60))
+    _ = timeline.catchUp(MacReading(now: start + .seconds(20 * 60)))
     let onBreak = try decodeTimeline(try oldJSON(timeline))
     #expect(onBreak.state == timeline.state)
   }
@@ -165,7 +165,7 @@ internal struct DaemonStoreTests {
     let start = MonotonicInstant(nanoseconds: 0)
     var timeline = Timeline()
     _ = try timeline.start(.single(label: "Draft", minutes: 20), at: start)
-    _ = timeline.advance(to: start + .seconds(20 * 60))
+    _ = timeline.catchUp(MacReading(now: start + .seconds(20 * 60)))
     _ = try timeline.setIntention("Edit", at: start + .seconds(21 * 60))
     _ = try timeline.review(.yes, at: start + .seconds(21 * 60))
     #expect(try JSONDecoder().decode(Timeline.self, from: JSONEncoder().encode(timeline)) == timeline)

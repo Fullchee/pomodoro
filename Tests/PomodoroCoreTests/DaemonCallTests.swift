@@ -61,12 +61,4 @@ internal struct DaemonCallTests {
         .timeline(.sectionEnded(label: "Read", outcome: .rested, at: MonotonicInstant(nanoseconds: 180_000_000_000)))
       ))
   }
-
-  @Test
-  internal func idleInACallIsNotABreak() async throws {
-    let daemon = try Harness()
-    _ = await daemon.cli(.start(minutes: 25, label: "Call"))
-    daemon.fakeClock.advance(by: .seconds(8 * 60))
-    #expect(await daemon.poll(Activity(idleSeconds: 7 * 60, call: .zoom))?.phase == .working)
-  }
 }

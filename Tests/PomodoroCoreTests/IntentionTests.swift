@@ -18,7 +18,7 @@ private let kTwoSections = Plan(
 private func onBreak() throws -> Timeline {
   var timeline = Timeline()
   _ = try timeline.start(kTwoSections, at: at(0))
-  _ = timeline.advance(to: at(Double(kDraftMinutes)))
+  _ = timeline.catchUp(MacReading(now: at(Double(kDraftMinutes))))
   return timeline
 }
 
@@ -26,7 +26,7 @@ internal struct IntentionTests {
   @Test
   internal func theBreakHoldsPastItsTimeUntilAnIntention() throws {
     var timeline = try onBreak()
-    #expect(timeline.advance(to: at(40)).isEmpty)
+    #expect(timeline.catchUp(MacReading(now: at(40))).isEmpty)
     #expect(timeline.phase(at: at(40)) == .onBreak)
     #expect(timeline.remaining(at: at(40)) == .zero)
     #expect(Status(timeline, at: at(40)).intentionDue)
@@ -37,7 +37,7 @@ internal struct IntentionTests {
   @Test
   internal func anIntentionAfterTheBreakStartsTheNextSectionNow() throws {
     var timeline = try onBreak()
-    _ = timeline.advance(to: at(40))
+    _ = timeline.catchUp(MacReading(now: at(40)))
     let events = try timeline.setIntention("  Tighten the intro ", at: at(40))
     #expect(
       events == [
@@ -55,7 +55,7 @@ internal struct IntentionTests {
     #expect(timeline.phase(at: at(22)) == .onBreak)
     #expect(!Status(timeline, at: at(22)).intentionDue)
     #expect(!Status(timeline, at: at(22)).holdsForIntention(remaining: .zero))
-    let events = timeline.advance(to: at(25))
+    let events = timeline.catchUp(MacReading(now: at(25)))
     let length = SectionLength(minutes: 40, breakMinutes: 10)
     #expect(events.last == .sectionStarted(label: "Tighten", length: length, at: at(25)))
   }
@@ -76,7 +76,7 @@ internal struct IntentionTests {
   internal func afterThePlansLastSectionTheIntentionLabelsTheNextStart() throws {
     var timeline = Timeline()
     _ = try timeline.start(.single(label: "Code", minutes: 10), at: at(0))
-    _ = timeline.advance(to: at(10))
+    _ = timeline.catchUp(MacReading(now: at(10)))
     #expect(Status(timeline, at: at(10)).nextLabel == nil)
     _ = try timeline.setIntention("Inbox zero", at: at(15))
     #expect(timeline.state == .idle)
@@ -122,7 +122,7 @@ internal struct IntentionTests {
   internal func aCallHoldRenamesTheHeldSection() throws {
     var timeline = Timeline()
     _ = try timeline.start(kTwoSections, at: at(0))
-    _ = timeline.advance(to: at(20), inCall: true)
+    _ = timeline.catchUp(MacReading(now: at(20), inCall: true))
     _ = try timeline.setIntention("Outline", at: at(21))
     #expect(timeline.phase(at: at(21)) == .callHold)
     #expect(Status(timeline, at: at(21)).section?.label == "Outline")

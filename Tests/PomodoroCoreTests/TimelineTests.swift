@@ -62,7 +62,7 @@ internal struct TimelineTests {
   @Test
   internal func sectionRunningOutStartsAMissedBreak() throws {
     var timeline = try startedTimeline()
-    let events = timeline.advance(to: instant(minutes: 20))
+    let events = timeline.catchUp(MacReading(now: instant(minutes: 20)))
     #expect(
       events == [
         .sectionEnded(label: "Draft", outcome: .missed, at: instant(minutes: 20)),
@@ -73,7 +73,7 @@ internal struct TimelineTests {
   @Test
   internal func nothingHappensBeforeTheDeadline() throws {
     var timeline = try startedTimeline()
-    #expect(timeline.advance(to: instant(minutes: 19.9)).isEmpty)
+    #expect(timeline.catchUp(MacReading(now: instant(minutes: 19.9))).isEmpty)
   }
 
   @Test
@@ -99,9 +99,9 @@ internal struct TimelineTests {
   @Test
   internal func breakEndingStartsTheNextSection() throws {
     var timeline = try startedTimeline()
-    _ = timeline.advance(to: instant(minutes: 20))
+    _ = timeline.catchUp(MacReading(now: instant(minutes: 20)))
     _ = try timeline.setIntention("Edit", at: instant(minutes: 21))
-    let events = timeline.advance(to: instant(minutes: 25))
+    let events = timeline.catchUp(MacReading(now: instant(minutes: 25)))
     #expect(
       events == [
         .breakEnded(at: instant(minutes: 25)),
@@ -112,22 +112,22 @@ internal struct TimelineTests {
   @Test
   internal func longSectionGetsATenMinuteBreakThenIdle() throws {
     var timeline = try startedTimeline()
-    _ = timeline.advance(to: instant(minutes: 20))
+    _ = timeline.catchUp(MacReading(now: instant(minutes: 20)))
     _ = try timeline.setIntention("Edit", at: instant(minutes: 21))
-    _ = timeline.advance(to: instant(minutes: 65))
+    _ = timeline.catchUp(MacReading(now: instant(minutes: 65)))
     _ = try timeline.setIntention("Rest", at: instant(minutes: 66))
-    #expect(timeline.advance(to: instant(minutes: 74)).isEmpty)
-    let events = timeline.advance(to: instant(minutes: 75))
+    #expect(timeline.catchUp(MacReading(now: instant(minutes: 74))).isEmpty)
+    let events = timeline.catchUp(MacReading(now: instant(minutes: 75)))
     #expect(events.last == .breakEnded(at: instant(minutes: 75)))
     #expect(timeline.state == .idle)
   }
 
   @Test
-  internal func catchesUpEveryDeadlineInOneAdvance() throws {
+  internal func catchesUpEveryDeadlineInOneReading() throws {
     var timeline = try startedTimeline()
-    _ = timeline.advance(to: instant(minutes: 20))
+    _ = timeline.catchUp(MacReading(now: instant(minutes: 20)))
     _ = try timeline.setIntention("Edit", at: instant(minutes: 21))
-    _ = timeline.advance(to: instant(minutes: 200))
+    _ = timeline.catchUp(MacReading(now: instant(minutes: 200)))
     #expect(timeline.phase(at: instant(minutes: 200)) == .onBreak)
     #expect(timeline.remaining(at: instant(minutes: 200)) == .zero)
   }
@@ -141,7 +141,7 @@ internal struct TimelineTests {
   @Test
   internal func phaseIsBreakDuringABreak() throws {
     var timeline = try startedTimeline()
-    _ = timeline.advance(to: instant(minutes: 21))
+    _ = timeline.catchUp(MacReading(now: instant(minutes: 21)))
     #expect(timeline.phase(at: instant(minutes: 21)) == .onBreak)
   }
 
@@ -161,7 +161,7 @@ internal struct TimelineTests {
   @Test
   internal func sleepAsLongAsTheBreakEndsTheSectionAsRested() throws {
     var timeline = try startedTimeline()
-    let events = timeline.systemSlept(from: instant(minutes: 5), to: instant(minutes: 10))
+    let events = timeline.catchUp(MacReading(now: instant(minutes: 10), slept: .seconds(5 * 60)))
     #expect(events == [.sectionEnded(label: "Draft", outcome: .rested, at: instant(minutes: 5))])
     #expect(timeline.state == .idle)
   }
@@ -169,25 +169,25 @@ internal struct TimelineTests {
   @Test
   internal func shortSleepKeepsTheSectionRunning() throws {
     var timeline = try startedTimeline()
-    _ = timeline.systemSlept(from: instant(minutes: 5), to: instant(minutes: 9))
+    _ = timeline.catchUp(MacReading(now: instant(minutes: 9), slept: .seconds(4 * 60)))
     #expect(timeline.remaining(at: instant(minutes: 9)) == .seconds(11 * 60))
   }
 
   @Test
   internal func sleepDuringABreakCountsAsBreakTime() throws {
     var timeline = try startedTimeline()
-    _ = timeline.advance(to: instant(minutes: 20))
+    _ = timeline.catchUp(MacReading(now: instant(minutes: 20)))
     _ = try timeline.setIntention("Edit", at: instant(minutes: 20))
-    _ = timeline.systemSlept(from: instant(minutes: 21), to: instant(minutes: 26))
+    _ = timeline.catchUp(MacReading(now: instant(minutes: 26), slept: .seconds(5 * 60)))
     #expect(timeline.phase(at: instant(minutes: 26)) == .working)
   }
 
   @Test
   internal func breakEndingInSleepStartsTheNextSectionOnWake() throws {
     var timeline = try startedTimeline()
-    _ = timeline.advance(to: instant(minutes: 20))
+    _ = timeline.catchUp(MacReading(now: instant(minutes: 20)))
     _ = try timeline.setIntention("Edit", at: instant(minutes: 20))
-    let events = timeline.systemSlept(from: instant(minutes: 21), to: instant(minutes: 50))
+    let events = timeline.catchUp(MacReading(now: instant(minutes: 50), slept: .seconds(29 * 60)))
     let length = SectionLength(minutes: kEditMinutes, breakMinutes: 10)
     #expect(
       events == [
@@ -201,8 +201,8 @@ internal struct TimelineTests {
   @Test
   internal func breakEndingInSleepWithNoIntentionHoldsTheLockOnWake() throws {
     var timeline = try startedTimeline()
-    _ = timeline.advance(to: instant(minutes: 20))
-    #expect(timeline.systemSlept(from: instant(minutes: 21), to: instant(minutes: 50)).isEmpty)
+    _ = timeline.catchUp(MacReading(now: instant(minutes: 20)))
+    #expect(timeline.catchUp(MacReading(now: instant(minutes: 50), slept: .seconds(29 * 60))).isEmpty)
     #expect(timeline.phase(at: instant(minutes: 50)) == .onBreak)
     let events = try timeline.setIntention("Edit", at: instant(minutes: 51))
     let length = SectionLength(minutes: kEditMinutes, breakMinutes: 10)
@@ -212,8 +212,8 @@ internal struct TimelineTests {
   @Test
   internal func breakOutlastingSleepKeepsRunningOnWake() throws {
     var timeline = try startedTimeline()
-    _ = timeline.advance(to: instant(minutes: 20))
-    let events = timeline.systemSlept(from: instant(minutes: 21), to: instant(minutes: 23))
+    _ = timeline.catchUp(MacReading(now: instant(minutes: 20)))
+    let events = timeline.catchUp(MacReading(now: instant(minutes: 23), slept: .seconds(2 * 60)))
     #expect(events.isEmpty)
     #expect(timeline.phase(at: instant(minutes: 23)) == .onBreak)
   }
@@ -224,51 +224,50 @@ internal struct TimelineTests {
     var timeline = Timeline()
     _ = try timeline.start(.single(label: "Code", minutes: 10), at: clock.now)
     clock.advance(by: .seconds(10 * 60))
-    _ = timeline.advance(to: clock.now)
+    _ = timeline.catchUp(MacReading(now: clock.now))
     _ = try timeline.setIntention("Next", at: clock.now)
-    let asleep = clock.now
     clock.advance(by: .seconds(3_600))
-    _ = timeline.systemSlept(from: asleep, to: clock.now)
+    _ = timeline.catchUp(MacReading(now: clock.now, slept: .seconds(3_600)))
     #expect(timeline.state == .idle)
   }
 
   @Test
-  internal func endSectionMovesTheEndUpToTheDeadline() throws {
+  internal func anEventMovesTheEndUpSoItsBreakEndsBeforeIt() throws {
     var timeline = try startedTimeline()
-    timeline.endSection(by: instant(minutes: 15), at: instant(minutes: 1))
+    _ = timeline.catchUp(MacReading(now: instant(minutes: 1), nextEventAt: instant(minutes: 25)))
     #expect(timeline.remaining(at: instant(minutes: 1)) == .seconds(14 * 60))
   }
 
   @Test
-  internal func endSectionLeavesRoomForALongerBreak() throws {
+  internal func anEventLeavesRoomForALongerBreak() throws {
     var timeline = Timeline()
     _ = try timeline.start(.single(label: "Draft", minutes: 45), at: instant(minutes: 0))
-    // The daemon's deadline leaves room for the shortest break; 40 minutes of work earns a longer one.
-    timeline.endSection(by: instant(minutes: 40), at: instant(minutes: 1))
-    let events = timeline.advance(to: instant(minutes: 35))
+    // The shortest break would let work run to 40 minutes, but that much work earns a longer one.
+    _ = timeline.catchUp(MacReading(now: instant(minutes: 1), nextEventAt: instant(minutes: 50)))
+    let events = timeline.catchUp(MacReading(now: instant(minutes: 35)))
     #expect(events.last == .breakStarted(length: .seconds(10 * 60), at: instant(minutes: 35)))
   }
 
   @Test
-  internal func endSectionNeverAddsTime() throws {
+  internal func anEventNeverAddsTime() throws {
     var timeline = try startedTimeline()
-    timeline.endSection(by: instant(minutes: 30), at: instant(minutes: 1))
+    _ = timeline.catchUp(MacReading(now: instant(minutes: 1), nextEventAt: instant(minutes: 40)))
     #expect(timeline.remaining(at: instant(minutes: 0)) == .seconds(kDraftMinutes * 60))
   }
 
   @Test
-  internal func endSectionKeepsTheShortestSection() throws {
+  internal func anEventKeepsTheShortestSection() throws {
     var timeline = try startedTimeline()
-    timeline.endSection(by: instant(minutes: 3), at: instant(minutes: 1))
+    _ = timeline.catchUp(MacReading(now: instant(minutes: 1), nextEventAt: instant(minutes: 13)))
     #expect(timeline.remaining(at: instant(minutes: 0)) == .seconds(Rules.sectionMinutes.lowerBound * 60))
   }
 
   @Test
-  internal func endSectionNeverEndsInThePast() throws {
+  internal func anEventNeverEndsTheSectionInThePast() throws {
     var timeline = try startedTimeline()
-    timeline.endSection(by: instant(minutes: 11), at: instant(minutes: 12))
+    _ = timeline.catchUp(MacReading(now: instant(minutes: 12), nextEventAt: instant(minutes: 21)))
     #expect(timeline.remaining(at: instant(minutes: 12)) == .zero)
-    let events = timeline.advance(to: instant(minutes: 12))
+    let events = timeline.catchUp(MacReading(now: instant(minutes: 12)))
     #expect(events.contains(.breakStarted(length: Rules.breakLength, at: instant(minutes: 12))))
   }
 }

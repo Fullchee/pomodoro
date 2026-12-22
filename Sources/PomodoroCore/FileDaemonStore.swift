@@ -49,7 +49,7 @@ internal struct FileDaemonStore: Sendable {
   /// Writes what changed between the two states.
   internal func save(from before: SavedState, to after: SavedState) {
     // A restart replays sleep since the saved total, so an unsaved sleep would join the next one.
-    let slept = after.totalSleep - before.totalSleep >= SavedState.minimumSleep
+    let slept = after.totalSleep - before.totalSleep >= MacReading.minimumSleep
     if after.timeline != before.timeline || after.earlierBoot != before.earlierBoot || slept {
       let saved = SavedTimeline(
         bootSession: bootSession,

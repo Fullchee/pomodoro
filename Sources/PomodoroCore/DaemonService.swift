@@ -156,32 +156,32 @@ public final class DaemonService: Sendable {
   }
 
   private func catchUp(_ state: inout State) {
-    let now = clock.now
     let totalSleep = clock.totalSleep
-    let slept = totalSleep - state.totalSleep
-    state.totalSleep = totalSleep
     let activity = freshActivity(state)
-    let inCall = activity?.report.call.isCall ?? false
-    var events: [TimelineEvent]
-    if slept >= SavedState.minimumSleep {
-      events = state.timeline.systemSlept(from: now - slept, to: now)
-      state.alerts.wokeUp()
-    } else {
-      events = state.timeline.advance(to: now, inCall: inCall, heldMeetingDay: heldMeetingDay(activity, in: state))
-    }
-    if let event = busy(state).nextStart(after: host.wallClock) {
-      let untilEvent = Duration.seconds(event.timeIntervalSince(host.wallClock))
-      state.timeline.endSection(by: now + untilEvent - .minutes(state.timeline.rules.minutesBeforeEvent), at: now)
-    }
-    // Calls look idle, so idle only counts with no call.
-    if let activity, !inCall {
-      events += state.timeline.idle(since: activity.at - .seconds(activity.report.idleSeconds), at: now)
-    }
+    let reading = macReading(activity, slept: totalSleep - state.totalSleep, in: state)
+    state.totalSleep = totalSleep
+    let events = state.timeline.catchUp(reading)
+    if reading.didSleep { state.alerts.wokeUp() }
     // A call inside a Held meeting makes a Meeting hold, and its mic apps still go in the log.
-    if let activity, inCall, events.contains(where: { if case .callHoldStarted = $0 { true } else { false } }) {
+    if let activity, reading.inCall, events.contains(where: { if case .callHoldStarted = $0 { true } else { false } }) {
       log(.callHeld(activity.report.call))
     }
     record(events, in: &state)
+  }
+
+  private func macReading(
+    _ activity: (report: Activity, at: MonotonicInstant)?, slept: Duration, in state: State
+  ) -> MacReading {
+    let now = clock.now
+    let wallClock = host.wallClock
+    return MacReading(
+      now: now,
+      slept: slept,
+      inCall: activity?.report.call.isCall ?? false,
+      heldMeetingDay: heldMeetingDay(activity, in: state),
+      idleSince: activity.map { $0.at - .seconds($0.report.idleSeconds) },
+      nextEventAt: busy(state).nextStart(after: wallClock).map { now + .seconds($0.timeIntervalSince(wallClock)) }
+    )
   }
 
   /// Starts the waiting intention as a section; with none, `status` asks for one on the lock.

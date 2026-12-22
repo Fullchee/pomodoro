@@ -143,7 +143,7 @@ internal struct AppScreenTests {
     var timeline = Timeline()
     _ = try timeline.start(.single(label: "Draft", minutes: 45), at: at(0))
     _ = try timeline.extend(at: at(5))
-    _ = timeline.advance(to: at(75))
+    _ = timeline.catchUp(MacReading(now: at(75)))
     let shown = screen(Status(timeline, at: at(76)))
     #expect(shown.lock?.lines.first == "Break: 15 min, after 75 min of work")
   }

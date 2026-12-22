@@ -15,6 +15,6 @@ private let kPlan = Plan(
 internal func draftPlanStatus(at minutes: Double) throws -> Status {
   var timeline = Timeline()
   _ = try timeline.start(kPlan, at: at(0))
-  _ = timeline.advance(to: at(minutes))
+  _ = timeline.catchUp(MacReading(now: at(minutes)))
   return Status(timeline, at: at(minutes))
 }

@@ -22,8 +22,8 @@ internal struct TimelineExtendTests {
     let length = SectionLength(minutes: 50, breakMinutes: 15)
     #expect(events == [.sectionExtended(label: "Draft", length: length, at: at(5))])
     #expect(timeline.remaining(at: at(5)) == .seconds(45 * 60))
-    #expect(timeline.advance(to: at(49)).isEmpty)
-    let ended = timeline.advance(to: at(50))
+    #expect(timeline.catchUp(MacReading(now: at(49))).isEmpty)
+    let ended = timeline.catchUp(MacReading(now: at(50)))
     #expect(ended.last == .breakStarted(length: .seconds(Rules.longBreakMinutes * 60), at: at(50)))
   }
 
@@ -32,7 +32,7 @@ internal struct TimelineExtendTests {
     var timeline = Timeline()
     _ = try timeline.start(kTwoSections, at: at(0))
     _ = try timeline.extend(at: at(5))
-    _ = timeline.advance(to: at(50))
+    _ = timeline.catchUp(MacReading(now: at(50)))
     #expect(Status(timeline, at: at(51)).section?.minutes == 50)
   }
 
@@ -48,7 +48,7 @@ internal struct TimelineExtendTests {
   internal func extendingACallHoldCountsFromNow() throws {
     var timeline = Timeline()
     _ = try timeline.start(kTwoSections, at: at(0))
-    _ = timeline.advance(to: at(20), inCall: true)
+    _ = timeline.catchUp(MacReading(now: at(20), inCall: true))
     let events = try timeline.extend(at: at(25))
     #expect(
       events == [
@@ -63,16 +63,16 @@ internal struct TimelineExtendTests {
   internal func extendingABreakRunsTheSectionThirtyMoreMinutesThenMovesOn() throws {
     var timeline = Timeline()
     _ = try timeline.start(kTwoSections, at: at(0))
-    _ = timeline.advance(to: at(20))
+    _ = timeline.catchUp(MacReading(now: at(20)))
     let events = try timeline.extend(at: at(21))
     #expect(
       events == [
         .breakEnded(at: at(21)),
         .sectionStarted(label: "Draft", length: SectionLength(minutes: 30, breakMinutes: 15), at: at(21)),
       ])
-    _ = timeline.advance(to: at(51))
+    _ = timeline.catchUp(MacReading(now: at(51)))
     _ = try timeline.setIntention("Edit", at: at(52))
-    let next = timeline.advance(to: at(66))
+    let next = timeline.catchUp(MacReading(now: at(66)))
     let length = SectionLength(minutes: 25, breakMinutes: 5)
     #expect(next.last == .sectionStarted(label: "Edit", length: length, at: at(66)))
   }
@@ -81,10 +81,10 @@ internal struct TimelineExtendTests {
   internal func extendingABreakKeepsItsIntentionForTheNextBreak() throws {
     var timeline = Timeline()
     _ = try timeline.start(kTwoSections, at: at(0))
-    _ = timeline.advance(to: at(20))
+    _ = timeline.catchUp(MacReading(now: at(20)))
     _ = try timeline.setIntention("Polish intro", at: at(21))
     _ = try timeline.extend(at: at(22))
-    _ = timeline.advance(to: at(52))
+    _ = timeline.catchUp(MacReading(now: at(52)))
     let status = Status(timeline, at: at(53))
     #expect(status.nextLabel == "Polish intro")
     #expect(status.intentionDue)

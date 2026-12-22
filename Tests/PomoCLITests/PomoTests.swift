@@ -259,7 +259,7 @@ internal struct PomoTests {
     _ = try timeline.start(.single(label: "Code", minutes: 10), at: MonotonicInstant(nanoseconds: 0), autoStarted: true)
     let start = MonotonicInstant(nanoseconds: 0)
     #expect(Output.text(Status(timeline, at: start)).hasSuffix("Then a 5 min break. Auto-started."))
-    _ = timeline.advance(to: start + .seconds(600), inCall: true)
+    _ = timeline.catchUp(MacReading(now: start + .seconds(600), inCall: true))
     #expect(
       Output.text(Status(timeline, at: start + .seconds(600)))
         == "Code ran out during a call (1 of 1, task Code). The 5 min break starts when the call ends, or in 30:00.")

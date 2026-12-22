@@ -66,6 +66,21 @@ public struct ActiveSection: Codable, Equatable, Sendable {
     .minutes(Rules.breakMinutes(afterWorkMinutes: workMinutes(endingAt: end), extended: extended))
   }
 
+  /// true when a plan may still take over this run.
+  internal func canBeReplaced(at now: MonotonicInstant) -> Bool {
+    autoStarted && now - startedAt < .minutes(Rules.autoStartTakeoverMinutes)
+  }
+
+  /// Renames the running section; the same label changes nothing.
+  internal mutating func relabel(to label: String, at now: MonotonicInstant) -> [TimelineEvent] {
+    let old = section.label
+    guard label != old else {
+      return []
+    }
+    plan.sections[index].label = label
+    return [.relabeled(from: old, to: label, at: now)]
+  }
+
   /// Moves the end up to `deadline`, which leaves room for the shortest break, less any longer break earned by then.
   ///
   /// The run keeps at least the shortest section length, and never ends before `now`.

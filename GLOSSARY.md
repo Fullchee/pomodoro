@@ -71,3 +71,7 @@ _Avoid_: Integration, provider
 **Saved state**:
 What the daemon keeps on disk so a restart can't end a **Work session** or **Break**: its timeline, its config with the **Settings password**'s hash, and what it owes the Journal. A reboot keeps all but the timeline. The config is lost when it can't be read, or when it's gone after a password was set.
 _Avoid_: Store, snapshot, persistence
+
+**Mac reading**:
+What the Mac is doing at one moment: how long it slept, whether a call or Held meeting is on, when input stopped, and when the next calendar event starts. The daemon takes one each second and on every request, and time passes on a **Work session** or **Break** only through one. A Mac that slept has no call to wait for, and idle time in a call doesn't count as rest.
+_Avoid_: Snapshot, sample, activity

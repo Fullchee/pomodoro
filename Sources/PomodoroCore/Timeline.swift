@@ -33,7 +33,7 @@ public struct Timeline: Codable, Equatable, Sendable {
     case .idle:
       break
 
-    case .working(let active) where canTakeOver(active, at: now):
+    case .working(let active) where active.canBeReplaced(at: now):
       startAt = active.startedAt
       events.append(.autoStartReplaced(label: active.section.label, at: now))
 
@@ -63,14 +63,14 @@ public struct Timeline: Codable, Equatable, Sendable {
       pendingIntention = intention
       return [.intentionSet(intention, at: now)]
 
-    case .working(let active):
-      let (renamed, events) = relabel(active, to: intention, at: now)
-      state = .working(renamed)
+    case .working(var active):
+      let events = active.relabel(to: intention, at: now)
+      state = .working(active)
       return events
 
-    case .callHold(let active, let reason):
-      let (renamed, events) = relabel(active, to: intention, at: now)
-      state = .callHold(renamed, reason: reason)
+    case .callHold(var active, let reason):
+      let events = active.relabel(to: intention, at: now)
+      state = .callHold(active, reason: reason)
       return events
 
     case .onBreak(var rest):
@@ -79,17 +79,6 @@ public struct Timeline: Codable, Equatable, Sendable {
       let set = TimelineEvent.intentionSet(intention, at: now)
       return rest.canEnd(at: now) ? [set] + endBreak(rest, endedAt: now, nextSectionAt: now) : [set]
     }
-  }
-
-  private func relabel(
-    _ active: ActiveSection, to label: String, at now: MonotonicInstant
-  ) -> (ActiveSection, [TimelineEvent]) {
-    guard label != active.section.label else {
-      return (active, [])
-    }
-    var renamed = active
-    renamed.plan.sections[active.index].label = label
-    return (renamed, [.relabeled(from: active.section.label, to: label, at: now)])
   }
 
   /// The break lock's "Did you do it?", answered once per break.
@@ -123,15 +112,11 @@ public struct Timeline: Codable, Equatable, Sendable {
       true
 
     case .working(let active):
-      canTakeOver(active, at: now)
+      active.canBeReplaced(at: now)
 
     case .callHold, .onBreak:
       false
     }
-  }
-
-  private func canTakeOver(_ active: ActiveSection, at now: MonotonicInstant) -> Bool {
-    active.autoStarted && now - active.startedAt < .minutes(Rules.autoStartTakeoverMinutes)
   }
 
   /// `pomo done`: ends the section and starts its break now.
@@ -191,11 +176,30 @@ public struct Timeline: Codable, Equatable, Sendable {
     }
   }
 
+  /// Passes time up to `reading.now`: sleep or deadlines, then the next event's limit, then idle.
+  ///
+  /// A Work session that already ran out gets its break, however long the idle time. Calls look idle, so idle only
+  /// counts with no call. A section the event ends by now gets its break on the next catch-up.
+  public mutating func catchUp(_ reading: MacReading) -> [TimelineEvent] {
+    let now = reading.now
+    var events =
+      reading.didSleep
+      ? systemSlept(from: now - reading.slept, to: now)
+      : advance(to: now, inCall: reading.inCall, heldMeetingDay: reading.heldMeetingDay)
+    if let nextEventAt = reading.nextEventAt {
+      endSection(by: nextEventAt - .minutes(rules.minutesBeforeEvent), at: now)
+    }
+    if let idleSince = reading.idleSince, !reading.inCall {
+      events += idle(since: idleSince, at: now)
+    }
+    return events
+  }
+
   /// Applies every deadline up to `now`, so one call catches up after a long sleep.
   ///
   /// `inCall` is the call state now, and `heldMeetingDay` the Toronto Day when a Held meeting is on now.
   /// A section that ran out waits in CallHold while either holds, up to the cap.
-  public mutating func advance(
+  private mutating func advance(
     to now: MonotonicInstant, inCall: Bool = false, heldMeetingDay: String? = nil
   ) -> [TimelineEvent] {
     var events: [TimelineEvent] = []
@@ -241,7 +245,7 @@ public struct Timeline: Codable, Equatable, Sendable {
   ///
   /// Sleep ends any call, so a call hold turns into the break when the Mac sleeps.
   /// A break that ends in sleep starts the next section on wake, so no work time passes with the lid shut.
-  public mutating func systemSlept(from asleep: MonotonicInstant, to awake: MonotonicInstant) -> [TimelineEvent] {
+  private mutating func systemSlept(from asleep: MonotonicInstant, to awake: MonotonicInstant) -> [TimelineEvent] {
     var events = advance(to: asleep)
     switch state {
     case .working(let active) where awake - asleep >= active.breakLength(endingAt: asleep):
@@ -259,7 +263,7 @@ public struct Timeline: Codable, Equatable, Sendable {
   /// Idle at least as long as the break the section earned ends the section and counts as its break.
   ///
   /// Only idle inside the section counts, so idle through the previous break doesn't end the next section.
-  public mutating func idle(since idleStart: MonotonicInstant, at now: MonotonicInstant) -> [TimelineEvent] {
+  private mutating func idle(since idleStart: MonotonicInstant, at now: MonotonicInstant) -> [TimelineEvent] {
     guard case .working(let active) = state else {
       return []
     }
@@ -274,12 +278,11 @@ public struct Timeline: Codable, Equatable, Sendable {
   ///
   /// The section keeps at least the shortest section length, and never ends in the past: a skipped break is the
   /// impulse the app exists to stop, so a late calendar event can't backdate one.
-  public mutating func endSection(by deadline: MonotonicInstant, at now: MonotonicInstant) {
-    guard case .working(var active) = state else {
-      return
+  private mutating func endSection(by deadline: MonotonicInstant, at now: MonotonicInstant) {
+    if case .working(var active) = state {
+      active.endSooner(by: deadline, at: now)
+      state = .working(active)
     }
-    active.endSooner(by: deadline, at: now)
-    state = .working(active)
   }
 
   private mutating func startSection(
