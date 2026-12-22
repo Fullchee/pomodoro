@@ -24,14 +24,6 @@ internal struct DisplayTests {
   }
 
   @Test(arguments: [
-    (WarningLevel.quiet, nil), (.notice, "Break in 5m. Wrap up."), (.urgent, "Break in 5m. Save your work now."),
-    (.countdown, "Locking in 5:00"),
-  ])
-  internal func warningTextPerLevel(level: WarningLevel, text: String?) {
-    #expect(Display.warningText(level, remaining: .seconds(300)) == text)
-  }
-
-  @Test(arguments: [
     (BusyTimes.Source.ok, nil),
     (.notAllowed, "Calendar: not allowed. Turn on Pomodoro in Privacy & Security > Calendars"),
     (.unknown, "Calendar: not read yet"),

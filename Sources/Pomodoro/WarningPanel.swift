@@ -80,17 +80,19 @@ internal final class WarningPanel {
     ])
   }
 
-  internal func show(_ level: WarningLevel, remaining: Duration) {
-    guard let text = Display.warningText(level, remaining: remaining) else {
-      hide()
+  /// Draws the banner, or takes the panel off the screen when there is none.
+  internal func show(_ banner: WarningBanner?) {
+    guard let banner else {
+      panel.orderOut(nil)
       return
     }
-    field.stringValue = text
+    field.stringValue = banner.text
+    let level = banner.level
     let strong = level >= .urgent
     let fontSize = level == .countdown ? Self.countdownFontSize : strong ? Self.strongFontSize : Self.noticeFontSize
     field.font = .systemFont(ofSize: fontSize, weight: .semibold)
     gradient.colors = strong ? WarningGradient.strong : WarningGradient.calm
-    let offers = level.offersStoppingPoint
+    let offers = banner.offersStoppingPoint
     stoppingPointButton.isHidden = !offers
     // The whole banner catches clicks while the button shows; otherwise clicks pass through to the app below.
     panel.ignoresMouseEvents = !offers
@@ -112,10 +114,6 @@ internal final class WarningPanel {
     }
     gradient.frame = NSRect(origin: .zero, size: size)
     panel.orderFrontRegardless()
-  }
-
-  internal func hide() {
-    panel.orderOut(nil)
   }
 
   @objc

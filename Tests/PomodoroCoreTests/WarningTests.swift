@@ -2,45 +2,70 @@ import PomodoroCore
 import Testing
 
 internal struct WarningTests {
-  @Test(arguments: [
-    (301, WarningLevel.quiet), (300, .notice), (61, .notice), (60, .urgent), (11, .urgent), (10, .countdown),
-    (0, .countdown),
-  ])
-  internal func levelGetsStrongerAsTimeRunsOut(seconds: Int, level: WarningLevel) {
-    #expect(Rules().warningLevel(remaining: .seconds(seconds)) == level)
-  }
-
   @Test
-  internal func trackerFiresEachLevelOnce() {
-    var tracker = WarningTracker()
-    let fired = [300, 299, 60, 59, 10, 9].map { tracker.update(remaining: .seconds($0), rules: Rules()) }
-    #expect(fired == [.notice, nil, .urgent, nil, .countdown, nil])
-  }
-
-  @Test
-  internal func trackerJumpsStraightToTheLevelAfterASkip() {
-    var tracker = WarningTracker()
-    #expect(tracker.update(remaining: .seconds(5), rules: Rules()) == .countdown)
-  }
-
-  @Test
-  internal func trackerStaysQuietOutsideTheWarning() {
-    var tracker = WarningTracker()
-    #expect(tracker.update(remaining: .seconds(600), rules: Rules()) == nil)
-  }
-
-  @Test
-  internal func resetLetsTheNextSectionWarnAgain() {
-    var tracker = WarningTracker()
-    _ = tracker.update(remaining: .seconds(5), rules: Rules())
-    tracker.reset()
-    #expect(tracker.update(remaining: .seconds(200), rules: Rules()) == .notice)
+  internal func noBannerShowsBeforeTheFirstWarning() {
+    var warning = Warning()
+    #expect(warning.banner(for: left(301)) == nil)
+    #expect(warning.banner(for: .clear) == nil)
   }
 
   @Test(arguments: [
-    (WarningLevel.quiet, false), (.notice, true), (.urgent, true), (.countdown, false),
+    (300, WarningLevel.notice, "Break in 5m. Wrap up."), (61, .notice, "Break in 2m. Wrap up."),
+    (60, .urgent, "Break in 1m. Save your work now."), (11, .urgent, "Break in 1m. Save your work now."),
+    (10, .countdown, "Locking in 0:10"), (0, .countdown, "Locking in 0:00"),
   ])
-  internal func onlyTheFiveAndOneMinuteWarningsOfferIt(level: WarningLevel, offered: Bool) {
-    #expect(level.offersStoppingPoint == offered)
+  internal func theBannerGetsStrongerAsTimeRunsOut(seconds: Int, level: WarningLevel, text: String) {
+    var warning = Warning()
+    let banner = warning.banner(for: left(seconds))
+    #expect(banner?.level == level)
+    #expect(banner?.text == text)
   }
+
+  @Test
+  internal func onlyTheFiveAndOneMinuteWarningsOfferTheStoppingPoint() {
+    var warning = Warning()
+    let offers = [300, 60, 10].map { warning.banner(for: left($0))?.offersStoppingPoint }
+    #expect(offers == [true, true, false])
+  }
+
+  @Test
+  internal func itBeepsOnceAtTheUrgentWarning() {
+    var warning = Warning()
+    let beeps = [300, 299, 60, 59, 10, 9].map { warning.banner(for: left($0))?.beeps }
+    #expect(beeps == [false, false, true, false, false, false])
+  }
+
+  @Test
+  internal func theLevelNeverDropsDuringOneWarning() {
+    var warning = Warning()
+    _ = warning.banner(for: left(60))
+    let banner = warning.banner(for: left(61))
+    #expect(banner?.level == .urgent)
+    #expect(banner?.beeps == false)
+  }
+
+  @Test(arguments: [AppScreen.Content.clear, .lock(kBreakLock)])
+  internal func theNextWarningStartsOverAfterAnythingElseShows(between: AppScreen.Content) {
+    var warning = Warning()
+    _ = [60, 10].map { warning.banner(for: left($0)) }
+    #expect(warning.banner(for: between) == nil)
+    let next = [200, 60].map { warning.banner(for: left($0)) }
+    #expect(next.map { $0?.level } == [.notice, .urgent])
+    #expect(next.map { $0?.beeps } == [false, true])
+  }
+}
+
+private let kBreakLock = LockScreen(
+  lines: ["Break"],
+  breakLeft: Rules.breakLength,
+  checkInDue: false,
+  review: nil,
+  intentionDue: false,
+  prefill: nil,
+  extendsBreak: true,
+  extendTitle: nil
+)
+
+private func left(_ seconds: Int) -> AppScreen.Content {
+  .warning(remaining: .seconds(seconds), rules: Rules())
 }

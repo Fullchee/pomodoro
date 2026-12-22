@@ -98,18 +98,4 @@ public struct Rules: Codable, Equatable, Sendable {
     }
     return min(stormOrRainCapMinutes, Self.sectionMinutes.upperBound)
   }
-
-  /// The warning level for the time left in a section.
-  public func warningLevel(remaining: Duration) -> WarningLevel {
-    if remaining <= .seconds(countdownSeconds) {
-      return .countdown
-    }
-    if remaining <= .minutes(strongWarningMinutes) {
-      return .urgent
-    }
-    if remaining <= .minutes(warningMinutes) {
-      return .notice
-    }
-    return .quiet
-  }
 }

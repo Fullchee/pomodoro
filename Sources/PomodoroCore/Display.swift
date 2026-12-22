@@ -71,21 +71,4 @@ public enum Display {
   public static func reviewPrompt(label: String) -> String {
     "Did you do it? \(label)"
   }
-
-  /// The warning panel's text for a level, or nil when quiet.
-  public static func warningText(_ level: WarningLevel, remaining: Duration) -> String? {
-    switch level {
-    case .quiet:
-      nil
-
-    case .notice:
-      "Break in \(minutes(remaining)). Wrap up."
-
-    case .urgent:
-      "Break in \(minutes(remaining)). Save your work now."
-
-    case .countdown:
-      "Locking in \(clock(remaining))"
-    }
-  }
 }

@@ -7,11 +7,11 @@ import Testing
 @MainActor
 @Suite(.showsWindows)
 internal struct WarningPanelTests {
-  @Test(arguments: [WarningLevel.notice, .urgent])
-  internal func theFiveAndOneMinuteWarningsShowTheStoppingPointButton(level: WarningLevel) {
+  @Test(arguments: [200, 30])
+  internal func theFiveAndOneMinuteWarningsShowTheStoppingPointButton(seconds: Int) {
     let panel = WarningPanel()
-    panel.show(level, remaining: .seconds(30))
-    defer { panel.hide() }
+    panel.show(banner(secondsLeft: seconds))
+    defer { panel.show(nil) }
     #expect(!panel.stoppingPointButton.isHidden)
     #expect(!panel.panel.ignoresMouseEvents)
   }
@@ -19,11 +19,20 @@ internal struct WarningPanelTests {
   @Test
   internal func theCountdownHidesTheButtonAndLetsClicksThrough() {
     let panel = WarningPanel()
-    panel.show(.notice, remaining: .seconds(200))
-    panel.show(.countdown, remaining: .seconds(5))
-    defer { panel.hide() }
+    panel.show(banner(secondsLeft: 200))
+    panel.show(banner(secondsLeft: 5))
+    defer { panel.show(nil) }
     #expect(panel.stoppingPointButton.isHidden)
     #expect(panel.panel.ignoresMouseEvents)
+  }
+
+  @Test
+  internal func noBannerTakesThePanelOffTheScreen() {
+    let panel = WarningPanel()
+    panel.show(banner(secondsLeft: 200))
+    #expect(panel.panel.isVisible)
+    panel.show(nil)
+    #expect(!panel.panel.isVisible)
   }
 
   @Test
@@ -31,8 +40,8 @@ internal struct WarningPanelTests {
     let panel = WarningPanel()
     var asked = 0
     panel.onStoppingPoint = { asked += 1 }
-    panel.show(.notice, remaining: .seconds(200))
-    defer { panel.hide() }
+    panel.show(banner(secondsLeft: 200))
+    defer { panel.show(nil) }
     panel.stoppingPointButton.performClick(nil)
     #expect(asked == 1)
   }
@@ -42,4 +51,9 @@ internal struct WarningPanelTests {
     let panel = WarningPanel()
     #expect(panel.stoppingPointButton.acceptsFirstMouse(for: nil))
   }
+}
+
+private func banner(secondsLeft: Int) -> WarningBanner? {
+  var warning = Warning()
+  return warning.banner(for: .warning(remaining: .seconds(secondsLeft), rules: Rules()))
 }

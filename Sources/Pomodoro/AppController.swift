@@ -14,7 +14,7 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
   internal let log = Logger(subsystem: "local.pomodoro", category: "app")
   private let daemon = DaemonClient(transport: XPCTransport.daemon())
   internal private(set) lazy var link = DaemonLink(daemon: daemon, clock: clock)
-  private var warnings = WarningTracker()
+  private var warning = Warning()
   private let calendar = LocalCalendar(store: EventKitCalendarStore())
   private let jira = TaskSource.jira()
   private let todoist = TaskSource.todoist()
@@ -93,8 +93,11 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
     statusItem?.button?.image = MenuGlyphImage.image(for: shown.glyph)
     badge.show(shown.badge?.text, link: shown.badge.flatMap { ticketLink($0.label) })
 
+    let banner = warning.banner(for: shown.content)
+    if banner?.beeps == true { NSSound.beep() }
+    warningPanel.show(banner)
+
     if case .lock(let lockScreen) = shown.content {
-      warningPanel.hide()
       // An app-modal dialog blocks clicks on the shields, so the intention field and buttons couldn't be reached.
       if NSApp.modalWindow != nil { NSApp.abortModal() }
       let now = Date()
@@ -107,14 +110,6 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
       sendStandupNote()
     }
     lock.unlock()
-    guard case .warning(let remaining, let rules) = shown.content else {
-      // Every section follows idle or a break, so this resets the warnings once per section.
-      warnings.reset()
-      warningPanel.hide()
-      return
-    }
-    if warnings.update(remaining: remaining, rules: rules) == .urgent { NSSound.beep() }
-    warningPanel.show(warnings.fired, remaining: remaining)
   }
 
   /// The Jira page for a label that starts with a ticket key, once Jira is connected.
