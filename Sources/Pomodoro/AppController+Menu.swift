@@ -19,7 +19,8 @@ extension AppController {
     menu.addItem(standup.menuItem())
     let note = standup.note
     menu.addItem(item("Copy stand-up for Slack", #selector(StandupNote.copyForSlack(_:)), target: note))
-    connect.addItems(to: menu)
+    menu.addItem(connectJira.menuItem())
+    menu.addItem(connectTodoist.menuItem())
     menu.addItem(item("Check lock", #selector(checkLock)))
   }
 

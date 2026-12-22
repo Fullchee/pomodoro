@@ -127,6 +127,46 @@ internal struct JiraConfigTests {
   }
 
   @Test
+  internal func theFirstConnectFormSuggestsASiteAndEmail() {
+    let form = JiraConfig.connectForm(current: nil)
+    #expect(form.menuTitle == "Connect Jira…")
+    #expect(form.title == "Connect Jira")
+    #expect(form.tokenPage == "https://id.atlassian.com/manage-profile/security/api-tokens")
+    #expect(form.fields.map(\.value) == ["https://citylitics.atlassian.net", "fullcheez@citylitics.com", ""])
+    #expect(form.fields.map(\.isSecret) == [false, false, true])
+  }
+
+  @Test
+  internal func theConnectFormOfAConnectedJiraShowsItsSiteAndEmailButNotItsToken() throws {
+    let form = JiraConfig.connectForm(current: try config())
+    #expect(form.menuTitle == "Jira: me@example.com…")
+    #expect(form.fields.map(\.value) == ["https://example.atlassian.net", "me@example.com", ""])
+  }
+
+  @Test
+  internal func typedValuesAreTrimmed() throws {
+    let typed = [" https://example.atlassian.net ", "me@example.com ", " t0k"]
+    #expect(JiraConfig.config(typed: typed) == (try config()))
+  }
+
+  @Test
+  internal func aBlankTypedSiteDisconnects() {
+    #expect(JiraConfig.config(typed: ["  ", "me@example.com", "t0k"]) == nil)
+  }
+
+  @Test(arguments: [["https://exa mple", "me@example.com", "t0k"], ["https://[", "me@example.com", "t0k"]])
+  internal func anUnreadableTypedSiteIsRefusedNotADisconnect(typed: [String]) throws {
+    let config = try #require(JiraConfig.config(typed: typed))
+    #expect(throws: TaskSourceError.self) { try config.validate() }
+  }
+
+  @Test
+  internal func aBlankTypedTokenIsRefusedNotADisconnect() throws {
+    let config = try #require(JiraConfig.config(typed: ["https://example.atlassian.net", "me@example.com", " "]))
+    #expect(throws: TaskSourceError.self) { try config.validate() }
+  }
+
+  @Test
   internal func aTicketsIntentionIsItsKeyThenTitle() {
     #expect(JiraTicket(key: "DEV-7", summary: "Fix login").intention == "DEV-7 Fix login")
   }

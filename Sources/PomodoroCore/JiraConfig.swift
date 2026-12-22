@@ -22,12 +22,19 @@ public struct JiraConfig: SearchableTaskSourceConfig, Equatable {
     var name: String
   }
 
+  /// The connect form's fields, top to bottom.
+  private enum FormField: Int {
+    case site, email, token
+  }
+
   /// Enough open issues that a low-priority one in progress still makes the cut after the status sort.
   internal static let fetchLimit = 100
   /// Open issues assigned to you, highest priority first; Jira ranks priorities by the site's priority scheme.
   internal static let jql = "assignee = currentUser() AND statusCategory != Done ORDER BY priority DESC, updated DESC"
   /// Statuses listed first, in this order; any other open status follows them.
   internal static let statusOrder = ["in progress", "selected for development", "to do"]
+  private static let defaultSite = "https://citylitics.atlassian.net"
+  private static let defaultEmail = "fullcheez@citylitics.com"
 
   /// The site, such as `https://example.atlassian.net`.
   public var site: URL
@@ -41,6 +48,33 @@ public struct JiraConfig: SearchableTaskSourceConfig, Equatable {
     self.site = site
     self.email = email
     self.token = token
+  }
+
+  /// Suggests the site and email of `current`, or the usual ones before the first connect.
+  public static func connectForm(current: Self?) -> ConnectForm {
+    ConnectForm(
+      menuTitle: current.map { "Jira: \($0.email)…" } ?? "Connect Jira…",
+      title: "Connect Jira",
+      help: "The break lock lists your open tickets. The token stays in your login Keychain.",
+      tokenPage: "https://id.atlassian.com/manage-profile/security/api-tokens",
+      fields: [
+        .plain(current?.site.absoluteString ?? defaultSite, placeholder: "Jira site URL (blank disconnects)"),
+        .plain(current?.email ?? defaultEmail, placeholder: "Atlassian account email"),
+        .secret(placeholder: "API token from id.atlassian.com"),
+      ]
+    )
+  }
+
+  /// A blank site disconnects.
+  ///
+  /// An unreadable one becomes a file URL, which `validate` refuses.
+  public static func config(typed: [String]) -> Self? {
+    func text(_ field: FormField) -> String { typed[field.rawValue].trimmingCharacters(in: .whitespaces) }
+    let address = text(.site)
+    guard !address.isEmpty else {
+      return nil
+    }
+    return Self(site: URL(string: address) ?? URL(filePath: address), email: text(.email), token: text(.token))
   }
 
   /// Groups issues by `statusOrder`, keeping Jira's priority order inside each group.

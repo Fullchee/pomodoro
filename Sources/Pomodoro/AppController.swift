@@ -27,7 +27,8 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
     defaults: .standard
   )
   internal private(set) lazy var lock = LockController(content: lockContent)
-  internal private(set) lazy var connect = ConnectDialog(jira: jira, todoist: todoist)
+  internal private(set) lazy var connectJira = ConnectDialog(source: jira)
+  internal private(set) lazy var connectTodoist = ConnectDialog(source: todoist)
   private let warningPanel = WarningPanel()
   private let badge = IntentionBadge()
   private var statusItem: NSStatusItem?

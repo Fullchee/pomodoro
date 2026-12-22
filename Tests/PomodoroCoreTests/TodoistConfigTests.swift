@@ -62,6 +62,32 @@ internal struct TodoistConfigTests {
     #expect(throws: TaskSourceError.self) { try TodoistConfig(token: "").validate() }
   }
 
+  @Test
+  internal func theConnectFormAsksOnlyForAToken() {
+    let form = TodoistConfig.connectForm(current: nil)
+    #expect(form.menuTitle == "Connect Todoist…")
+    #expect(form.title == "Connect Todoist")
+    #expect(form.tokenPage == "https://app.todoist.com/app/settings/integrations/developer")
+    #expect(form.fields.map(\.isSecret) == [true])
+  }
+
+  @Test
+  internal func theConnectFormOfAConnectedTodoistDoesNotShowItsToken() {
+    let form = TodoistConfig.connectForm(current: TodoistConfig(token: "t0k"))
+    #expect(form.menuTitle == "Todoist: connected…")
+    #expect(form.fields.map(\.value) == [""])
+  }
+
+  @Test
+  internal func aTypedTokenIsTrimmed() {
+    #expect(TodoistConfig.config(typed: [" t0k "]) == TodoistConfig(token: "t0k"))
+  }
+
+  @Test
+  internal func aBlankTypedTokenDisconnects() {
+    #expect(TodoistConfig.config(typed: ["  "]) == nil)
+  }
+
   /// `./setup.sh` pipes this shape to `Pomodoro --connect-todoist`.
   @Test
   internal func decodesTheConfigSetupPipesIn() throws {

@@ -34,6 +34,24 @@ public struct TodoistConfig: TaskSourceConfig, Equatable {
     self.token = token
   }
 
+  /// Asks only for the token.
+  public static func connectForm(current: Self?) -> ConnectForm {
+    ConnectForm(
+      menuTitle: current == nil ? "Connect Todoist…" : "Todoist: connected…",
+      title: "Connect Todoist",
+      help: "The break lock lists tasks due today or overdue. Copy the token from the Todoist page that just opened. "
+        + "It stays in your login Keychain.",
+      tokenPage: "https://app.todoist.com/app/settings/integrations/developer",
+      fields: [.secret(placeholder: "API token (blank disconnects)")]
+    )
+  }
+
+  /// A blank token disconnects.
+  public static func config(typed: [String]) -> Self? {
+    let text = typed[0].trimmingCharacters(in: .whitespaces)
+    return text.isEmpty ? nil : Self(token: text)
+  }
+
   /// Highest priority first, then earliest due, keeping Todoist's order for ties.
   private static func byPriority(_ tasks: [Task]) -> [Task] {
     tasks.enumerated()

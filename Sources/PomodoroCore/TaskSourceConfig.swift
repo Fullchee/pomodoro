@@ -2,6 +2,12 @@ import Foundation
 
 /// A service the break lock lists intentions from, such as Jira or Todoist.
 public protocol TaskSourceConfig: Codable, Sendable {
+  /// The form that connects the service, or replaces `current`.
+  static func connectForm(current: Self?) -> ConnectForm
+  /// The config typed into the form, one value per field in order, or nil to disconnect.
+  ///
+  /// The config may still be invalid, so `validate` it before use.
+  static func config(typed: [String]) -> Self?
   /// Throws when the config can't work, such as a blank token.
   func validate() throws(TaskSourceError)
   /// The intentions to offer, best first, at most `Display.maxPicks`.
