@@ -1,4 +1,4 @@
-public import Foundation
+import Foundation
 
 /// What the app last heard from the daemon, and the `AppScreen` it gives at any instant.
 ///
@@ -57,7 +57,7 @@ public struct DaemonView: Sendable {
   }
 
   /// The plan's next Work session for the Day timeline, or nil off a Break or after a plan's last one.
-  public func upcoming(breakEndsAt: Date) -> DayLayout.Upcoming? {
+  internal func upcoming(breakEndsAt: Date) -> DayLayout.Upcoming? {
     status.flatMap { DayLayout.Upcoming(after: $0, breakEndsAt: breakEndsAt) }
   }
 

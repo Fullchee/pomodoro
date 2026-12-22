@@ -19,14 +19,17 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
   private let calendar = LocalCalendar()
   private let jira = TaskSource.jira()
   private let todoist = TaskSource.todoist()
-  internal private(set) lazy var lock = LockController(calendar: calendar, sources: [jira, todoist])
+  private lazy var dayTimeline = DayTimeline(daemon: daemon, clock: clock)
+  internal private(set) lazy var lock = LockController(
+    calendar: calendar,
+    sources: [jira, todoist],
+    timeline: dayTimeline
+  )
   internal private(set) lazy var connect = ConnectDialog(jira: jira, todoist: todoist)
   private let warningPanel = WarningPanel()
   private let badge = IntentionBadge()
   private var statusItem: NSStatusItem?
   internal private(set) var selfTestFailures: [SelfTestFailure] = []
-  /// When the lock last asked for today's sections; a lift clears it, so the next lock asks at once.
-  internal var todayAskedAt: MonotonicInstant?
   /// Whether a Break holds the user now; the Start lock doesn't.
   internal var enforcesBreak: Bool { daemonView.screen(at: clock.now).enforcesBreak }
 
@@ -52,8 +55,6 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
     lock.prompt.onReview = { [weak self] review in self?.answerLock(.review(review)) }
     lock.prompt.onExtend = { [weak self] in self?.answerLock(.extendBreak) }
     lock.prompt.onExtendSection = { [weak self] in self?.extend() }
-    lock.day.onSave = { [weak self] section in self?.editDay(.saveSection(section)) }
-    lock.day.onDelete = { [weak self] clientID in self?.editDay(.deleteSection(clientID: clientID)) }
     lock.onSelfTestFailed = { [weak self] failures in
       self?.selfTestFailures = failures
       self?.log.error("tamper 7, lock check failed: \(failures.description, privacy: .public)")
@@ -135,11 +136,14 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
       warningPanel.hide()
       // An app-modal dialog blocks clicks on the shields, so the intention field and buttons couldn't be reached.
       if NSApp.modalWindow != nil { NSApp.abortModal() }
-      showToday(breakLeft: lockScreen.breakLeft)
+      dayTimeline.show(daemonView, breakLeft: lockScreen.breakLeft, at: Date())
       lock.show(lockScreen)
       return
     }
-    if lock.isLocked { lockLifted() }
+    if lock.isLocked {
+      dayTimeline.reset()
+      sendStandupNote()
+    }
     lock.unlock()
     guard case .warning(let remaining, let rules) = shown.content else {
       // Every section follows idle or a break, so this resets the warnings once per section.

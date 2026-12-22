@@ -19,29 +19,25 @@ internal final class LockSectionEditor: NSObject {
   private let status = NSTextField(labelWithString: "")
   private lazy var deleteButton = NSButton(title: "Delete", target: self, action: #selector(delete(_:)))
 
-  /// Shows `section`; a new one has nothing to delete yet.
-  internal func show(_ section: DaySection, isNew: Bool) {
-    labelField.stringValue = section.label
-    taskField.stringValue = section.task
-    showTimes(section)
-    deleteButton.isHidden = isNew
-    status.stringValue = ""
+  /// Fills in the form with `open`.
+  internal func show(_ open: DayTimeline.OpenSection) {
+    labelField.stringValue = open.section.label
+    taskField.stringValue = open.section.task
+    deleteButton.isHidden = open.isNew
+    update(open)
     view.isHidden = false
     // The field sits in a shield window that outlives it, so its unowned window reference is valid.
     unsafe view.window?.makeFirstResponder(labelField)
   }
 
-  /// Follows a drag, keeping what was typed.
-  internal func showTimes(_ section: DaySection) {
-    times.stringValue = "\(Agenda.clock(section.startedAt)) – \(Agenda.clock(section.endedAt))"
+  /// Follows a drag or a refusal, keeping what was typed.
+  internal func update(_ open: DayTimeline.OpenSection) {
+    times.stringValue = "\(Agenda.clock(open.section.startedAt)) – \(Agenda.clock(open.section.endedAt))"
+    status.stringValue = open.refusal ?? ""
   }
 
   internal func hide() {
     view.isHidden = true
-  }
-
-  internal func refuse(_ message: String) {
-    status.stringValue = message
   }
 
   private func makeView() -> NSStackView {

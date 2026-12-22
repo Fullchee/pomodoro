@@ -37,7 +37,7 @@ A rich-text box for what you did today, on the **Break** lock and in a floating 
 _Avoid_: Daily summary, journal
 
 **Day timeline**:
-Today's **Work sessions** from every device, drawn as a calendar day on the **Break** lock. The plan's next Work session shows striped. You can add, move, relabel and delete past Work sessions on it; the changes go to the Journal.
+Today's **Work sessions** from every device, drawn as a calendar day on the **Break** lock. The plan's next Work session shows striped. You can add, move, relabel and delete past Work sessions on it; the changes go to the Journal. An answer asked for before the newest change is ignored, so it can't undo that change on screen.
 _Avoid_: History, agenda
 
 **Extension**:

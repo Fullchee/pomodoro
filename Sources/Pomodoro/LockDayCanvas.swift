@@ -4,12 +4,6 @@ import PomodoroCore
 /// Draws one `DayLayout` in a flipped view, so y grows downward like the layout's tops, and reports the pointer.
 @MainActor
 internal final class LockDayCanvas: NSView {
-  internal enum Pointer {
-    case drag
-    case press
-    case release
-  }
-
   private static let padding: CGFloat = 8
   private static let selectedLineWidth: CGFloat = 2
   private static let hourColumn: CGFloat = 64
@@ -46,7 +40,7 @@ internal final class LockDayCanvas: NSView {
   /// The section in the editor, outlined.
   internal var selectedID: String?
   /// Each pointer event, with its distance from the first hour's line.
-  internal var onPointer: ((Pointer, Double) -> Void)?
+  internal var onPointer: ((DayTimeline.Pointer, Double) -> Void)?
 
   override internal var isFlipped: Bool { true }
 

@@ -21,8 +21,7 @@ internal final class LockController {
   /// Holds the Stand-up note; the lock closes it, because only one window can show the note's view.
   internal let standup = StandupPanel(note: StandupNote(file: StandupNote.defaultFile))
   private let agenda: LockAgenda
-  /// The app fills in its sections and upcoming block.
-  internal let day = LockDayTimeline()
+  private let day: LockDayTimeline
   private let tickets: LockPickList
   private var selfTestRun = 0
   private var selfTestCompletions: [@MainActor ([SelfTestFailure]) -> Void] = []
@@ -39,8 +38,9 @@ internal final class LockController {
     // Failures before the app sets a handler go unreported.
   }
 
-  internal init(calendar: LocalCalendar, sources: [any PickSource]) {
+  internal init(calendar: LocalCalendar, sources: [any PickSource], timeline: DayTimeline) {
     agenda = LockAgenda(calendar: calendar)
+    day = LockDayTimeline(timeline)
     tickets = LockPickList(sources: sources, defaults: .standard)
     tickets.onPick = { [prompt] intention in prompt.choose(intention) }
     observeEscapes()
@@ -63,7 +63,6 @@ internal final class LockController {
   private func lock(lines: [String]) {
     update(lines: lines)
     agenda.refresh(now: Date())
-    day.refresh(now: Date())
     tickets.refresh()
     guard !isLocked else {
       checkFront()
