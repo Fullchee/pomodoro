@@ -21,12 +21,11 @@ internal final class KeyTap {
     return CGEvent.tapIsEnabled(tap: port)
   }
 
-  /// Returns false when Accessibility is not granted; `allowsTyping` holds until `stop()`.
-  @discardableResult
-  internal func start(allowsTyping: Bool) -> Bool {
+  /// Leaves the tap off when Accessibility is not granted; `allowsTyping` holds until `stop()`.
+  internal func start(allowsTyping: Bool) {
     unsafe Self.allowsTyping = allowsTyping
-    if port != nil {
-      return isEnabled
+    guard port == nil else {
+      return
     }
     guard let systemDefined = CGEventType(rawValue: UInt32(NX_SYSDEFINED)) else {
       preconditionFailure("NX_SYSDEFINED is an event type the SDK defines")
@@ -42,14 +41,13 @@ internal final class KeyTap {
         callback: keyTapCallback,
         userInfo: nil
       )
-    else { return false }
+    else { return }
     let newSource = CFMachPortCreateRunLoopSource(nil, newPort, 0)
     CFRunLoopAddSource(CFRunLoopGetMain(), newSource, .commonModes)
     CGEvent.tapEnable(tap: newPort, enable: true)
     port = newPort
     source = newSource
     unsafe Self.active = newPort
-    return true
   }
 
   internal func stop() {

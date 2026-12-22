@@ -13,7 +13,7 @@ extension AppController {
       menu.addItem(menuItem(for: item))
     }
     menu.addItem(.separator())
-    for failure in selfTestFailures {
+    for failure in lock.selfTest.failures {
       menu.addItem(disabled("Lock check: \(failure)"))
     }
     menu.addItem(lock.standup.menuItem())
@@ -82,7 +82,8 @@ extension AppController {
 
   @objc
   private func checkLock() {
-    lock.runSelfTest { failures in
+    Task {
+      let failures = await lock.selfTest.run().value
       let alert = NSAlert()
       alert.messageText = failures.isEmpty ? "Lock check passed" : "Lock check failed"
       alert.informativeText = failures.map(\.description).joined(separator: "\n")

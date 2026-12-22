@@ -4,7 +4,7 @@ import PomodoroCore
 /// The break lock, built exactly as the `prototype/lock-probe` run proved:
 /// one shield-level window per screen, kiosk options, a key event tap and a front check.
 @MainActor
-internal final class LockController {
+internal final class LockController: CheckedLock {
   private static let lineSpacing: CGFloat = 20
   private static let screenUnlockedNotification = Notification.Name("com.apple.screenIsUnlocked")
 
@@ -23,19 +23,18 @@ internal final class LockController {
   private let agenda: LockAgenda
   private let day: LockDayTimeline
   private let tickets: LockPickList
-  private var selfTestRun = 0
-  private var selfTestCompletions: [@MainActor ([SelfTestFailure]) -> Void] = []
   private var observers: [any NSObjectProtocol] = []
+  internal private(set) lazy var selfTest = SelfTest(lock: self)
+
+  internal var screens: [CGRect] { NSScreen.screens.map(\.frame) }
+  internal var shields: [CGRect] { windows.filter(\.isVisible).map(\.frame) }
+  internal var tapEnabled: Bool { tap.isEnabled }
 
   /// Tamper trigger 6.
   ///
   /// M4 sends these to the daemon's tamper log.
   internal var onEscape: (String) -> Void = { _ in
     // Escapes before the app sets a handler go unreported.
-  }
-  /// Tamper trigger 7.
-  internal var onSelfTestFailed: ([SelfTestFailure]) -> Void = { _ in
-    // Failures before the app sets a handler go unreported.
   }
 
   internal init(calendar: LocalCalendar, sources: [any PickSource], timeline: DayTimeline) {
@@ -73,7 +72,8 @@ internal final class LockController {
     applyKiosk()
     buildShields(visible: true)
     // The event form shows for the whole break, and the filter still drops every shortcut.
-    if !tap.start(allowsTyping: true) { onSelfTestFailed([.tapOff]) }
+    tap.start(allowsTyping: true)
+    selfTest.lockStarted()
     NSApp.activate(ignoringOtherApps: true)
   }
 
@@ -90,6 +90,7 @@ internal final class LockController {
     guard isLocked else {
       return
     }
+    selfTest.lockWillLift()
     isLocked = false
     prompt.show(nil)
     tap.stop()
@@ -98,45 +99,14 @@ internal final class LockController {
     NSApp.setActivationPolicy(.accessory)
   }
 
-  /// Shows a 1-second invisible lock and checks every screen is covered and the tap is on.
-  ///
-  /// A newer run replaces the shields of one in flight, so only the newest run checks and reports to every caller.
-  internal func runSelfTest(completion: @escaping @MainActor ([SelfTestFailure]) -> Void) {
-    selfTestCompletions.append(completion)
-    guard !isLocked else {
-      finishSelfTest()
-      return
-    }
-    selfTestRun += 1
-    let run = selfTestRun
+  internal func raiseTestShields() {
     buildShields(visible: false)
     tap.start(allowsTyping: false)
-    Task { @MainActor in
-      try? await Task.sleep(for: .seconds(1))
-      guard run == self.selfTestRun else {
-        return
-      }
-      // A break that starts mid-test replaces these windows, so the check then covers the real lock.
-      self.finishSelfTest()
-      if !self.isLocked {
-        self.tap.stop()
-        self.removeShields()
-      }
-    }
   }
 
-  private func finishSelfTest() {
-    let failures = SelfTest.check(
-      screens: NSScreen.screens.map(\.frame),
-      shields: windows.filter(\.isVisible).map(\.frame),
-      tapEnabled: tap.isEnabled
-    )
-    if !failures.isEmpty { onSelfTestFailed(failures) }
-    let completions = selfTestCompletions
-    selfTestCompletions = []
-    for completion in completions {
-      completion(failures)
-    }
+  internal func removeTestShields() {
+    tap.stop()
+    removeShields()
   }
 
   /// Catches a lost front that no notification reported.
@@ -277,9 +247,7 @@ internal final class LockController {
     observe(NotificationCenter.default, NSApplication.didChangeScreenParametersNotification) { _ in
       MainActor.assumeIsolated {
         if self.isLocked { self.buildShields(visible: true) }
-        self.runSelfTest { _ in
-          // A failed run reports through onSelfTestFailed.
-        }
+        self.selfTest.run()
       }
     }
   }

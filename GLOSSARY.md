@@ -36,6 +36,10 @@ _Avoid_: Admin password, PIN
 A rich-text box for what you did today, on the **Break** lock and in a floating window that Hyper-K (Control-Option-Shift-Command-K) opens mid-session. You copy it from the lock or the menu bar and paste it into the stand-up channel. It stays until you clear it. When a lock lifts or the window closes, a changed note goes to the Journal as a `standup-note` event.
 _Avoid_: Daily summary, journal
 
+**Self-test**:
+A check that the lock would hold: every screen covered and the key tap on. It runs on an invisible lock for a second, or on the real one when a lock shows, and a lock that lifts mid-run is checked just before it goes. Every lock that starts also has its key tap checked. A failure stays in the menu until a run passes, whoever asked for it; a lock that starts with its tap on clears only the tap's failure.
+_Avoid_: Lock probe, health check
+
 **Day timeline**:
 Today's **Work sessions** from every device, drawn as a calendar day on the **Break** lock. The plan's next Work session shows striped. You can add, move, relabel and delete past Work sessions on it; the changes go to the Journal. An answer asked for before the newest change is ignored, so it can't undo that change on screen.
 _Avoid_: History, agenda

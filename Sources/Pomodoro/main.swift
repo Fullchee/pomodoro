@@ -32,7 +32,8 @@ if CommandLine.arguments.contains("--check-lock") {
     // The check draws no Day timeline, so nothing is sent to the daemon.
     let timeline = DayTimeline(daemon: DaemonClient(transport: XPCTransport.daemon()), clock: MachContinuousClock())
     let lock = LockController(calendar: LocalCalendar(store: EventKitCalendarStore()), sources: [], timeline: timeline)
-    lock.runSelfTest { failures in
+    Task {
+      let failures = await lock.selfTest.run().value
       print(failures.isEmpty ? "passed" : failures.map(\.description).joined(separator: "\n"))
       exit(failures.isEmpty ? 0 : 1)
     }

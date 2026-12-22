@@ -28,7 +28,6 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
   private let warningPanel = WarningPanel()
   private let badge = IntentionBadge()
   private var statusItem: NSStatusItem?
-  internal private(set) var selfTestFailures: [SelfTestFailure] = []
 
   internal func applicationDidFinishLaunching(_: Notification) {
     let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
@@ -54,14 +53,14 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
     lock.prompt.onReview = { [weak self] review in self?.link.send(.review(review)) }
     lock.prompt.onExtend = { [weak self] in self?.link.send(.extendBreak) }
     lock.prompt.onExtendSection = { [weak self] in self?.link.extend() }
-    lock.onSelfTestFailed = { [weak self] failures in
-      self?.selfTestFailures = failures
+    lock.selfTest.onFailure = { [weak self] failures in
       self?.log.error("tamper 7, lock check failed: \(failures.description, privacy: .public)")
       self?.link.report(.selfTestFailed(failures.map(\.description)))
     }
     warningPanel.onStoppingPoint = { [weak self] in self?.link.send(.done) }
     setUpStandupPanel()
-    runLaunchSelfTest()
+    // An OS update always restarts the Mac and so relaunches the app, so this also covers "after an OS update".
+    lock.selfTest.run()
     calendar.start()
     jira.start()
     todoist.start()
@@ -124,13 +123,6 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
       return nil
     }
     return config.browseURL(key: key)
-  }
-
-  /// An OS update always restarts the Mac and so relaunches the app, so this also covers "after an OS update".
-  private func runLaunchSelfTest() {
-    lock.runSelfTest { failures in
-      if failures.isEmpty { self.selfTestFailures = [] }
-    }
   }
 
   deinit {
