@@ -6,9 +6,9 @@ import PomodoroCore
 /// Buttons take clicks; the key tap still drops every key.
 @MainActor
 internal final class CheckInPicker: NSObject {
-  /// The score, or nil for Skip.
-  internal var onPick: (Int?) -> Void = { _ in
-    // Picks before the lock sets a handler go nowhere.
+  /// Called with the Check-in, or its skip, to send to the daemon.
+  internal var onRequest: (DaemonRequest) -> Void = { _ in
+    // Requests before the app sets a handler go nowhere.
   }
 
   internal func makeRow() -> NSStackView {
@@ -25,12 +25,12 @@ internal final class CheckInPicker: NSObject {
 
   @objc
   private func pick(_ sender: NSButton) {
-    onPick(sender.tag)
+    onRequest(.checkIn(score: sender.tag))
   }
 
   @objc
   private func skip(_: NSButton) {
-    onPick(nil)
+    onRequest(.skipCheckIn)
   }
 
   deinit {

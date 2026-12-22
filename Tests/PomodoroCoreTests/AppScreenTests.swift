@@ -7,13 +7,13 @@ import Testing
 private func screen(_ status: Status, elapsed: Duration = .zero) -> AppScreen {
   var daemonView = DaemonView()
   daemonView.apply(.status(status), at: at(0))
-  return daemonView.screen(at: at(0) + elapsed)
+  return daemonView.screen(at: at(0) + elapsed, extensionPending: false)
 }
 
 internal struct AppScreenTests {
   @Test
   internal func noStatusShowsOnlyTheGlyph() {
-    let shown = DaemonView().screen(at: at(0))
+    let shown = DaemonView().screen(at: at(0), extensionPending: false)
     #expect(shown.content == .clear)
     #expect(shown.menuTitle.isEmpty)
     #expect(shown.glyph == .open)

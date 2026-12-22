@@ -116,18 +116,18 @@ internal final class DaemonLinkTests {
     await startWork()
     #expect(offersExtension)
     transport.holdNext()
-    let first = link.extend()
+    let first = link.send(.extend)
     #expect(heard == ["changed"])
     await transport.held()
     #expect(!offersExtension)
     await link.poll(.quiet)?.value
     #expect(!offersExtension)
-    #expect(link.extend() == nil)
+    #expect(link.send(.extend) == nil)
     transport.release()
     await first?.value
     #expect(offersExtension)
     #expect(link.screen.menuTitle == "50m")
-    #expect(link.extend() != nil)
+    #expect(link.send(.extend) != nil)
   }
 
   @Test
@@ -157,7 +157,7 @@ internal final class DaemonLinkTests {
     await startBreak()
     await link.send(.checkIn(score: 3))?.value
     daemon.host.moveWallClock(by: -7 * kSecondsPerHour)
-    await link.extend()?.value
+    await link.send(.extend)?.value
     #expect(refusals.isEmpty)
     #expect(logged.count == 2)
   }
@@ -197,7 +197,7 @@ internal final class DaemonLinkTests {
     await startBreak()
     daemon.host.moveWallClock(by: -7 * kSecondsPerHour)
     transport.holdNext()
-    let extending = link.extend()
+    let extending = link.send(.extend)
     await transport.held()
     daemon.host.moveWallClock(by: 7 * kSecondsPerHour)
     _ = await daemon.cli(.extend)
@@ -212,8 +212,8 @@ internal final class DaemonLinkTests {
   internal func reportsAndStandupNotesThatFailAreOnlyLogged() async {
     await startWork()
     transport.setConnected(false)
-    await link.report(.lockEscaped(reason: "Spaces")).value
-    await link.sendStandupNote("Shipped it").value
+    await link.send(.report(.lockEscaped(reason: "Spaces")))?.value
+    await link.send(.standupNote("Shipped it"))?.value
     #expect(heard.isEmpty)
     #expect(link.error == nil)
     #expect(logged.map { $0.prefix { $0 != ":" } } == ["report not delivered", "stand-up note not sent"])

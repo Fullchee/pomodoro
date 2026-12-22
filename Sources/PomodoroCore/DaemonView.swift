@@ -8,10 +8,6 @@ internal struct DaemonView: Sendable {
   internal private(set) var error: DaemonError?
   private var status: Status?
   private var statusReadAt = MonotonicInstant(nanoseconds: 0)
-  /// Whether an Extension waits for its answer.
-  ///
-  /// A poll answered before it still shows the old Break, so a second click would spend another one.
-  internal var extensionPending = false
 
   /// A refused request leaves the daemon reachable.
   private var isUnreachable: Bool {
@@ -43,7 +39,10 @@ internal struct DaemonView: Sendable {
   }
 
   /// What the app shows at `now`, counting down from the last status.
-  internal func screen(at now: MonotonicInstant) -> AppScreen {
+  ///
+  /// `extensionPending` hides the Extension: a poll answered before it still shows the old Break, so a second click
+  /// would spend another one.
+  internal func screen(at now: MonotonicInstant, extensionPending: Bool) -> AppScreen {
     AppScreen(
       status: status,
       elapsed: now - statusReadAt,

@@ -8,7 +8,46 @@ public import Foundation
 @preconcurrency
 @MainActor
 public final class DaemonLink {
-  /// Called after an answer, or an Extension under way, may have changed `screen` or `error`.
+  /// Where a request's refusal goes.
+  private enum Refusal: Equatable {
+    /// Never shown, and the answer leaves the screen alone; the log line starts with this problem.
+    case onlyLogged(String)
+    /// Shown unless a lock covers the screens when it arrives or did when the request was sent.
+    case shown
+    /// Shown unless a lock covers the screens when it arrives.
+    case shownAfterLock
+  }
+
+  /// How each request waits for its answer and where its refusal goes.
+  private struct Delivery {
+    /// Whether a second one is dropped while the first waits for its answer.
+    let isOneAtATime: Bool
+    let refusal: Refusal
+
+    init(of request: DaemonRequest) {
+      switch request {
+      case .done:
+        // The daemon would refuse the second one.
+        (isOneAtATime, refusal) = (true, .shown)
+
+      case .extend:
+        // A second one would spend another Extension, and the user expects more work time even once the lock lifts.
+        (isOneAtATime, refusal) = (true, .shownAfterLock)
+
+      case .report:
+        // Tampering happens during a lock.
+        (isOneAtATime, refusal) = (false, .onlyLogged("report not delivered"))
+
+      case .standupNote:
+        (isOneAtATime, refusal) = (false, .onlyLogged("stand-up note not sent"))
+
+      default:
+        (isOneAtATime, refusal) = (false, .shown)
+      }
+    }
+  }
+
+  /// Called after an answer, or a `done` or an Extension under way, may have changed `screen` or `error`.
   public var onChange: (() -> Void)?
   /// Called with a refusal to show, after `onChange`, so a lock that just ended can't cover it.
   public var onRefusal: ((DaemonError) -> Void)?
@@ -18,10 +57,13 @@ public final class DaemonLink {
   private let clock: any MonotonicClock
   private var view = DaemonView()
   private var isPolling = false
-  private var isFinishing = false
+  /// The one-at-a-time requests with no answer yet.
+  private var waiting: [DaemonRequest] = []
 
   /// What the app shows now.
-  public var screen: AppScreen { view.screen(at: clock.now) }
+  public var screen: AppScreen {
+    view.screen(at: clock.now, extensionPending: waiting.contains(.extend))
+  }
 
   /// Why the last request failed, or nil once a newer status arrives.
   public var error: DaemonError? { view.error }
@@ -49,54 +91,26 @@ public final class DaemonLink {
     }
   }
 
-  /// Sends what the user asked for in the menu, on the warning or on a lock; an Extension goes through `extend`.
+  /// Sends `request`, unless it is a `done` or an Extension and the last one still waits for its answer.
   ///
-  /// A refusal is shown unless a lock covers the screens when it arrives or did when `request` was sent.
-  /// A `done` is dropped while another waits, since the daemon would refuse it.
+  /// A refusal under a lock, or of a lock's answer other than an Extension, is only logged. So is a report's or a
+  /// Stand-up note's, whose answers never change `screen`.
   @discardableResult
   public func send(_ request: DaemonRequest) -> Task<Void, Never>? {
-    let isDone = request == .done
-    guard !(isDone && isFinishing) else {
-      return nil
+    let delivery = Delivery(of: request)
+    if delivery.isOneAtATime {
+      guard !waiting.contains(request) else {
+        return nil
+      }
+      waiting.append(request)
+      onChange?()
     }
-    if isDone { isFinishing = true }
     let answersLock = screen.lock != nil
     return Task {
       let answer = await daemon.send(request)
-      if isDone { isFinishing = false }
-      take(answer)
-      tellRefusal(answer, quietly: answersLock)
+      waiting.removeAll { $0 == request }
+      receive(answer, refusal: delivery.refusal, answersLock: answersLock)
     }
-  }
-
-  /// Asks for an Extension, unless the last one still waits for its answer.
-  ///
-  /// Its refusal is shown even when the lock it was asked on has lifted, since the user expects more work time.
-  @discardableResult
-  public func extend() -> Task<Void, Never>? {
-    guard !view.extensionPending else {
-      return nil
-    }
-    view.extensionPending = true
-    onChange?()
-    return Task {
-      let answer = await daemon.send(.extend)
-      view.extensionPending = false
-      take(answer)
-      tellRefusal(answer, quietly: false)
-    }
-  }
-
-  /// Reports tampering, which happens during a lock, so a failure is only logged.
-  @discardableResult
-  public func report(_ report: AppReport) -> Task<Void, Never> {
-    deliver(.report(report), orLog: "report not delivered")
-  }
-
-  /// Sends the Stand-up note, which the daemon queues for the Journal only if it changed; a failure is only logged.
-  @discardableResult
-  public func sendStandupNote(_ note: String) -> Task<Void, Never> {
-    deliver(.standupNote(note), orLog: "stand-up note not sent")
   }
 
   /// The plan's next Work session, starting when the Break ends, or nil off a Break or after a plan's last one.
@@ -111,22 +125,19 @@ public final class DaemonLink {
     onChange?()
   }
 
-  private func tellRefusal(_ answer: DaemonResponse, quietly: Bool) {
+  private func receive(_ answer: DaemonResponse, refusal: Refusal, answersLock: Bool) {
+    if case .onlyLogged(let problem) = refusal {
+      if case .failure(let error) = answer { onLog?("\(problem): \(error.description)") }
+      return
+    }
+    take(answer)
     guard case .failure(let error) = answer else {
       return
     }
-    if quietly || screen.lock != nil {
+    if screen.lock != nil || (answersLock && refusal != .shownAfterLock) {
       onLog?("refused on a lock: \(error.description)")
     } else {
       onRefusal?(error)
-    }
-  }
-
-  private func deliver(_ request: DaemonRequest, orLog problem: String) -> Task<Void, Never> {
-    Task {
-      if case .failure(let error) = await daemon.send(request) {
-        onLog?("\(problem): \(error.description)")
-      }
     }
   }
 

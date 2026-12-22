@@ -9,6 +9,6 @@ extension AppController {
   }
 
   internal func sendStandupNote() {
-    link.sendStandupNote(lock.standup.note.textView.string)
+    link.send(.standupNote(lock.standup.note.textView.string))
   }
 }

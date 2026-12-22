@@ -72,7 +72,7 @@ extension AppController {
 
   @objc
   private func extend() {
-    link.extend()
+    link.send(.extend)
   }
 
   @objc

@@ -9,17 +9,9 @@ internal final class IntentionPrompt: NSObject, NSTextFieldDelegate {
   private static let fieldFontSize: CGFloat = 18
   private static let fieldWidth: CGFloat = 420
 
-  internal var onReview: (SectionReview) -> Void = { _ in
-    // Answers before the lock sets a handler go nowhere.
-  }
-  internal var onIntention: (String) -> Void = { _ in
-    // Intentions before the lock sets a handler go nowhere.
-  }
-  internal var onExtend: () -> Void = {
-    // Extensions before the lock sets a handler go nowhere.
-  }
-  internal var onExtendSection: () -> Void = {
-    // Extensions before the lock sets a handler go nowhere.
+  /// Called with what a click or a typed intention asks the daemon for.
+  internal var onRequest: (DaemonRequest) -> Void = { _ in
+    // Requests before the app sets a handler go nowhere.
   }
 
   internal let field = IntentionField(width: fieldWidth)
@@ -97,17 +89,17 @@ internal final class IntentionPrompt: NSObject, NSTextFieldDelegate {
 
   @objc
   private func review(_ sender: NSButton) {
-    onReview(SectionReview.buttonOrder[sender.tag])
+    onRequest(.review(SectionReview.buttonOrder[sender.tag]))
   }
 
   @objc
   private func extend(_: NSButton) {
-    onExtend()
+    onRequest(.extendBreak)
   }
 
   @objc
   private func extendSection(_: NSButton) {
-    onExtendSection()
+    onRequest(.extend)
   }
 
   @objc
@@ -116,7 +108,7 @@ internal final class IntentionPrompt: NSObject, NSTextFieldDelegate {
     guard !text.isEmpty else {
       return
     }
-    onIntention(text)
+    onRequest(.setIntention(text))
   }
 
   deinit {

@@ -12,13 +12,13 @@ private let kExtend = MenuItem("Add 30 min (2 left today)", .extend)
 private func menuItems(_ status: Status, elapsed: Duration = .zero) -> [MenuItem] {
   var daemonView = DaemonView()
   daemonView.apply(.status(status), at: at(0))
-  return daemonView.screen(at: at(0) + elapsed).menuItems
+  return daemonView.screen(at: at(0) + elapsed, extensionPending: false).menuItems
 }
 
 internal struct AppScreenMenuTests {
   @Test
   internal func idleOffersAStartAndTheNextIntention() {
-    #expect(DaemonView().screen(at: at(0)).menuItems == [kStart, kSetNextIntention])
+    #expect(DaemonView().screen(at: at(0), extensionPending: false).menuItems == [kStart, kSetNextIntention])
     #expect(menuItems(Status(Timeline(), at: at(0))) == [kStart, kSetNextIntention])
   }
 

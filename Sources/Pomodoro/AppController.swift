@@ -46,16 +46,13 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
         return
       }
       self?.log.warning("tamper 6, lock escaped: \(reason, privacy: .public)")
-      self?.link.report(.lockEscaped(reason: reason))
+      self?.link.send(.report(.lockEscaped(reason: reason)))
     }
-    lock.picker.onPick = { [weak self] score in self?.link.send(score.map { .checkIn(score: $0) } ?? .skipCheckIn) }
-    lock.prompt.onIntention = { [weak self] intention in self?.link.send(.setIntention(intention)) }
-    lock.prompt.onReview = { [weak self] review in self?.link.send(.review(review)) }
-    lock.prompt.onExtend = { [weak self] in self?.link.send(.extendBreak) }
-    lock.prompt.onExtendSection = { [weak self] in self?.link.extend() }
+    lock.picker.onRequest = { [weak self] request in self?.link.send(request) }
+    lock.prompt.onRequest = { [weak self] request in self?.link.send(request) }
     lock.selfTest.onFailure = { [weak self] failures in
       self?.log.error("tamper 7, lock check failed: \(failures.description, privacy: .public)")
-      self?.link.report(.selfTestFailed(failures.map(\.description)))
+      self?.link.send(.report(.selfTestFailed(failures.map(\.description))))
     }
     warningPanel.onStoppingPoint = { [weak self] in self?.link.send(.done) }
     setUpStandupPanel()
