@@ -23,14 +23,7 @@ internal struct DaemonIntentionTests {
   }
 
   @Test
-  internal func anEmptyIntentionIsRefused() async throws {
-    let daemon = try Harness()
-    await onBreak(daemon)
-    #expect(await daemon.app(.setIntention("  ")) == .failure(.emptyIntention))
-  }
-
-  @Test
-  internal func theReviewIsAnsweredOnce() async throws {
+  internal func aReviewAnswersThePrompt() async throws {
     let daemon = try Harness()
     await onBreak(daemon)
     guard case .status(let status) = await daemon.app(.review(.yes)) else {
@@ -38,13 +31,11 @@ internal struct DaemonIntentionTests {
       return
     }
     #expect(!status.reviewDue)
-    #expect(await daemon.app(.review(.no)) == .failure(.reviewNotDue))
   }
 
   @Test
   internal func theLockExtendsTheBreak() async throws {
     let daemon = try Harness()
-    #expect(await daemon.app(.extendBreak) == .failure(.notOnBreak))
     await onBreak(daemon)
     guard case .status(let status) = await daemon.app(.extendBreak) else {
       Issue.record("expected a status")

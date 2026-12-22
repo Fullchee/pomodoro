@@ -99,4 +99,26 @@ public enum DaemonError: Error, Codable, Equatable, Sendable, CustomStringConver
         + "Only removing /Library/Application Support/Pomodoro by hand clears it, and the holder is alerted."
     }
   }
+
+  internal init(_ refusal: TimelineError) {
+    switch refusal {
+    case .emptyIntention:
+      self = .emptyIntention
+
+    case .invalidPlan(let reason):
+      self = .invalidPlan(reason)
+
+    case .notIdle:
+      self = .notIdle
+
+    case .notOnBreak:
+      self = .notOnBreak
+
+    case .notWorking:
+      self = .notWorking
+
+    case .reviewNotDue:
+      self = .reviewNotDue
+    }
+  }
 }

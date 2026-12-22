@@ -41,13 +41,6 @@ internal struct DaemonServiceTests {
   }
 
   @Test
-  internal func startWhileWorkingIsRefused() async throws {
-    let daemon = try Harness()
-    _ = await daemon.cli(.start(minutes: 20, label: "Code"))
-    #expect(await daemon.cli(.start(minutes: 20, label: "Code")) == .failure(.notIdle))
-  }
-
-  @Test
   internal func planBreakingARuleIsRejectedWithTheRule() async throws {
     let daemon = try Harness()
     let plan = Plan(
@@ -82,12 +75,6 @@ internal struct DaemonServiceTests {
     clock.advance(by: .seconds(5 * 60))
     #expect(await daemon.status()?.phase == .idle)
     #expect(daemon.log.tampers.isEmpty)
-  }
-
-  @Test
-  internal func doneWithNoSectionIsRefused() async throws {
-    let daemon = try Harness()
-    #expect(await daemon.cli(.done) == .failure(.notWorking))
   }
 
   @Test

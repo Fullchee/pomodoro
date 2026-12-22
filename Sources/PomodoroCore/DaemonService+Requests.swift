@@ -2,57 +2,66 @@ import Foundation
 import Synchronization
 
 extension DaemonService {
-  internal func start(_ plan: Plan, at moment: Moment, in state: inout State) -> DaemonResponse {
-    if let refusal = begin(plan, autoStarted: false, at: moment, in: &state) {
-      return .failure(refusal)
+  /// The one way a request changes the timeline: its events are recorded, or the refusal comes back and nothing is.
+  ///
+  /// `beforeRecording` runs only on a change that went through.
+  private func change(
+    at moment: Moment,
+    in state: inout State,
+    beforeRecording: ((inout State) -> Void)?,
+    _ apply: (inout Timeline) throws(TimelineError) -> [TimelineEvent]
+  ) -> DaemonError? {
+    let events: [TimelineEvent]
+    do {
+      events = try apply(&state.timeline)
+    } catch {
+      return DaemonError(error)
     }
-    return .status(status(state, at: moment))
+    beforeRecording?(&state)
+    record(events, at: moment, in: &state)
+    return nil
+  }
+
+  /// Changes the timeline and answers with the refusal or the status.
+  internal func answerChange(
+    at moment: Moment, in state: inout State, _ apply: (inout Timeline) throws(TimelineError) -> [TimelineEvent]
+  ) -> DaemonResponse {
+    let refusal = change(at: moment, in: &state, beforeRecording: nil, apply)
+    return refusalOrStatus(refusal, state, at: moment)
+  }
+
+  internal func refusalOrStatus(_ refusal: DaemonError?, _ state: State, at moment: Moment) -> DaemonResponse {
+    refusal.map(DaemonResponse.failure) ?? .status(status(state, at: moment))
   }
 
   @discardableResult
   internal func begin(_ plan: Plan, autoStarted: Bool, at moment: Moment, in state: inout State) -> DaemonError? {
     let rules = state.config.rules
-    do {
-      let events = try state.timeline.start(
-        plan,
-        at: moment.now,
-        rules: rules,
-        autoStarted: autoStarted,
-        maxMinutes: rules.maxSectionMinutes(zone: zone(state, at: moment))
-      )
-      record(events, at: moment, in: &state)
-      return nil
-    } catch .invalidPlan(let reason) {
-      return .invalidPlan(reason)
-    } catch {
-      return .notIdle
+    let maxMinutes = rules.maxSectionMinutes(zone: zone(state, at: moment))
+    return change(at: moment, in: &state, beforeRecording: nil) { timeline throws(TimelineError) in
+      try timeline.start(plan, at: moment.now, rules: rules, autoStarted: autoStarted, maxMinutes: maxMinutes)
     }
   }
 
-  internal func finish(at moment: Moment, in state: inout State) -> DaemonResponse {
-    do {
-      record(try state.timeline.finishSection(at: moment.now), at: moment, in: &state)
-    } catch {
-      return .failure(.notWorking)
-    }
-    return .status(status(state, at: moment))
-  }
-
-  internal func extend(at moment: Moment, in state: inout State) -> DaemonResponse {
+  internal func extend(at moment: Moment, in state: inout State) -> DaemonError? {
     let idle = state.timeline.state == .idle
     if let refusal = state.journal.extensions.refusal(at: moment.wall, rules: state.config.rules, timelineIdle: idle) {
-      return .failure(refusal)
+      return refusal
     }
-    guard let events = try? state.timeline.extend(at: moment.now) else {
-      preconditionFailure("the allowance refuses an idle timeline, the only one extend throws for")
-    }
+    return change(
+      at: moment,
+      in: &state,
+      beforeRecording: { self.spendExtension(at: moment, in: &$0) },
+      { timeline throws(TimelineError) in try timeline.extend(at: moment.now) }
+    )
+  }
+
+  private func spendExtension(at moment: Moment, in state: inout State) {
     guard case .working(let active) = state.timeline.state else {
       preconditionFailure("extend always leaves a running section")
     }
     state.journal.extensions.spend(at: moment.wall)
     state.journal.extended(label: active.section.label, at: moment.wall)
-    record(events, at: moment, in: &state)
-    return .status(status(state, at: moment))
   }
 
   /// Answers the lock screen's picker. `doing` is the label of the section the break follows.
@@ -77,13 +86,19 @@ extension DaemonService {
       skipCheckIn(at: moment, in: &state)
 
     case .setIntention(let text):
-      setIntention(text, at: moment, in: &state)
+      answerChange(at: moment, in: &state) { timeline throws(TimelineError) in
+        try timeline.setIntention(text, at: moment.now)
+      }
 
     case .review(let answer):
-      review(answer, at: moment, in: &state)
+      answerChange(at: moment, in: &state) { timeline throws(TimelineError) in
+        try timeline.review(answer, at: moment.now)
+      }
 
     case .extendBreak:
-      extendBreak(at: moment, in: &state)
+      answerChange(at: moment, in: &state) { timeline throws(TimelineError) in
+        try timeline.extendBreak(at: moment.now)
+      }
 
     case .today:
       .today(today(state, at: moment))
@@ -100,33 +115,6 @@ extension DaemonService {
     default:
       preconditionFailure("answer(_:in:) sends only the lock's requests here")
     }
-  }
-
-  internal func setIntention(_ text: String, at moment: Moment, in state: inout State) -> DaemonResponse {
-    do {
-      record(try state.timeline.setIntention(text, at: moment.now), at: moment, in: &state)
-    } catch {
-      return .failure(.emptyIntention)
-    }
-    return .status(status(state, at: moment))
-  }
-
-  internal func review(_ review: SectionReview, at moment: Moment, in state: inout State) -> DaemonResponse {
-    do {
-      record(try state.timeline.review(review, at: moment.now), at: moment, in: &state)
-    } catch {
-      return .failure(.reviewNotDue)
-    }
-    return .status(status(state, at: moment))
-  }
-
-  internal func extendBreak(at moment: Moment, in state: inout State) -> DaemonResponse {
-    do {
-      record(try state.timeline.extendBreak(at: moment.now), at: moment, in: &state)
-    } catch {
-      return .failure(.notOnBreak)
-    }
-    return .status(status(state, at: moment))
   }
 
   internal func skipCheckIn(at moment: Moment, in state: inout State) -> DaemonResponse {

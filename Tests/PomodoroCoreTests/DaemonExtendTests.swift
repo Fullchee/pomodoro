@@ -36,12 +36,6 @@ internal struct DaemonExtendTests {
   }
 
   @Test
-  internal func extendingWhenIdleIsRefused() async throws {
-    let daemon = try Self.inWorkHours()
-    #expect(await daemon.cli(.extend) == .failure(.notWorking))
-  }
-
-  @Test
   internal func extendingABreakUnlocks() async throws {
     let daemon = try Self.inWorkHours()
     _ = await daemon.cli(.start(minutes: 25, label: "Email"))

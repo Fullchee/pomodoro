@@ -114,16 +114,19 @@ public final class DaemonService: Sendable {
       return .status(status(state, at: moment))
 
     case .start(let minutes, let label):
-      return start(.single(label: label, minutes: minutes), at: moment, in: &state)
+      let plan = Plan.single(label: label, minutes: minutes)
+      return refusalOrStatus(begin(plan, autoStarted: false, at: moment, in: &state), state, at: moment)
 
     case .plan(let plan):
-      return start(plan, at: moment, in: &state)
+      return refusalOrStatus(begin(plan, autoStarted: false, at: moment, in: &state), state, at: moment)
 
     case .done:
-      return finish(at: moment, in: &state)
+      return answerChange(at: moment, in: &state) { timeline throws(TimelineError) in
+        try timeline.finishSection(at: moment.now)
+      }
 
     case .extend:
-      return extend(at: moment, in: &state)
+      return refusalOrStatus(extend(at: moment, in: &state), state, at: moment)
 
     case .report(let report):
       tamper(Self.tamper(for: report), at: moment, in: &state)
