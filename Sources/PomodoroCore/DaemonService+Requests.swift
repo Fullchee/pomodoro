@@ -3,13 +3,8 @@ import Synchronization
 
 extension DaemonService {
   /// The one way a request changes the timeline: its events are recorded, or the refusal comes back and nothing is.
-  ///
-  /// `beforeRecording` runs only on a change that went through.
   private func change(
-    at moment: Moment,
-    in state: inout State,
-    beforeRecording: ((inout State) -> Void)?,
-    _ apply: (inout Timeline) throws(TimelineError) -> [TimelineEvent]
+    at moment: Moment, in state: inout State, _ apply: (inout Timeline) throws(TimelineError) -> [TimelineEvent]
   ) -> DaemonError? {
     let events: [TimelineEvent]
     do {
@@ -17,7 +12,6 @@ extension DaemonService {
     } catch {
       return DaemonError(error)
     }
-    beforeRecording?(&state)
     record(events, at: moment, in: &state)
     return nil
   }
@@ -26,7 +20,7 @@ extension DaemonService {
   internal func answerChange(
     at moment: Moment, in state: inout State, _ apply: (inout Timeline) throws(TimelineError) -> [TimelineEvent]
   ) -> DaemonResponse {
-    let refusal = change(at: moment, in: &state, beforeRecording: nil, apply)
+    let refusal = change(at: moment, in: &state, apply)
     return refusalOrStatus(refusal, state, at: moment)
   }
 
@@ -38,30 +32,27 @@ extension DaemonService {
   internal func begin(_ plan: Plan, autoStarted: Bool, at moment: Moment, in state: inout State) -> DaemonError? {
     let rules = state.config.rules
     let maxMinutes = rules.maxSectionMinutes(zone: zone(state, at: moment))
-    return change(at: moment, in: &state, beforeRecording: nil) { timeline throws(TimelineError) in
+    return change(at: moment, in: &state) { timeline throws(TimelineError) in
       try timeline.start(plan, at: moment.now, rules: rules, autoStarted: autoStarted, maxMinutes: maxMinutes)
     }
   }
 
   internal func extend(at moment: Moment, in state: inout State) -> DaemonError? {
-    let idle = state.timeline.state == .idle
-    if let refusal = state.journal.extensions.refusal(at: moment.wall, rules: state.config.rules, timelineIdle: idle) {
+    if let refusal = extensionRefusal(state, at: moment) {
       return refusal
     }
-    return change(
-      at: moment,
-      in: &state,
-      beforeRecording: { self.spendExtension(at: moment, in: &$0) },
-      { timeline throws(TimelineError) in try timeline.extend(at: moment.now) }
-    )
+    return change(at: moment, in: &state) { timeline throws(TimelineError) in
+      try timeline.extend(at: moment.now)
+    }
   }
 
-  private func spendExtension(at moment: Moment, in state: inout State) {
-    guard case .working(let active) = state.timeline.state else {
-      preconditionFailure("extend always leaves a running section")
-    }
-    state.journal.extensions.spend(at: moment.wall)
-    state.journal.extended(label: active.section.label, at: moment.wall)
+  /// Why an Extension can't run now, or nil when it can.
+  private func extensionRefusal(_ state: State, at moment: Moment) -> DaemonError? {
+    state.journal.extensions.refusal(
+      at: moment.wall,
+      rules: state.config.rules,
+      timelineIdle: state.timeline.state == .idle
+    )
   }
 
   /// Answers the lock screen's picker. `doing` is the label of the section the break follows.
@@ -174,12 +165,7 @@ extension DaemonService {
     var status = Status(state.timeline, at: moment.now)
     status.checkInDue = checkInDue(state, at: moment)
     status.extensionsLeft = state.journal.extensions.left(at: moment.wall)
-    status.canExtend =
-      state.journal.extensions.refusal(
-        at: moment.wall,
-        rules: state.config.rules,
-        timelineIdle: state.timeline.state == .idle
-      ) == nil
+    status.canExtend = extensionRefusal(state, at: moment) == nil
     if state.timeline.state == .idle {
       status.intentionDue = autoStartMinutes(state, at: moment) != nil && state.timeline.pendingIntention == nil
     }

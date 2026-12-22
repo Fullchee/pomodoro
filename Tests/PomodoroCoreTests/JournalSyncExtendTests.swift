@@ -62,11 +62,15 @@ internal struct JournalSyncExtendTests {
   }
 
   @Test
-  internal func anExtensionUploadsAsAnEvent() throws {
+  internal func anExtensionSpendsTheAllowanceAndUploadsAsAnEvent() throws {
+    var timeline = Timeline()
     var sync = JournalSync()
-    sync.extended(label: "Write", at: kMorning)
-    let event = try #require(uploads(sync.due(at: kMorning)).first?.events.first)
-    #expect(event.type == "extended")
-    #expect(event.detail == "Write +30 min")
+    record(try timeline.start(.single(label: "Write", minutes: 25), at: at(0)), in: &sync)
+    record(try timeline.extend(at: at(20)), in: &sync)
+    #expect(sync.extensions.left(at: journalWall(at(20))) == Rules.extensionsPerDay - 1)
+    let events = try #require(uploads(sync.due(at: kMorning)).first?.events)
+    #expect(events.map(\.type) == ["extended"])
+    #expect(events.map(\.detail) == ["Write +30 min"])
+    #expect(events.map(\.at) == [journalWall(at(20))])
   }
 }

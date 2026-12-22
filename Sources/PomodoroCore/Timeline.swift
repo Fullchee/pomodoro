@@ -146,7 +146,10 @@ public struct Timeline: Codable, Equatable, Sendable {
       active.minutes += added
       active.endsAt += .minutes(added)
       state = .working(active)
-      return [.sectionExtended(label: active.section.label, length: active.length, at: now)]
+      return [
+        .extended(label: active.section.label, at: now),
+        .sectionExtended(label: active.section.label, length: active.length, at: now),
+      ]
 
     case .callHold(var active, let reason):
       // The run's length includes the time held, so the Journal's end matches `endsAt`.
@@ -155,6 +158,7 @@ public struct Timeline: Codable, Equatable, Sendable {
       active.endsAt = now + .minutes(added)
       state = .working(active)
       return [
+        .extended(label: active.section.label, at: now),
         .callHoldEnded(reason: reason, capReached: false, at: now),
         .sectionExtended(label: active.section.label, length: active.length, at: now),
       ]
@@ -166,7 +170,7 @@ public struct Timeline: Codable, Equatable, Sendable {
       var run = ActiveSection(plan: plan, index: rest.index, minutes: added, startedAt: now, autoStarted: false)
       run.extended = true
       state = .working(run)
-      return [.breakEnded(at: now), run.started]
+      return [.extended(label: run.section.label, at: now), .breakEnded(at: now), run.started]
     }
   }
 

@@ -27,8 +27,8 @@ extension JournalSync {
     case .sectionStarted(let label, let length, let autoStarted, let at):
       sectionStarted(label: label, length: length, autoStarted: autoStarted, at: wall(at))
 
-    case .sectionExtended(_, let length, _):
-      openSectionExtended(length)
+    case .extended, .sectionExtended:
+      recordExtension(event, wall: wall)
 
     case .sectionEnded(_, let outcome, let at):
       sectionEnded(outcome: outcome, at: wall(at))
@@ -75,6 +75,21 @@ extension JournalSync {
     let takeoverWindow = Double(Rules.autoStartTakeoverMinutes * TimeUnits.secondsPerMinute)
     let sendAfter = autoStarted ? at.addingTimeInterval(takeoverWindow) : nil
     queue(claim(section, endedAt: nil, sendAfter: sendAfter))
+  }
+
+  /// An Extension spends one of the day's allowance and goes up as an `extended` event.
+  private mutating func recordExtension(_ event: TimelineEvent, wall: (MonotonicInstant) -> Date) {
+    switch event {
+    case .extended(let label, let at):
+      extensions.spend(at: wall(at))
+      log("extended", detail: "\(label) +\(Rules.extensionMinutes) min", at: wall(at))
+
+    case .sectionExtended(_, let length, _):
+      openSectionExtended(length)
+
+    default:
+      break
+    }
   }
 
   /// The section goes up as finished, and the shared timeline hears when it ended.

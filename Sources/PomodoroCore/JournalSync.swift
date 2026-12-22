@@ -150,11 +150,6 @@ public struct JournalSync: Codable, Equatable, Sendable {
     lastCheckInPrompt = at
   }
 
-  /// Goes up as an `extended` event; `extensions` keeps the count.
-  internal mutating func extended(label: String, at: Date) {
-    log("extended", detail: "\(label) +\(Rules.extensionMinutes) min", at: at)
-  }
-
   /// The zone of the newest Check-in this Mac took on that Day.
   internal func zone(on day: String) -> CheckInZone? {
     guard let newest = newestCheckIn, JournalDay.of(newest.at) == day else {

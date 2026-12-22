@@ -7,6 +7,8 @@ public enum TimelineEvent: Equatable, Sendable {
   case breakStarted(length: Duration, at: MonotonicInstant)
   case callHoldEnded(reason: HoldReason, capReached: Bool, at: MonotonicInstant)
   case callHoldStarted(label: String, reason: HoldReason, at: MonotonicInstant)
+  /// An Extension ran; the first of its events. `label` names the section it gave more time.
+  case extended(label: String, at: MonotonicInstant)
   /// Set on the break lock for the next section, or while idle for the next auto-start.
   case intentionSet(String, at: MonotonicInstant)
   /// A plan began; every section until the next one belongs to it.

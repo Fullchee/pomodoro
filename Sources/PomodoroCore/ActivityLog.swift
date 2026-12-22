@@ -52,7 +52,7 @@ public struct ActivityLog: Sendable {
     }
   }
 
-  /// Nil for a plan's start, which its first section's line already shows.
+  /// Nil for a plan's start and an Extension, which the section's own line already shows.
   private static func text(_ event: TimelineEvent) -> String? {
     switch event {
     case .autoStartReplaced(let label, _):
@@ -70,7 +70,7 @@ public struct ActivityLog: Sendable {
     case .intentionSet(let intention, _):
       "Intention set: \"\(intention)\"."
 
-    case .planStarted:
+    case .planStarted, .extended:
       nil
 
     case .relabeled(let from, let to, _):

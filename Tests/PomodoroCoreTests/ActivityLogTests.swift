@@ -67,10 +67,10 @@ internal struct ActivityLogTests {
     #expect(try String(contentsOf: url, encoding: .utf8).hasSuffix("  \(text)\n"))
   }
 
-  @Test
-  internal func aPlanStartLeavesNoLineOfItsOwn() throws {
+  @Test(arguments: [TimelineEvent.planStarted(task: "Spec", at: kStart), .extended(label: "Draft", at: kStart)])
+  internal func anEventItsSectionsLineShowsLeavesNoLineOfItsOwn(event: TimelineEvent) throws {
     let url = try temporaryDirectory().appending(path: ActivityLog.fileName)
-    try ActivityLog(url: url).append(.timeline(.planStarted(task: "Spec", at: kStart)), at: Date())
+    try ActivityLog(url: url).append(.timeline(event), at: Date())
     #expect(!FileManager.default.fileExists(atPath: url.path))
   }
 

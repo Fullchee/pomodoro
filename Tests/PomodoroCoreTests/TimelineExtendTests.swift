@@ -20,7 +20,11 @@ internal struct TimelineExtendTests {
     _ = try timeline.start(kTwoSections, at: at(0))
     let events = try timeline.extend(at: at(5))
     let length = SectionLength(minutes: 50, breakMinutes: 15)
-    #expect(events == [.sectionExtended(label: "Draft", length: length, at: at(5))])
+    #expect(
+      events == [
+        .extended(label: "Draft", at: at(5)),
+        .sectionExtended(label: "Draft", length: length, at: at(5)),
+      ])
     #expect(timeline.remaining(at: at(5)) == .seconds(45 * 60))
     #expect(timeline.catchUp(MacReading(now: at(49))).isEmpty)
     let ended = timeline.catchUp(MacReading(now: at(50)))
@@ -52,6 +56,7 @@ internal struct TimelineExtendTests {
     let events = try timeline.extend(at: at(25))
     #expect(
       events == [
+        .extended(label: "Draft", at: at(25)),
         .callHoldEnded(reason: .call, capReached: false, at: at(25)),
         .sectionExtended(label: "Draft", length: SectionLength(minutes: 55, breakMinutes: 15), at: at(25)),
       ])
@@ -67,6 +72,7 @@ internal struct TimelineExtendTests {
     let events = try timeline.extend(at: at(21))
     #expect(
       events == [
+        .extended(label: "Draft", at: at(21)),
         .breakEnded(at: at(21)),
         .sectionStarted(label: "Draft", length: SectionLength(minutes: 30, breakMinutes: 15), at: at(21)),
       ])
