@@ -4,7 +4,7 @@ import Testing
 @testable import Pomodoro
 
 @MainActor
-@Suite
+@Suite(.showsWindows)
 internal struct IntentionBadgeTests {
   private static func mouse(_ type: NSEvent.EventType, at point: NSPoint, in window: NSWindow) throws -> NSEvent {
     try #require(

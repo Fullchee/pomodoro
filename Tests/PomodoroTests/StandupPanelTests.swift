@@ -6,7 +6,7 @@ import Testing
 @testable import Pomodoro
 
 @MainActor
-@Suite
+@Suite(.showsWindows)
 internal struct StandupPanelTests {
   private let file = FileManager.default.temporaryDirectory
     .appending(components: "standup-panel-tests-\(UUID().uuidString)", "standup.rtf")

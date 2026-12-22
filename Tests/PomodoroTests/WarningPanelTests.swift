@@ -5,7 +5,7 @@ import Testing
 @testable import Pomodoro
 
 @MainActor
-@Suite
+@Suite(.showsWindows)
 internal struct WarningPanelTests {
   @Test(arguments: [WarningLevel.notice, .urgent])
   internal func theFiveAndOneMinuteWarningsShowTheStoppingPointButton(level: WarningLevel) {
