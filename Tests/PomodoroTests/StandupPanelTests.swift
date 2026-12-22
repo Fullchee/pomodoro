@@ -1,6 +1,7 @@
 import AppKit
 import Carbon.HIToolbox
 import Foundation
+import PomodoroCore
 import Testing
 
 @testable import Pomodoro
@@ -48,13 +49,14 @@ internal struct StandupPanelTests {
   @Test
   internal func escapeClosesThePanelAndSendsTheNote() throws {
     let panel = StandupPanel(note: noteWith("• shipped"))
-    var closes = 0
-    panel.onClose = { closes += 1 }
+    var requests: [DaemonRequest] = []
+    panel.onRequest = { requests.append($0) }
     panel.open()
     #expect(panel.closeOnEscape(try Self.key(kVK_ANSI_A, in: panel.panel)) != nil)
+    #expect(requests.isEmpty)
     #expect(panel.closeOnEscape(try Self.key(kVK_Escape, in: panel.panel)) == nil)
     #expect(!panel.panel.isVisible)
-    #expect(closes == 1)
+    #expect(requests == [.standupNote("• shipped")])
   }
 
   @Test

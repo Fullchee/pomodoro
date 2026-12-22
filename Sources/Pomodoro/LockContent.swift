@@ -72,7 +72,7 @@ internal final class LockContent {
     tickets.show(prompt.isAskingForIntention)
     if lifts {
       timeline.reset()
-      onRequest(.standupNote(standup.note.textView.string))
+      onRequest(standup.note.request)
     }
   }
 

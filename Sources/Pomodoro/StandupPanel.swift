@@ -1,6 +1,7 @@
 import AppKit
 import Carbon.HIToolbox
 import OSLog
+import PomodoroCore
 
 /// A floating window with the Stand-up note, opened from any app with Hyper-K while a session runs.
 ///
@@ -22,9 +23,9 @@ internal final class StandupPanel: NSObject, NSWindowDelegate {
   private let log = Logger(subsystem: "local.pomodoro", category: "standup")
   private var escapeMonitor: Any?
 
-  /// Runs after the panel closes, by Escape, the shortcut or its close button.
-  internal var onClose: () -> Void = {
-    // Closes before the app sets a handler send nothing.
+  /// Called with the note to send when the panel closes, by Escape, the shortcut, its close button or a lock.
+  internal var onRequest: (DaemonRequest) -> Void = { _ in
+    // Requests before the app sets a handler go nowhere.
   }
 
   /// While the break lock shows the note, opening the panel would take it off the shield.
@@ -149,7 +150,7 @@ internal final class StandupPanel: NSObject, NSWindowDelegate {
   internal func windowWillClose(_: Notification) {
     if let escapeMonitor { NSEvent.removeMonitor(escapeMonitor) }
     escapeMonitor = nil
-    onClose()
+    onRequest(note.request)
   }
 
   deinit {

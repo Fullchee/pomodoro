@@ -55,7 +55,8 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
       self?.link.send(.report(.selfTestFailed(failures.map(\.description))))
     }
     warningPanel.onStoppingPoint = { [weak self] in self?.link.send(.done) }
-    setUpStandupPanel()
+    standup.onRequest = { [weak self] request in self?.link.send(request) }
+    standup.registerHotKey()
     // An OS update always restarts the Mac and so relaunches the app, so this also covers "after an OS update".
     lock.selfTest.run()
     calendar.start()

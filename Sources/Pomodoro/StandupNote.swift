@@ -28,6 +28,10 @@ internal final class StandupNote: NSObject, NSTextViewDelegate {
 
   internal let textView = LockTextView(frame: NSRect(x: 0, y: 0, width: width, height: height))
   internal private(set) lazy var view = makeView()
+
+  /// Sends the note's plain text to the Journal.
+  internal var request: DaemonRequest { .standupNote(textView.string) }
+
   private let file: URL
   private let log = Logger(subsystem: "local.pomodoro", category: "standup")
   private let status = NSTextField(labelWithString: "")
