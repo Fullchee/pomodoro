@@ -10,7 +10,7 @@ extension AppController {
   /// Fills the Day timeline; `breakLeft` is nil on the start lock, which has no next section to stripe.
   internal func showToday(breakLeft: Duration?) {
     let breakEndsAt = breakLeft.map { Date().addingTimeInterval(Double($0.components.seconds)) }
-    lock.day.upcoming = breakEndsAt.flatMap { end in status.flatMap { .init(after: $0, breakEndsAt: end) } }
+    lock.day.upcoming = breakEndsAt.flatMap { end in daemonView.status.flatMap { .init(after: $0, breakEndsAt: end) } }
     guard todayAskedAt.map({ clock.now - $0 >= Self.todayRefresh }) ?? true else {
       return
     }

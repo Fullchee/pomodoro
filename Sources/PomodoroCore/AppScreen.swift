@@ -1,6 +1,6 @@
 /// What the app shows for the last polled status: the menu bar, the Intention badge, and the lock, warning or nothing.
 ///
-/// The app counts down between polls, so it passes the time `elapsed` since the status was read.
+/// `DaemonView` makes one for any instant, counting down between polls.
 public struct AppScreen: Equatable, Sendable {
   /// What covers the screens.
   public enum Content: Equatable, Sendable {
@@ -37,7 +37,7 @@ public struct AppScreen: Equatable, Sendable {
   /// `daemonUnreachable` lifts a Break held past its time, since the daemon can't take the Intention that ends it.
   ///
   /// `extendPending` hides the extension, since a poll answered before it still shows the old Break.
-  public init(status: Status?, elapsed: Duration, daemonUnreachable: Bool, extendPending: Bool) {
+  internal init(status: Status?, elapsed: Duration, daemonUnreachable: Bool, extendPending: Bool) {
     let remaining = status?.remaining(after: elapsed)
     let holdsForIntention =
       !daemonUnreachable && remaining.map { status?.holdsForIntention(remaining: $0) == true } == true

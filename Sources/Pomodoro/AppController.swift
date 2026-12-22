@@ -13,10 +13,8 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
   internal let clock = MachContinuousClock()
   internal let log = Logger(subsystem: "local.pomodoro", category: "app")
   internal let daemon = DaemonClient(transport: XPCTransport.daemon())
-  internal private(set) var status: Status?
-  internal private(set) var polledAt = MonotonicInstant(nanoseconds: 0)
+  internal var daemonView = DaemonView()
   private var polling = false
-  internal private(set) var daemonError: DaemonError?
   private var warnings = WarningTracker()
   private let calendar = LocalCalendar()
   private let jira = TaskSource.jira()
@@ -29,25 +27,6 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
   internal private(set) var selfTestFailures: [SelfTestFailure] = []
   /// When the lock last asked for today's sections; a lift clears it, so the next lock asks at once.
   internal var todayAskedAt: MonotonicInstant?
-  /// A poll answered before the extension still shows the old break, so a second click would spend another one.
-  internal var extendPending = false
-
-  internal var screen: AppScreen {
-    AppScreen(
-      status: status,
-      elapsed: clock.now - polledAt,
-      daemonUnreachable: daemonUnreachable,
-      extendPending: extendPending
-    )
-  }
-
-  /// A refused request leaves the daemon reachable; only an unreachable one can't take the intention.
-  private var daemonUnreachable: Bool {
-    guard case .unreachable = daemonError else {
-      return false
-    }
-    return true
-  }
 
   internal func applicationDidFinishLaunching(_: Notification) {
     let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
@@ -59,7 +38,7 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
 
     lock.onEscape = { [weak self] reason in
       // Only a break is enforced; the lock that asks for an intention before auto-start is not.
-      guard self?.status?.phase == .onBreak else {
+      guard self?.daemonView.status?.phase == .onBreak else {
         return
       }
       self?.log.warning("tamper 6, lock escaped: \(reason, privacy: .public)")
@@ -97,7 +76,7 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
   ///
   /// Outside a break, logout and restart must still work.
   internal func applicationShouldTerminate(_: NSApplication) -> NSApplication.TerminateReply {
-    status?.phase == .onBreak ? .terminateCancel : .terminateNow
+    daemonView.status?.phase == .onBreak ? .terminateCancel : .terminateNow
   }
 
   /// The poll is `attachApp`, so a daemon restart re-learns which connection is the lock app.
@@ -139,25 +118,13 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
     }
   }
 
-  /// Keeps the last status when the daemon is unreachable, so the lock stays up until the break's own end.
-  internal func apply(_ response: DaemonResponse) {
-    switch response {
-    case .status(let fresh):
-      status = fresh
-      polledAt = clock.now
-      daemonError = nil
-
-    case .failure(let error):
-      daemonError = error
-
-    case .ok, .settings, .context, .today:
-      return
-    }
+  private func apply(_ response: DaemonResponse) {
+    daemonView.apply(response, at: clock.now)
     render()
   }
 
   internal func render() {
-    let shown = screen
+    let shown = daemonView.screen(at: clock.now)
     statusItem?.button?.title = shown.menuTitle
     statusItem?.button?.image = MenuGlyphImage.image(for: shown.glyph)
     badge.show(shown.badge?.text, link: shown.badge.flatMap { ticketLink($0.label) })
