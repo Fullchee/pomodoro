@@ -17,6 +17,15 @@ internal struct TakeoverTests {
   }
 
   @Test
+  internal func aTakeoverKeepsTheRunningRules() throws {
+    var timeline = try working(minutes: 20, autoStarted: true)
+    var changed = Rules()
+    changed.warningMinutes = 7
+    _ = try timeline.start(.single(label: "Plan", minutes: 20), at: at(1), rules: changed)
+    #expect(timeline.rules == Rules())
+  }
+
+  @Test
   internal func theWindowCloses() throws {
     var timeline = try working(minutes: 20, autoStarted: true)
     #expect(timeline.canStartPlan(at: at(4.9)))

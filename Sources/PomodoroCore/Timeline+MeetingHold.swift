@@ -1,4 +1,4 @@
-/// The Meeting hold: one per Toronto Day, sharing CallHold and its cap with calls; and the countdown it caps.
+/// The Meeting hold: one per Toronto Day, sharing CallHold and its cap with calls; and what shows at an instant.
 extension Timeline {
   /// Whether a Held meeting on `day` can still hold a break.
   public func meetingHoldUnused(on day: String) -> Bool {
@@ -48,6 +48,20 @@ extension Timeline {
 
     case .onBreak(let rest):
       max(rest.endsAt - now, .zero)
+    }
+  }
+
+  /// true when a plan may replace the running section now.
+  public func canStartPlan(at now: MonotonicInstant) -> Bool {
+    switch state {
+    case .idle:
+      true
+
+    case .working(let active):
+      active.canBeReplaced(at: now)
+
+    case .callHold, .onBreak:
+      false
     }
   }
 

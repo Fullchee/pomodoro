@@ -4,34 +4,42 @@ import Foundation
 ///
 /// Only `extend` adds time to a section or ends a break early; the daemon limits when it may run.
 public struct Timeline: Codable, Equatable, Sendable {
-  /// The settings the timeline runs by.
-  public let rules: Rules
+  /// The settings the timeline runs by, fixed from one start to the next.
+  public private(set) var rules: Rules
   /// What the timeline is doing now.
   public private(set) var state: TimelineState = .idle
   /// An intention set after a plan's last section or while idle; auto-start waits for it and uses it as the label.
   public private(set) var pendingIntention: String?
   /// The Toronto Day whose one Meeting hold is used, saved so a daemon restart can't give a second one.
-  public private(set) var meetingHoldDay: String?
+  internal private(set) var meetingHoldDay: String?
 
-  /// Creates an idle timeline with the given settings, waiting intention and used Meeting hold.
-  public init(rules: Rules = Rules(), pendingIntention: String? = nil, meetingHoldDay: String? = nil) {
+  /// Creates an idle timeline with the given settings.
+  public init(rules: Rules = Rules()) {
     self.rules = rules
-    self.pendingIntention = pendingIntention
-    self.meetingHoldDay = meetingHoldDay
+  }
+
+  /// The timeline to go on with after a reboot: idle, with the current settings.
+  ///
+  /// Monotonic instants reset at boot, so only the used Meeting hold, a Toronto Day, outlives it.
+  public func afterReboot(rules: Rules) -> Self {
+    var timeline = Self(rules: rules)
+    timeline.meetingHoldDay = meetingHoldDay
+    return timeline
   }
 
   /// Starts a plan when idle, or in place of an auto-started section still in its takeover window.
   ///
   /// A takeover counts from the auto-start, so it never gives a section more time than starting then would.
+  /// `rules` are the current settings: an idle timeline adopts them, and a takeover keeps the running ones.
   /// Refusals come in order: not idle, then the fixed rules, then `maxMinutes`, today's Storm or Rain cap.
   public mutating func start(
-    _ plan: Plan, at now: MonotonicInstant, autoStarted: Bool = false, maxMinutes: Int? = nil
+    _ plan: Plan, at now: MonotonicInstant, rules: Rules? = nil, autoStarted: Bool = false, maxMinutes: Int? = nil
   ) throws(TimelineError) -> [TimelineEvent] {
     var events: [TimelineEvent] = []
     var startAt = now
     switch state {
     case .idle:
-      break
+      if let rules { self.rules = rules }
 
     case .working(let active) where active.canBeReplaced(at: now):
       startAt = active.startedAt
@@ -103,20 +111,6 @@ public struct Timeline: Codable, Equatable, Sendable {
     rest.endsAt = max(rest.endsAt, now) + .minutes(Rules.breakExtensionMinutes)
     state = .onBreak(rest)
     return [.breakExtended(minutes: Rules.breakExtensionMinutes, at: now)]
-  }
-
-  /// true when a plan may replace the running section now.
-  public func canStartPlan(at now: MonotonicInstant) -> Bool {
-    switch state {
-    case .idle:
-      true
-
-    case .working(let active):
-      active.canBeReplaced(at: now)
-
-    case .callHold, .onBreak:
-      false
-    }
   }
 
   /// `pomo done`: ends the section and starts its break now.

@@ -95,8 +95,7 @@ internal struct FileDaemonStore: Sendable {
         // Sleep while the daemon was down still counts, so catch-up starts from the saved total.
         state.totalSleep = .nanoseconds(saved.totalSleepNanoseconds)
       } else {
-        // The used Meeting hold is a Toronto Day, not a monotonic instant, so a reboot keeps it.
-        state.timeline = Timeline(rules: state.config.rules, meetingHoldDay: saved.timeline.meetingHoldDay)
+        state.timeline = saved.timeline.afterReboot(rules: state.config.rules)
         state.earlierBoot = saved.timeline
       }
     } catch {

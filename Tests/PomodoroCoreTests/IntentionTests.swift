@@ -96,7 +96,8 @@ internal struct IntentionTests {
 
   @Test
   internal func aLabelledManualStartKeepsItsLabel() throws {
-    var timeline = Timeline(pendingIntention: "Inbox zero")
+    var timeline = Timeline()
+    _ = try timeline.setIntention("Inbox zero", at: at(0))
     _ = try timeline.start(.single(label: "Taxes"), at: at(0))
     #expect(Status(timeline, at: at(0)).section?.label == "Taxes")
   }
@@ -168,7 +169,8 @@ internal struct IntentionTests {
 
   @Test
   internal func aSavedTimelineKeepsItsPendingIntention() throws {
-    let timeline = Timeline(pendingIntention: "Inbox zero")
+    var timeline = Timeline()
+    _ = try timeline.setIntention("Inbox zero", at: at(0))
     let decoded = try JSONDecoder().decode(Timeline.self, from: JSONEncoder().encode(timeline))
     #expect(decoded.pendingIntention == "Inbox zero")
   }

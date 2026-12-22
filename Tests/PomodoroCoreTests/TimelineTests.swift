@@ -60,6 +60,16 @@ internal struct TimelineTests {
   }
 
   @Test
+  internal func aSettingsChangeAppliesFromTheNextStart() throws {
+    var timeline = Timeline()
+    _ = try timeline.setIntention("Next", at: instant(minutes: 0))
+    var changed = Rules()
+    changed.warningMinutes = 7
+    _ = try timeline.start(kTwoSections, at: instant(minutes: 0), rules: changed)
+    #expect(timeline.phase(at: instant(minutes: 14)) == .warning)
+  }
+
+  @Test
   internal func sectionRunningOutStartsAMissedBreak() throws {
     var timeline = try startedTimeline()
     let events = timeline.catchUp(MacReading(now: instant(minutes: 20)))

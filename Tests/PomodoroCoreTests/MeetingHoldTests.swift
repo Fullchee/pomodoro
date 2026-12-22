@@ -136,6 +136,34 @@ internal struct MeetingHoldTests {
   }
 
   @Test
+  internal func aSettingsChangeKeepsTheUsedHold() throws {
+    var timeline = try working()
+    _ = timeline.catchUp(MacReading(now: at(20), heldMeetingDay: kToday))
+    _ = timeline.catchUp(MacReading(now: at(30)))
+    _ = try timeline.setIntention("Next", at: at(40))
+    var changed = Rules()
+    changed.callDelayCapMinutes = 90
+    _ = try timeline.start(.single(label: "Write", minutes: 20), at: at(40), rules: changed)
+    #expect(timeline.rules == changed)
+    #expect(!timeline.meetingHoldUnused(on: kToday))
+  }
+
+  @Test
+  internal func aRebootKeepsOnlyTheUsedHold() throws {
+    var timeline = try usedTodaysHold()
+    _ = timeline.catchUp(MacReading(now: at(60)))
+    _ = try timeline.setIntention("Next", at: at(70))
+    var changed = Rules()
+    changed.callDelayCapMinutes = 90
+    let rebooted = timeline.afterReboot(rules: changed)
+    #expect(rebooted.rules == changed)
+    #expect(rebooted.state == .idle)
+    #expect(rebooted.pendingIntention == nil)
+    #expect(!rebooted.meetingHoldUnused(on: kToday))
+    #expect(rebooted.meetingHoldUnused(on: kTomorrow))
+  }
+
+  @Test
   internal func aTimelineSavedBeforeMeetingHoldsStillLoads() throws {
     var timeline = try working()
     _ = timeline.catchUp(MacReading(now: at(20), inCall: true))

@@ -11,6 +11,7 @@ internal func temporaryDirectory() throws -> URL {
 
 internal struct DaemonStoreTests {
   private static let boot = "boot-1"
+  private static let meetingDay = "2027-01-15"
 
   private let directory: URL
   private let log = LogRecorder()
@@ -66,7 +67,9 @@ internal struct DaemonStoreTests {
     let first = try savedState()
     let restored = store(boot: "boot-2").restore(clockSleep: .seconds(3))
     #expect(restored.earlierBoot == first.timeline)
-    #expect(restored.timeline == Timeline(rules: first.config.rules, meetingHoldDay: first.timeline.meetingHoldDay))
+    #expect(restored.timeline.state == .idle)
+    #expect(restored.timeline.rules == first.config.rules)
+    #expect(!restored.timeline.meetingHoldUnused(on: Self.meetingDay))
     #expect(restored.totalSleep == .seconds(3))
     // A crash before the hand-over is saved must hand it over again.
     #expect(store(boot: "boot-2").restore(clockSleep: .seconds(3)) == restored)
@@ -207,8 +210,10 @@ internal struct DaemonStoreTests {
     state.config.password = PasswordHash(password: "pw", iterations: 1_000)
     state.config.alerts = kAlerts
     state.config.journal = kJournalConfig
-    state.timeline = Timeline(rules: state.config.rules, meetingHoldDay: "2027-01-15")
-    _ = try state.timeline.start(.single(label: "Draft", minutes: 20), at: MonotonicInstant(nanoseconds: 9))
+    state.timeline = Timeline(rules: state.config.rules)
+    let start = MonotonicInstant(nanoseconds: 9)
+    _ = try state.timeline.start(.single(label: "Draft", minutes: 20), at: start)
+    _ = state.timeline.catchUp(MacReading(now: start + .seconds(20 * 60), heldMeetingDay: Self.meetingDay))
     state.journal.log("break", detail: "5 min", at: Date(timeIntervalSince1970: 1_800_000_000))
     store().save(from: SavedState(), to: state)
     return state
