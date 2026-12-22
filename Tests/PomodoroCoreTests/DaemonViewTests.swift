@@ -7,6 +7,11 @@ private let kOnBreakMinute = 21.0
 
 private let kExtensionsLeft = 2
 
+private let kStart = MenuItem("Start…", .start)
+private let kSetNextIntention = MenuItem("Set intention for the next session…", .setIntention(seed: ""))
+private let kOnBreak = MenuItem("On break")
+private let kExtend = MenuItem("Add 30 min (2 left today)", .extend)
+
 /// The Break after "Draft", four minutes before its end, with an Extension on offer.
 private func breakStatus() throws -> Status {
   var onBreak = try draftPlanStatus(at: kOnBreakMinute)
@@ -28,10 +33,13 @@ internal struct DaemonViewTests {
     var daemonView = heard(try breakStatus())
     daemonView.apply(kUnreachable, at: at(1))
     #expect(daemonView.screen(at: at(3)).lock?.lines == ["Break: 5 min, after 20 min of work", "1m", "Draft"])
+    #expect(daemonView.screen(at: at(3)).enforcesBreak)
     let ended = daemonView.screen(at: at(4))
     #expect(ended.content == .clear)
     #expect(ended.menuTitle.isEmpty)
     #expect(ended.glyph == .open)
+    #expect(!ended.enforcesBreak)
+    #expect(ended.menuItems == [kStart, kSetNextIntention])
   }
 
   @Test
@@ -40,6 +48,7 @@ internal struct DaemonViewTests {
     daemonView.apply(kUnreachable, at: at(1))
     daemonView.apply(.failure(.emptyIntention), at: at(2))
     #expect(daemonView.screen(at: at(5)).lock?.lines.last == "Set your intention to end the break")
+    #expect(daemonView.screen(at: at(5)).enforcesBreak)
     #expect(daemonView.error == .emptyIntention)
   }
 
@@ -51,7 +60,7 @@ internal struct DaemonViewTests {
     #expect(daemonView.error == nil)
     #expect(daemonView.screen(at: at(19)).lock?.lines.last == "Set your intention to end the break")
     daemonView.apply(.status(try draftPlanStatus(at: 5)), at: at(20))
-    #expect(daemonView.remaining(at: at(22)) == .seconds(780))
+    #expect(daemonView.screen(at: at(22)).menuTitle == "13m")
   }
 
   @Test
@@ -70,7 +79,7 @@ internal struct DaemonViewTests {
     daemonView.apply(kUnreachable, at: at(1))
     daemonView.apply(answer, at: at(2))
     #expect(daemonView.error == .unreachable("no reply"))
-    #expect(daemonView.remaining(at: at(3)) == .seconds(60))
+    #expect(daemonView.screen(at: at(3)).lock?.breakLeft == .seconds(60))
   }
 
   @Test
@@ -83,14 +92,14 @@ internal struct DaemonViewTests {
     #expect(!second)
     // This poll was answered before the extension, so it still shows the old Break.
     daemonView.apply(.status(onBreak), at: at(1))
-    #expect(daemonView.screen(at: at(1)).extendTitle == nil)
+    #expect(daemonView.screen(at: at(1)).menuItems == [kOnBreak])
     #expect(daemonView.screen(at: at(1)).lock?.extendTitle == nil)
     let afterTheOldPoll = daemonView.beginExtension()
     #expect(!afterTheOldPoll)
 
     daemonView.endExtension(.failure(.noExtensionsLeft), at: at(2))
     #expect(daemonView.error == .noExtensionsLeft)
-    #expect(daemonView.screen(at: at(2)).extendTitle == "Add 30 min (2 left today)")
+    #expect(daemonView.screen(at: at(2)).menuItems == [kOnBreak, kExtend])
     let afterTheAnswer = daemonView.beginExtension()
     #expect(afterTheAnswer)
   }

@@ -82,7 +82,9 @@ internal struct DaemonDayTests {
     _ = await daemon.cli(.plan(plan))
     daemon.fakeClock.advance(by: .seconds(600))
     let status = try #require(await daemon.poll(.quiet))
-    let upcoming = DayLayout.Upcoming(after: status, breakEndsAt: minutes(15))
+    var daemonView = DaemonView()
+    daemonView.apply(.status(status), at: daemon.fakeClock.now)
+    let upcoming = daemonView.upcoming(breakEndsAt: minutes(15))
     #expect(upcoming == DayLayout.Upcoming(label: "Test", task: "Ship", start: minutes(15), minutes: 25))
   }
 }

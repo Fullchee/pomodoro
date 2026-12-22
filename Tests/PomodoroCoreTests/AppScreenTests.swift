@@ -17,7 +17,7 @@ internal struct AppScreenTests {
     #expect(shown.menuTitle.isEmpty)
     #expect(shown.glyph == .open)
     #expect(shown.badge == nil)
-    #expect(shown.extendTitle == nil)
+    #expect(!shown.enforcesBreak)
   }
 
   @Test
@@ -70,7 +70,6 @@ internal struct AppScreenTests {
     var onBreak = try draftPlanStatus(at: 21)
     onBreak.canExtend = true
     onBreak.extensionsLeft = 2
-    #expect(screen(onBreak).extendTitle == "Add 30 min (2 left today)")
     #expect(screen(onBreak).lock?.extendTitle == "Add 30 min (2 left today)")
   }
 

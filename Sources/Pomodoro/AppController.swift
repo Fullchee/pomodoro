@@ -27,6 +27,8 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
   internal private(set) var selfTestFailures: [SelfTestFailure] = []
   /// When the lock last asked for today's sections; a lift clears it, so the next lock asks at once.
   internal var todayAskedAt: MonotonicInstant?
+  /// Whether a Break holds the user now; the Start lock doesn't.
+  internal var enforcesBreak: Bool { daemonView.screen(at: clock.now).enforcesBreak }
 
   internal func applicationDidFinishLaunching(_: Notification) {
     let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
@@ -38,7 +40,7 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
 
     lock.onEscape = { [weak self] reason in
       // Only a break is enforced; the lock that asks for an intention before auto-start is not.
-      guard self?.daemonView.status?.phase == .onBreak else {
+      guard self?.enforcesBreak == true else {
         return
       }
       self?.log.warning("tamper 6, lock escaped: \(reason, privacy: .public)")
@@ -76,7 +78,7 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
   ///
   /// Outside a break, logout and restart must still work.
   internal func applicationShouldTerminate(_: NSApplication) -> NSApplication.TerminateReply {
-    daemonView.status?.phase == .onBreak ? .terminateCancel : .terminateNow
+    enforcesBreak ? .terminateCancel : .terminateNow
   }
 
   /// The poll is `attachApp`, so a daemon restart re-learns which connection is the lock app.

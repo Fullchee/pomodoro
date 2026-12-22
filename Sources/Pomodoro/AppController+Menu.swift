@@ -7,18 +7,11 @@ private let kLabelFieldWidth: CGFloat = 260
 extension AppController {
   internal func menuNeedsUpdate(_ menu: NSMenu) {
     menu.removeAllItems()
-    let status = daemonView.status
     if let error = daemonView.error {
       menu.addItem(disabled(error.description))
     }
-    if let line = status.flatMap({ Display.calendarLine($0.calendar) }) {
-      menu.addItem(disabled(line))
-    }
-    // Idle, or an auto-started section a plan may still replace.
-    if status?.canStartPlan ?? true { menu.addItem(item("Start…", #selector(start))) }
-    addPhaseItems(to: menu)
-    if let extendTitle = daemonView.screen(at: clock.now).extendTitle {
-      menu.addItem(item(extendTitle, #selector(extend)))
+    for item in daemonView.screen(at: clock.now).menuItems {
+      menu.addItem(menuItem(for: item))
     }
     menu.addItem(.separator())
     for failure in selfTestFailures {
@@ -31,30 +24,24 @@ extension AppController {
     menu.addItem(item("Check lock", #selector(checkLock)))
   }
 
-  private func addPhaseItems(to menu: NSMenu) {
-    let status = daemonView.status
-    let remaining = daemonView.remaining(at: clock.now)
-    switch status?.phase {
-    case nil, .idle:
-      menu.addItem(item("Set intention for the next session…", #selector(setIntention)))
+  private func menuItem(for shown: MenuItem) -> NSMenuItem {
+    switch shown.action {
+    case .done:
+      return item(shown.title, #selector(done))
 
-    case .working, .warning:
-      if let section = status?.section, let left = remaining {
-        menu.addItem(disabled("\(section.label): \(Display.clock(left)) left"))
-      }
-      menu.addItem(item("Change intention…", #selector(setIntention)))
-      menu.addItem(item("Done, start break now", #selector(done)))
+    case .extend:
+      return item(shown.title, #selector(extend))
 
-    case .callHold, .meetingHold:
-      if let left = remaining {
-        let held = status?.phase == .meetingHold ? "In a Held meeting" : "In a call"
-        menu.addItem(disabled("\(held): the break starts when it ends, or in \(Display.clock(left))"))
-      }
-      menu.addItem(item("Change intention…", #selector(setIntention)))
-      menu.addItem(item("Done, start break now", #selector(done)))
+    case .setIntention(let seed):
+      let asking = item(shown.title, #selector(setIntention(_:)))
+      asking.representedObject = seed
+      return asking
 
-    case .onBreak:
-      menu.addItem(disabled("On break"))
+    case .start:
+      return item(shown.title, #selector(start))
+
+    case nil:
+      return disabled(shown.title)
     }
   }
 
@@ -76,10 +63,9 @@ extension AppController {
 
   /// Working, it renames the running section; idle, it labels the next one.
   @objc
-  private func setIntention() {
-    let status = daemonView.status
-    let current = status?.phase == .idle ? "" : status?.section?.label ?? ""
-    guard let intention = askForText("What's your intention for this session?", button: "Set", text: current) else {
+  private func setIntention(_ sender: NSMenuItem) {
+    let seed = sender.representedObject as? String ?? ""
+    guard let intention = askForText("What's your intention for this session?", button: "Set", text: seed) else {
       return
     }
     send(.setIntention(intention))
@@ -95,14 +81,15 @@ extension AppController {
     Task {
       let response = await daemon.send(.extend)
       daemonView.endExtension(response, at: clock.now)
+      // Before the alert, so a lock that just ended doesn't cover it.
+      render()
       if case .failure(let error) = response {
-        if daemonView.status?.phase == .onBreak {
+        if enforcesBreak {
           log.error("extend refused on the lock: \(error.description, privacy: .public)")
         } else {
           showRefusal(error)
         }
       }
-      render()
     }
   }
 

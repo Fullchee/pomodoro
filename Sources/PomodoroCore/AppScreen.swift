@@ -1,4 +1,4 @@
-/// What the app shows for the last polled status: the menu bar, the Intention badge, and the lock, warning or nothing.
+/// What the app shows for the last polled status: the menu bar and its menu, the badge, and what covers the screens.
 ///
 /// `DaemonView` makes one for any instant, counting down between polls.
 public struct AppScreen: Equatable, Sendable {
@@ -23,8 +23,10 @@ public struct AppScreen: Equatable, Sendable {
   public let glyph: MenuGlyph
   /// The running Work session's minutes left and label, or nil when none runs.
   public let badge: Badge?
-  /// The "Add 30 min" title, or nil when the daemon would refuse `extend` or one is already on its way.
-  public let extendTitle: String?
+  /// The menu's lines about the timer, top to bottom.
+  public let menuItems: [MenuItem]
+  /// Whether a Break holds the user now, so quitting is refused and an escape from the lock is reported.
+  public let enforcesBreak: Bool
 
   /// The lock to show, or nil when none covers the screens.
   public var lock: LockScreen? {
@@ -46,8 +48,11 @@ public struct AppScreen: Equatable, Sendable {
     menuTitle = Self.menuTitle(phase: phase, remaining: phase == .idle ? nil : remaining)
     glyph = MenuGlyph(phase: phase)
     badge = Self.badge(phase: phase, label: label, remaining: remaining)
-    extendTitle =
-      extendPending || status?.canExtend != true ? nil : status.map { Self.extendTitle(left: $0.extensionsLeft) }
+    enforcesBreak = phase == .onBreak
+    let extendTitle =
+      extendPending || phase == .idle || status?.canExtend != true
+      ? nil : status.map { Self.extendTitle(left: $0.extensionsLeft) }
+    menuItems = Self.menuItems(phase: phase, status: status, remaining: remaining, extendTitle: extendTitle)
 
     switch (phase, status, status?.section, remaining) {
     case (.onBreak, let status?, let section?, let remaining?):

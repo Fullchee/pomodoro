@@ -23,7 +23,7 @@ public struct DayLayout: Equatable, Sendable {
     }
 
     /// The plan's section after the break, starting when the break ends; nil off a break or after a plan's last one.
-    public init?(after status: Status, breakEndsAt: Date) {
+    internal init?(after status: Status, breakEndsAt: Date) {
       guard status.phase == .onBreak, let next = status.nextLabel, let length = status.nextMinutes,
         let section = status.section
       else { return nil }

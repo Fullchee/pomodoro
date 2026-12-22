@@ -1,11 +1,12 @@
+public import Foundation
+
 /// What the app last heard from the daemon, and the `AppScreen` it gives at any instant.
 ///
 /// Give it every answer; it keeps the last status through a failure, so a Break stays locked until its own end.
 public struct DaemonView: Sendable {
-  /// The last status the daemon gave, or nil before the first.
-  public private(set) var status: Status?
   /// Why the last request failed, or nil once a newer status arrives.
   public private(set) var error: DaemonError?
+  private var status: Status?
   private var statusReadAt = MonotonicInstant(nanoseconds: 0)
   private var extensionPending = false
 
@@ -55,9 +56,9 @@ public struct DaemonView: Sendable {
     apply(response, at: now)
   }
 
-  /// Time left in the Work session or Break, or nil when idle.
-  public func remaining(at now: MonotonicInstant) -> Duration? {
-    status?.remaining(after: now - statusReadAt)
+  /// The plan's next Work session for the Day timeline, or nil off a Break or after a plan's last one.
+  public func upcoming(breakEndsAt: Date) -> DayLayout.Upcoming? {
+    status.flatMap { DayLayout.Upcoming(after: $0, breakEndsAt: breakEndsAt) }
   }
 
   /// What the app shows at `now`, counting down from the last status.

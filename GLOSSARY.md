@@ -57,7 +57,7 @@ One round of sending what this Mac owes the Journal, in order, then reading the 
 _Avoid_: Sync, flush
 
 **Daemon view**:
-What the app last heard from the daemon: its last status, the failure since, and an **Extension** still waiting for its answer. Everything the app shows comes from it, so a **Break** stays locked until its own end when the daemon is unreachable.
+What the app last heard from the daemon: its last status, the failure since, and an **Extension** still waiting for its answer. Everything the app shows comes from it, so a **Break** stays locked until its own end when the daemon is unreachable. From then on the app is idle everywhere: the lock lifts, the menu offers a start, and quitting works.
 _Avoid_: Poll result, app state
 
 **Alert queue**:
