@@ -26,6 +26,9 @@ public struct ActivityLog: Sendable {
     case .deliveryFailed(let detail):
       "Alert not delivered: \(detail)."
 
+    case .journalFailed(let detail):
+      "Journal call failed: \(detail)."
+
     case .journalRefused(let detail):
       "Journal refused: \(detail)."
 

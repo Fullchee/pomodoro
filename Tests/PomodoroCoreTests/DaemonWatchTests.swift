@@ -63,6 +63,7 @@ internal struct DaemonWatchTests {
     http.answer(500)
     let daemon = try await alerting(http: http)
     http.answer(200)
+    #expect(daemon.log.failedCalls == [.deliveryFailed("POST ntfy.sh answered 500")])
     await daemon.service.deliver()
     #expect(pushes(http) == ["Pomodoro alerts on", "Pomodoro alerts on"])
     await daemon.service.deliver()

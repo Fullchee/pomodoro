@@ -9,30 +9,26 @@ extension DaemonService {
     var results: [(delivery: Delivery, sent: Bool)] = []
     for delivery in pending {
       guard let request = delivery.request(config) else { continue }
-      results.append((delivery, sent: await send(request)))
+      let failure = await fetch(request).failure
+      if let failure { log(.deliveryFailed(failure)) }
+      results.append((delivery, sent: failure == nil))
     }
     mutate { state, moment in
       for blocked in state.alerts.finished(results, online: host.online) { tamper(blocked, at: moment, in: &state) }
     }
   }
 
-  private func send(_ request: URLRequest) async -> Bool {
-    await fetch(request)?.succeeded ?? false
-  }
-
-  /// nil when the request never got an answer.
+  /// The answer, nil when there was none, and why the request failed, nil when it succeeded.
   ///
-  /// Logs every failure.
-  private func fetch(_ request: URLRequest) async -> HTTPResponse? {
+  /// Logs nothing: only the caller knows what a failure means.
+  private func fetch(_ request: URLRequest) async -> (response: HTTPResponse?, failure: String?) {
     // The path holds the ntfy topic and the healthchecks UUID, which are secrets.
     let target = "\(request.httpMethod ?? "GET") \(request.url?.host() ?? "?")"
     do {
       let response = try await http.send(request)
-      if !response.succeeded { log(.deliveryFailed("\(target) answered \(response.status)")) }
-      return response
+      return (response, response.succeeded ? nil : "\(target) answered \(response.status)")
     } catch {
-      log(.deliveryFailed("\(target): \(error.localizedDescription)"))
-      return nil
+      return (nil, "\(target): \(error.localizedDescription)")
     }
   }
 
@@ -50,18 +46,16 @@ extension DaemonService {
       return
     }
     for call in pass.calls {
-      let response = await fetch(call.request(pass.config))
+      let (response, failure) = await fetch(call.request(pass.config))
       let step = mutate { state, moment in
         state.journalPass.finished(call, response, at: moment.now, queue: &state.saved.journal)
       }
-      switch step {
-      case .next:
-        break
-
-      case .refused:
+      if step == .refused {
         log(.journalRefused("\(call) refused with 400"))
-
-      case .backOff:
+      } else if let failure {
+        log(.journalFailed(failure))
+      }
+      if step == .backOff {
         return
       }
     }

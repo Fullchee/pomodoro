@@ -49,16 +49,17 @@ internal struct DaemonDayTests {
     #expect(daemon.http.requests(to: kDayPath).isEmpty)
   }
 
-  @Test
-  internal func aMissingDayEndpointNeverHoldsBackUploads() async throws {
+  @Test(arguments: [400, 404])
+  internal func aFailedDayReadNeverHoldsBackUploads(status: Int) async throws {
     let daemon = try await syncing()
-    daemon.http.route(kDayPath, status: 404, body: "")
+    daemon.http.route(kDayPath, status: status, body: "")
     await onBreak(daemon)
     await daemon.service.deliver()
     _ = await daemon.app(.standupNote("Shipped"))
     await daemon.service.deliver()
     #expect(try noteDetails(daemon) == ["Shipped"])
     #expect(await today(daemon) == ["Code"])
+    #expect(daemon.log.failedCalls == [.journalFailed("GET journal.example.dev answered \(status)")])
   }
 
   @Test

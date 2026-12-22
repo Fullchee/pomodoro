@@ -44,6 +44,8 @@ internal struct DaemonJournalSyncTests {
     await daemon.service.deliver()
     #expect(daemon.http.requests.count == 1)
     #expect(daemon.saved.journal.claims.count == 1)
+    let reason = URLError(.notConnectedToInternet).localizedDescription
+    #expect(daemon.log.failedCalls == [.journalFailed("POST journal.example.dev: \(reason)")])
 
     daemon.http.goOffline(false)
     daemon.fakeClock.advance(by: JournalPass.retry)
@@ -60,8 +62,7 @@ internal struct DaemonJournalSyncTests {
     await daemon.service.deliver()
     await daemon.service.deliver()
     #expect(daemon.http.requests(to: kNowPath).count == 1)
-    #expect(
-      daemon.log.all.contains { if case .deliveryFailed(let detail) = $0 { detail.contains("503") } else { false } })
+    #expect(daemon.log.failedCalls == [.journalFailed("POST journal.example.dev answered 503")])
   }
 
   @Test
@@ -73,7 +74,8 @@ internal struct DaemonJournalSyncTests {
     await daemon.service.deliver()
     await daemon.service.deliver()
     #expect(daemon.http.requests(to: kUploadPath).count == 1)
-    #expect(daemon.log.all.contains { if case .journalRefused = $0 { true } else { false } })
+    #expect(daemon.log.failedCalls.count == 1)
+    #expect(daemon.log.failedCalls.allSatisfy { if case .journalRefused = $0 { true } else { false } })
   }
 
   @Test

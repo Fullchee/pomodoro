@@ -158,7 +158,7 @@ The daemon syncs with the Journal Worker using the Macs' Access service token, f
 
 - **Offline**: everything queues in `/Library/Application Support/Pomodoro/journal.json` and retries every minute. Each item has a client id, so a retry never stores it twice.
 - **Shared timeline**: every claim gets 200 with the timeline. When the phone holds it, the Mac keeps its section as a plain log entry. An auto-started section claims only after its 5-minute takeover window.
-- **Logs**: failed and refused calls go to the unified log (subsystem `local.pomodoro`).
+- **Logs**: each failed or refused call is one line in the activity log.
 
 Setup:
 

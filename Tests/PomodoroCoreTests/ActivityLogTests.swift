@@ -27,6 +27,7 @@ internal struct ActivityLogTests {
 
   @Test(arguments: [
     (DaemonLogEntry.deliveryFailed("POST ntfy.sh: offline"), "Alert not delivered: POST ntfy.sh: offline."),
+    (.journalFailed("POST journal.example.dev: offline"), "Journal call failed: POST journal.example.dev: offline."),
     (.journalRefused("400"), "Journal refused: 400."),
     (.settingChanged(name: "warningMinutes", value: 3), "Setting warningMinutes = 3."),
     (.storeFailed("disk full"), "Store failed: disk full."),
