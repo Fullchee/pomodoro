@@ -47,7 +47,7 @@ extension DaemonService {
       (.required(password: password), { self.setMeetingPatterns(patterns, in: &$0) })
 
     default:
-      preconditionFailure("answer(_:in:) sends only settings requests here")
+      preconditionFailure("answer(_:at:in:) sends only settings requests here")
     }
   }
 

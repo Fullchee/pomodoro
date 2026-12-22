@@ -113,7 +113,7 @@ extension DaemonService {
       deleteSection(clientID: clientID, at: moment, in: &state)
 
     default:
-      preconditionFailure("answer(_:in:) sends only the lock's requests here")
+      preconditionFailure("answer(_:at:in:) sends only the lock's requests here")
     }
   }
 
