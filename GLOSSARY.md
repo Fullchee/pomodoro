@@ -40,6 +40,10 @@ _Avoid_: Admin password, PIN
 A rich-text box for what you did today, on the **Break** lock and in a floating window that Hyper-K (Control-Option-Shift-Command-K) opens mid-session. You copy it from the lock or the menu bar and paste it into the stand-up channel. It stays until you clear it. When a lock lifts or the window closes, a changed note goes to the Journal as a `standup-note` event.
 _Avoid_: Daily summary, journal
 
+**Front check**:
+What decides if losing the front of the screen is an escape from the lock, and if the lock takes the front back. Another app or a user switch on a **Break** is an escape. The macOS lock screen, a login window dialog and anything on the **Start lock** are not. The lock takes the front back from any app, but leaves it to the macOS lock screen until the screen unlocks.
+_Avoid_: Escape detector, focus check
+
 **Self-test**:
 A check that the lock would hold: every screen covered and the key tap on. It runs on an invisible lock for a second, or on the real one when a lock shows, and a lock that lifts mid-run is checked just before it goes. Every lock that starts also has its key tap checked. A failure stays in the menu until a run passes, whoever asked for it; a lock that starts with its tap on clears only the tap's failure.
 _Avoid_: Lock probe, health check

@@ -41,10 +41,6 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
     link.onRefusal = { error in showRefusal(error) }
     link.onLog = { [weak self] line in self?.log.error("\(line, privacy: .public)") }
     lock.onEscape = { [weak self] reason in
-      // Only a break is enforced; the lock that asks for an intention before auto-start is not.
-      guard self?.link.screen.enforcesBreak == true else {
-        return
-      }
       self?.log.warning("tamper 6, lock escaped: \(reason, privacy: .public)")
       self?.link.send(.report(.lockEscaped(reason: reason)))
     }

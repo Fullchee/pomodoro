@@ -25,7 +25,7 @@ public struct AppScreen: Equatable, Sendable {
   public let badge: Badge?
   /// The menu's lines about the timer, top to bottom.
   public let menuItems: [MenuItem]
-  /// Whether a Break holds the user now, so quitting is refused and an escape from the lock is reported.
+  /// Whether a Break holds the user now, so quitting is refused.
   public let enforcesBreak: Bool
 
   /// The lock to show, or nil when none covers the screens.

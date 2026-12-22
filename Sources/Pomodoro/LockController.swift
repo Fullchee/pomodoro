@@ -8,12 +8,12 @@ internal final class LockController: CheckedLock {
   private static let lineSpacing: CGFloat = 20
   private static let screenUnlockedNotification = Notification.Name("com.apple.screenIsUnlocked")
 
-  internal private(set) var isLocked = false
+  /// The lock that shows, or nil when none does.
+  private var shown: LockScreen?
   private var windows: [ShieldWindow] = []
   private var lineFields: [[NSTextField]] = []
   private var checkInRows: [NSStackView] = []
   private var lines: [String] = []
-  private var checkInShown = false
   private let tap = KeyTap()
   internal let picker = CheckInPicker()
   /// The review, extend and intention controls; the app sets their handlers.
@@ -26,6 +26,7 @@ internal final class LockController: CheckedLock {
   private var observers: [any NSObjectProtocol] = []
   internal private(set) lazy var selfTest = SelfTest(lock: self)
 
+  internal var isLocked: Bool { shown != nil }
   internal var screens: [CGRect] { NSScreen.screens.map(\.frame) }
   internal var shields: [CGRect] { windows.filter(\.isVisible).map(\.frame) }
   internal var tapEnabled: Bool { tap.isEnabled }
@@ -42,13 +43,20 @@ internal final class LockController: CheckedLock {
     day = LockDayTimeline(timeline)
     tickets = LockPickList(sources: sources, defaults: .standard)
     tickets.onPick = { [prompt] intention in prompt.choose(intention) }
-    observeEscapes()
+    observeFront()
   }
 
   /// Called every tick while a lock shows.
   internal func show(_ screen: LockScreen) {
-    lock(lines: screen.lines)
-    checkInShown = screen.checkInDue
+    let isStarting = !isLocked
+    shown = screen
+    update(lines: screen.lines)
+    agenda.refresh(now: Date())
+    if isStarting {
+      startLock()
+    } else {
+      checkFrontAtTick()
+    }
     for row in checkInRows {
       row.isHidden = !screen.checkInDue
     }
@@ -59,14 +67,7 @@ internal final class LockController: CheckedLock {
   }
 
   /// Activation is async, so the front check starts on the tick after the lock.
-  private func lock(lines: [String]) {
-    update(lines: lines)
-    agenda.refresh(now: Date())
-    guard !isLocked else {
-      checkFront()
-      return
-    }
-    isLocked = true
+  private func startLock() {
     standup.close()
     NSApp.setActivationPolicy(.regular)
     applyKiosk()
@@ -91,7 +92,7 @@ internal final class LockController: CheckedLock {
       return
     }
     selfTest.lockWillLift()
-    isLocked = false
+    shown = nil
     prompt.show(nil)
     tap.stop()
     removeShields()
@@ -110,10 +111,16 @@ internal final class LockController: CheckedLock {
   }
 
   /// Catches a lost front that no notification reported.
-  private func checkFront() {
+  private func checkFrontAtTick() {
     if !NSApp.isActive {
-      reclaimFront("app inactive at tick", from: NSWorkspace.shared.frontmostApplication?.bundleIdentifier)
+      checkFront(.inactiveAtTick(frontmost: NSWorkspace.shared.frontmostApplication?.bundleIdentifier))
     }
+  }
+
+  private func checkFront(_ event: FrontEvent) {
+    let check = FrontCheck(event, lock: shown, sessionLocked: ScreenLock.sessionIsLocked())
+    if let reason = check.escape { onEscape(reason) }
+    if check.takesFrontBack { takeFront() }
   }
 
   private func applyKiosk() {
@@ -121,20 +128,6 @@ internal final class LockController: CheckedLock {
       .hideDock, .hideMenuBar, .disableProcessSwitching, .disableForceQuit,
       .disableSessionTermination, .disableAppleMenu, .disableHideApplication,
     ]
-  }
-
-  /// The lock screen keeps the front while the session is locked; the unlock observer takes it back.
-  ///
-  /// A loginwindow dialog on an unlocked screen is no escape, but the front still comes back.
-  private func reclaimFront(_ reason: String, from frontmost: String?) {
-    let sessionLocked = ScreenLock.sessionIsLocked()
-    if !ScreenLock.tookFront(frontmost: frontmost, sessionLocked: sessionLocked) {
-      onEscape(reason)
-    }
-    guard !sessionLocked else {
-      return
-    }
-    takeFront()
   }
 
   private func takeFront() {
@@ -191,7 +184,7 @@ internal final class LockController: CheckedLock {
   private func addLines(to window: NSWindow, withPrompt: Bool) -> [NSTextField] {
     let fields = ShieldLines.makeFields()
     let checkIn = picker.makeRow()
-    checkIn.isHidden = !checkInShown
+    checkIn.isHidden = shown?.checkInDue != true
     checkInRows.append(checkIn)
     let prompts = withPrompt ? [prompt.reviewRow, prompt.intentionRow, prompt.extendRow, standup.note.view] : []
     let stack = NSStackView(views: fields + [checkIn] + prompts)
@@ -214,35 +207,26 @@ internal final class LockController: CheckedLock {
     return fields
   }
 
-  private func observeEscapes() {
+  private func observeFront() {
     let workspace = NSWorkspace.shared.notificationCenter
     observe(workspace, NSWorkspace.didActivateApplicationNotification) { note in
       let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
-      let name = app?.bundleIdentifier ?? "unknown app"
-      let pid = app?.processIdentifier
-      MainActor.assumeIsolated {
-        guard self.isLocked, pid != getpid() else {
-          return
-        }
-        self.reclaimFront("app activated: \(name)", from: app?.bundleIdentifier)
-      }
+      let event = FrontEvent.appActivated(
+        bundleID: app?.bundleIdentifier,
+        isPomodoro: app?.processIdentifier == getpid()
+      )
+      MainActor.assumeIsolated { self.checkFront(event) }
     }
     observe(workspace, NSWorkspace.sessionDidResignActiveNotification) { _ in
-      MainActor.assumeIsolated {
-        if self.isLocked { self.onEscape("session resigned: user switch or login window") }
-      }
+      MainActor.assumeIsolated { self.checkFront(.sessionResigned) }
     }
     observe(NotificationCenter.default, NSApplication.didResignActiveNotification) { _ in
       MainActor.assumeIsolated {
-        if self.isLocked {
-          self.reclaimFront("app resigned active", from: NSWorkspace.shared.frontmostApplication?.bundleIdentifier)
-        }
+        self.checkFront(.resignedActive(frontmost: NSWorkspace.shared.frontmostApplication?.bundleIdentifier))
       }
     }
     observe(DistributedNotificationCenter.default(), Self.screenUnlockedNotification) { _ in
-      MainActor.assumeIsolated {
-        if self.isLocked { self.takeFront() }
-      }
+      MainActor.assumeIsolated { self.checkFront(.screenUnlocked) }
     }
     observe(NotificationCenter.default, NSApplication.didChangeScreenParametersNotification) { _ in
       MainActor.assumeIsolated {
