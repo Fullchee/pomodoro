@@ -38,6 +38,9 @@ internal final class LockController: CheckedLock {
     // Escapes before the app sets a handler go unreported.
   }
 
+  /// Whether a Break holds the user at this moment, read at each front event.
+  internal var enforcesBreak: () -> Bool = { false }
+
   internal init(calendar: LocalCalendar, sources: [any PickSource], timeline: DayTimeline) {
     agenda = LockAgenda(calendar: calendar)
     day = LockDayTimeline(timeline)
@@ -118,7 +121,12 @@ internal final class LockController: CheckedLock {
   }
 
   private func checkFront(_ event: FrontEvent) {
-    let check = FrontCheck(event, lock: shown, sessionLocked: ScreenLock.sessionIsLocked())
+    let check = FrontCheck(
+      event,
+      lockShows: isLocked,
+      enforcesBreak: enforcesBreak(),
+      sessionLocked: ScreenLock.sessionIsLocked()
+    )
     if let reason = check.escape { onEscape(reason) }
     if check.takesFrontBack { takeFront() }
   }

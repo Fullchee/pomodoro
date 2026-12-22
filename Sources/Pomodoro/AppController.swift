@@ -40,6 +40,7 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
     link.onChange = { [weak self] in self?.render() }
     link.onRefusal = { error in showRefusal(error) }
     link.onLog = { [weak self] line in self?.log.error("\(line, privacy: .public)") }
+    lock.enforcesBreak = { [weak self] in self?.link.screen.enforcesBreak == true }
     lock.onEscape = { [weak self] reason in
       self?.log.warning("tamper 6, lock escaped: \(reason, privacy: .public)")
       self?.link.send(.report(.lockEscaped(reason: reason)))

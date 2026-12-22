@@ -10,16 +10,16 @@ public struct FrontCheck: Equatable, Sendable {
   /// Whether the lock must come to the front again.
   public let takesFrontBack: Bool
 
-  /// `lock` is the lock that shows, or nil for none; `sessionLocked` is whether the macOS lock screen is up.
-  public init(_ event: FrontEvent, lock: LockScreen?, sessionLocked: Bool) {
-    guard let lock else {
+  /// `enforcesBreak` is whether a Break holds the user at this moment.
+  ///
+  /// The lock can still show for one tick after its Break ends, and leaving it then is no escape.
+  public init(_ event: FrontEvent, lockShows: Bool, enforcesBreak: Bool, sessionLocked: Bool) {
+    guard lockShows else {
       self.init(escape: nil, takesFrontBack: false)
       return
     }
     let check = Self.whileLocked(event, sessionLocked: sessionLocked)
-    // Only a Break is enforced; the Start lock, which has no break time, is not.
-    let isEnforced = lock.breakLeft != nil
-    self.init(escape: isEnforced ? check.escape : nil, takesFrontBack: check.takesFrontBack)
+    self.init(escape: enforcesBreak ? check.escape : nil, takesFrontBack: check.takesFrontBack)
   }
 
   private init(escape: String?, takesFrontBack: Bool) {

@@ -10,7 +10,7 @@ internal struct FrontCheckTests {
     (.inactiveAtTick(frontmost: nil), "app inactive at tick"),
   ])
   internal func aFrontLostOnABreakIsAnEscapeAndIsTakenBack(event: FrontEvent, reason: String) {
-    let check = FrontCheck(event, lock: kBreakLock, sessionLocked: false)
+    let check = FrontCheck(event, lockShows: true, enforcesBreak: true, sessionLocked: false)
     #expect(check.escape == reason)
     #expect(check.takesFrontBack)
   }
@@ -21,7 +21,7 @@ internal struct FrontCheckTests {
     .inactiveAtTick(frontmost: "com.apple.Safari"),
   ])
   internal func theLockScreenKeepsTheFrontWithoutAnEscape(event: FrontEvent) {
-    let check = FrontCheck(event, lock: kBreakLock, sessionLocked: true)
+    let check = FrontCheck(event, lockShows: true, enforcesBreak: true, sessionLocked: true)
     #expect(check.escape == nil)
     #expect(!check.takesFrontBack)
   }
@@ -32,14 +32,14 @@ internal struct FrontCheckTests {
     .inactiveAtTick(frontmost: "com.apple.loginwindow"),
   ])
   internal func aLoginWindowDialogIsNoEscapeButLosesTheFront(event: FrontEvent) {
-    let check = FrontCheck(event, lock: kBreakLock, sessionLocked: false)
+    let check = FrontCheck(event, lockShows: true, enforcesBreak: true, sessionLocked: false)
     #expect(check.escape == nil)
     #expect(check.takesFrontBack)
   }
 
   @Test(arguments: [false, true])
   internal func aUserSwitchIsAnEscapeThatCannotTakeTheFrontBack(sessionLocked: Bool) {
-    let check = FrontCheck(.sessionResigned, lock: kBreakLock, sessionLocked: sessionLocked)
+    let check = FrontCheck(.sessionResigned, lockShows: true, enforcesBreak: true, sessionLocked: sessionLocked)
     #expect(check.escape == "session resigned: user switch or login window")
     #expect(!check.takesFrontBack)
   }
@@ -47,7 +47,7 @@ internal struct FrontCheckTests {
   /// The session can still read as locked when the unlock notification arrives.
   @Test(arguments: [false, true])
   internal func anUnlockTakesTheFrontBackWithoutAnEscape(sessionLocked: Bool) {
-    let check = FrontCheck(.screenUnlocked, lock: kBreakLock, sessionLocked: sessionLocked)
+    let check = FrontCheck(.screenUnlocked, lockShows: true, enforcesBreak: true, sessionLocked: sessionLocked)
     #expect(check.escape == nil)
     #expect(check.takesFrontBack)
   }
@@ -55,11 +55,12 @@ internal struct FrontCheckTests {
   @Test
   internal func pomodoroComingToTheFrontIsIgnored() {
     let event = FrontEvent.appActivated(bundleID: "local.pomodoro", isPomodoro: true)
-    let check = FrontCheck(event, lock: kBreakLock, sessionLocked: false)
+    let check = FrontCheck(event, lockShows: true, enforcesBreak: true, sessionLocked: false)
     #expect(check.escape == nil)
     #expect(!check.takesFrontBack)
   }
 
+  /// The Start lock, and a Break lock that still shows for one tick after its Break ends.
   @Test(arguments: [
     (FrontEvent.appActivated(bundleID: "com.apple.Safari", isPomodoro: false), true),
     (.resignedActive(frontmost: "com.apple.Safari"), true),
@@ -67,8 +68,8 @@ internal struct FrontCheckTests {
     (.sessionResigned, false),
     (.screenUnlocked, true),
   ])
-  internal func theStartLockTakesTheFrontBackButReportsNoEscape(event: FrontEvent, takesFrontBack: Bool) {
-    let check = FrontCheck(event, lock: kStartLock, sessionLocked: false)
+  internal func aLockWithoutARunningBreakTakesTheFrontBackButReportsNoEscape(event: FrontEvent, takesFrontBack: Bool) {
+    let check = FrontCheck(event, lockShows: true, enforcesBreak: false, sessionLocked: false)
     #expect(check.escape == nil)
     #expect(check.takesFrontBack == takesFrontBack)
   }
@@ -81,24 +82,8 @@ internal struct FrontCheckTests {
     .screenUnlocked,
   ])
   internal func nothingCountsWhileNoLockShows(event: FrontEvent) {
-    let check = FrontCheck(event, lock: nil, sessionLocked: false)
+    let check = FrontCheck(event, lockShows: false, enforcesBreak: true, sessionLocked: false)
     #expect(check.escape == nil)
     #expect(!check.takesFrontBack)
   }
-}
-
-private let kBreakLock = lockScreen(breakLeft: .seconds(1))
-private let kStartLock = lockScreen(breakLeft: nil)
-
-private func lockScreen(breakLeft: Duration?) -> LockScreen {
-  LockScreen(
-    lines: [],
-    breakLeft: breakLeft,
-    checkInDue: false,
-    review: nil,
-    intentionDue: true,
-    prefill: nil,
-    extendsBreak: breakLeft != nil,
-    extendTitle: nil
-  )
 }
