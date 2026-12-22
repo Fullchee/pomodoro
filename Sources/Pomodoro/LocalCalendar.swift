@@ -1,8 +1,7 @@
-import EventKit
 import Foundation
 import PomodoroCore
 
-/// Today's events from the Mac's own Calendar: every account added in System Settings > Internet Accounts.
+/// Today's events and busy times from the Mac's own Calendar, and the changes the Break lock makes to them.
 ///
 /// Needs Calendar full access; the first launch asks. The root daemon can't read it, so the app does.
 @MainActor
@@ -26,116 +25,94 @@ internal final class LocalCalendar {
     }
   }
 
-  /// How often the Mac's busy times are re-read.
-  private static let refreshSeconds: TimeInterval = 300
+  /// One read of the calendar, so the events and busy times always match.
+  private struct Reading {
+    static let maxAge: TimeInterval = 300
 
-  private let store = EKEventStore()
-  private var today = BusyTimes.unread
-  private var readAt: Date?
-  private var observer: (any NSObjectProtocol)?
+    let takenAt: Date
+    let events: [CalendarEvent]
+    let busyTimes: BusyTimes
 
-  /// Today's events as of the last read, for the break lock's list.
-  internal private(set) var events: [CalendarEvent] = []
-
-  /// Why the calendar can't be read, or nil when it can.
-  private var accessProblem: BusyTimes.Source? {
-    switch EKEventStore.authorizationStatus(for: .event) {
-    case .fullAccess:
-      nil
-
-    case .notDetermined:
-      .unknown
-
-    default:
-      .notAllowed
+    func isCurrent(at now: Date) -> Bool {
+      busyTimes.day == JournalDay.of(now) && now.timeIntervalSince(takenAt) < Self.maxAge
     }
+  }
+
+  private let store: any CalendarStore
+  /// Nil until the first read, and again after a change.
+  private var lastReading: Reading?
+
+  internal init(store: any CalendarStore) {
+    self.store = store
+  }
+
+  private static func day(of now: Date) -> DateInterval {
+    guard let day = JournalDay.calendar.dateInterval(of: .day, for: now) else {
+      preconditionFailure("every date falls on a Toronto day")
+    }
+    return day
   }
 
   /// Asks for access once and re-reads whenever an event changes.
   internal func start() {
-    observer = NotificationCenter.default.addObserver(
-      forName: .EKEventStoreChanged, object: store, queue: .main
-    ) { [weak self] _ in
-      MainActor.assumeIsolated { self?.readAt = nil }
-    }
-    Task {
-      _ = try? await store.requestFullAccessToEvents()
-      readAt = nil
-    }
+    store.watch { [weak self] in self?.lastReading = nil }
   }
 
-  /// Today's busy times, re-read when the day changes, an event changes or 5 minutes pass.
+  /// Today's events; none when the calendar can't be read.
+  ///
+  /// Like the busy times, at most 5 minutes old, and never from before a new Day or a change.
+  internal func events(at now: Date) -> [CalendarEvent] {
+    reading(at: now).events
+  }
+
+  /// Today's busy times, or why the calendar can't be read.
   internal func busyTimes(at now: Date) -> BusyTimes {
-    let day = JournalDay.of(now)
-    if today.day != day || readAt.map({ now.timeIntervalSince($0) >= Self.refreshSeconds }) ?? true {
-      if let problem = accessProblem {
-        events = []
-        today = BusyTimes(day: day, source: problem)
-      } else {
-        events = read(now: now)
-        today = BusyTimes(day: day, events: events)
-      }
-      readAt = now
-    }
-    return today
+    reading(at: now).busyTimes
   }
 
   /// Saves an event to the calendar Calendar.app puts new events in.
   internal func add(_ draft: EventDraft) throws {
-    guard accessProblem == nil else {
+    guard store.access == .ok else {
       throw SaveError.noAccess
     }
-    guard let calendar = store.defaultCalendarForNewEvents else {
+    guard store.hasDefaultCalendar else {
       throw SaveError.noDefaultCalendar
     }
-    let event = EKEvent(eventStore: store)
-    event.calendar = calendar
-    event.title = draft.title
-    event.startDate = draft.start
-    event.endDate = draft.end
-    try store.save(event, span: .thisEvent)
-    readAt = nil
+    try store.save(draft)
+    lastReading = nil
   }
 
-  /// Deletes one event; a recurring event loses only today's occurrence.
-  ///
-  /// `event(withIdentifier:)` returns a recurring event's first occurrence, so the lookup scans today's events.
+  /// Deletes one of today's events; a recurring event loses only today's occurrence.
   internal func remove(id: String, now: Date) throws {
-    guard accessProblem == nil else {
+    guard store.access == .ok else {
       throw SaveError.noAccess
     }
-    guard let event = todaysEvents(now: now).first(where: { $0.eventIdentifier == id }) else {
+    guard try store.remove(id: id, in: Self.day(of: now)) else {
       throw SaveError.eventGone
     }
-    try store.remove(event, span: .thisEvent)
-    readAt = nil
+    lastReading = nil
   }
 
-  private func todaysEvents(now: Date) -> [EKEvent] {
-    let start = JournalDay.calendar.startOfDay(for: now)
-    guard let end = JournalDay.calendar.date(byAdding: .day, value: 1, to: start) else {
-      preconditionFailure("every Toronto day has a next day")
+  private func reading(at now: Date) -> Reading {
+    if let lastReading, lastReading.isCurrent(at: now) {
+      return lastReading
     }
-    return store.events(matching: store.predicateForEvents(withStart: start, end: end, calendars: nil))
+    let reading = read(at: now)
+    lastReading = reading
+    return reading
   }
 
-  private func read(now: Date) -> [CalendarEvent] {
-    todaysEvents(now: now).map { event in
-      CalendarEvent(
-        title: event.title ?? "",
-        start: event.startDate,
-        end: event.endDate,
-        isAllDay: event.isAllDay,
-        showsAsFree: event.availability == .free,
-        isDeclined: event.attendees?.first(where: \.isCurrentUser)?.participantStatus == .declined,
-        isCanceled: event.status == .canceled,
-        account: event.calendar.source.title,
-        id: event.eventIdentifier ?? ""
-      )
+  private func read(at now: Date) -> Reading {
+    let day = JournalDay.of(now)
+    let access = store.access
+    guard access == .ok else {
+      return Reading(takenAt: now, events: [], busyTimes: BusyTimes(day: day, source: access))
     }
+    let events = store.events(in: Self.day(of: now))
+    return Reading(takenAt: now, events: events, busyTimes: BusyTimes(day: day, events: events))
   }
 
-  isolated deinit {
-    if let observer { NotificationCenter.default.removeObserver(observer) }
+  deinit {
+    // The store stops its own watch.
   }
 }

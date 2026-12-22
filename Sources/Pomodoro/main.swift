@@ -31,7 +31,7 @@ if CommandLine.arguments.contains("--check-lock") {
     app.setActivationPolicy(.accessory)
     // The check draws no Day timeline, so nothing is sent to the daemon.
     let timeline = DayTimeline(daemon: DaemonClient(transport: XPCTransport.daemon()), clock: MachContinuousClock())
-    let lock = LockController(calendar: LocalCalendar(), sources: [], timeline: timeline)
+    let lock = LockController(calendar: LocalCalendar(store: EventKitCalendarStore()), sources: [], timeline: timeline)
     lock.runSelfTest { failures in
       print(failures.isEmpty ? "passed" : failures.map(\.description).joined(separator: "\n"))
       exit(failures.isEmpty ? 0 : 1)

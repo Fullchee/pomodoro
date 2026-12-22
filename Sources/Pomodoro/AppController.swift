@@ -16,7 +16,7 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
   internal var daemonView = DaemonView()
   private var polling = false
   private var warnings = WarningTracker()
-  private let calendar = LocalCalendar()
+  private let calendar = LocalCalendar(store: EventKitCalendarStore())
   private let jira = TaskSource.jira()
   private let todoist = TaskSource.todoist()
   private lazy var dayTimeline = DayTimeline(daemon: daemon, clock: clock)

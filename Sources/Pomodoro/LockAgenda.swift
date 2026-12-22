@@ -31,7 +31,7 @@ internal final class LockAgenda: NSObject {
   /// Rebuilds the list only when a line changed, since the lock calls this every tick.
   internal func refresh(now: Date) {
     clock.stringValue = Agenda.clock(now)
-    let lines = Agenda.lines(events: calendar.events, now: now)
+    let lines = Agenda.lines(events: calendar.events(at: now), now: now)
     guard lines != shown else {
       return
     }
@@ -120,6 +120,7 @@ internal final class LockAgenda: NSObject {
       try calendar.add(draft)
       titleField.stringValue = ""
       status.stringValue = "Added \(draft.title)"
+      refresh(now: Date())
     } catch {
       status.stringValue = "Not added: \(error.localizedDescription)"
     }
