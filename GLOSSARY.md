@@ -55,3 +55,7 @@ _Avoid_: Zone cap, max minutes
 **Journal pass**:
 One round of sending what this Mac owes the Journal, in order, then reading the **Day timeline** on a **Break**, at most every 5 minutes. A call with no answer, or a 401, 403 or 5xx, stops the pass, and the next one waits a minute. A call the Journal refuses (400) is dropped.
 _Avoid_: Sync, flush
+
+**Alert queue**:
+What this Mac still owes the **Settings password** holder and healthchecks.io: pushes, which wait and retry when they fail, and pings, which don't.
+_Avoid_: Outbox, notifications

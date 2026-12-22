@@ -4,30 +4,15 @@ import Synchronization
 extension DaemonService {
   internal func deliverAlerts() async {
     let (pending, config) = mutate { state in
-      defer { state.outbox = [] }
-      return (state.outbox, state.config.alerts)
+      (state.alerts.takePending(), state.config.alerts)
     }
-    var retry: [Delivery] = []
-    var pingResults: [Bool] = []
+    var results: [(delivery: Delivery, sent: Bool)] = []
     for delivery in pending {
       guard let request = delivery.request(config) else { continue }
-      let sent = await send(request)
-      switch delivery {
-      case .push:
-        if !sent { retry.append(delivery) }
-
-      case .ping:
-        pingResults.append(sent)
-
-      case .pingStart:
-        break
-      }
+      results.append((delivery, sent: await send(request)))
     }
     mutate { state in
-      state.outbox = Array((retry + state.outbox).suffix(Self.outboxLimit))
-      for succeeded in pingResults {
-        if let blocked = state.pings.result(succeeded: succeeded, online: host.online) { tamper(blocked, in: &state) }
-      }
+      for blocked in state.alerts.finished(results, online: host.online) { tamper(blocked, in: &state) }
     }
   }
 

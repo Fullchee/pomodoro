@@ -5,16 +5,8 @@ extension DaemonService {
   /// Logs every event; the first of a burst also pushes to the holder.
   internal func tamper(_ found: Tamper, in state: inout State) {
     log(.tamper(found))
-    let now = clock.now
-    let counted = state.lastCounted[found.trigger].map { now - $0 >= Self.tamperBurst } ?? true
+    let counted = state.alerts.count(found, at: clock.now)
     if counted {
-      state.lastCounted[found.trigger] = now
-      state.outbox.append(
-        .push(
-          title: "Pomodoro tamper \(found.trigger)",
-          message: found.summary
-        )
-      )
       state.journal.log("tamper-\(found.slug)", detail: found.summary, at: host.wallClock)
     }
     do {

@@ -16,9 +16,7 @@ public final class DaemonService: Sendable {
     internal var wrongPasswords = 0
     internal var activity: (report: Activity, at: MonotonicInstant)?
     internal var watch = HostWatch()
-    internal var pings = PingSchedule()
-    internal var lastCounted: [Int: MonotonicInstant] = [:]
-    internal var outbox: [Delivery] = []
+    internal var alerts = AlertQueue()
     internal var journal = JournalSync()
     internal var journalPass = JournalPass()
     /// The password hash can't be trusted, so every password-guarded request is refused.
@@ -29,10 +27,6 @@ public final class DaemonService: Sendable {
   internal static let minimumSleep = Duration.seconds(1)
   /// The app polls 4 times a second, so an older report means the app is gone.
   internal static let activityLifetime = Duration.seconds(activityLifetimeSeconds)
-  /// The front check can fire many times a second; repeats of one trigger this close count once.
-  internal static let tamperBurst = Duration.minutes(1)
-  /// Pushes that keep failing are dropped past this, oldest first.
-  internal static let outboxLimit = 100
 
   private static let activityLifetimeSeconds = 5
 
@@ -103,7 +97,7 @@ public final class DaemonService: Sendable {
       autoStart(&state)
       let now = clock.now
       for found in state.watch.check(host, at: now) { tamper(found, in: &state) }
-      state.outbox += state.pings.due(at: now, appAttached: !state.apps.isEmpty)
+      state.alerts.queuePings(at: now, appAttached: !state.apps.isEmpty)
     }
   }
 
@@ -191,7 +185,7 @@ public final class DaemonService: Sendable {
     var events: [TimelineEvent]
     if slept >= Self.minimumSleep {
       events = state.timeline.systemSlept(from: now - slept, to: now)
-      state.pings.wokeUp()
+      state.alerts.wokeUp()
     } else {
       events = state.timeline.advance(to: now, inCall: inCall, heldMeetingDay: heldMeetingDay(activity, in: state))
     }

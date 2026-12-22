@@ -128,7 +128,7 @@ extension DaemonService {
     state.config.alerts = alerts
     saveConfig(state.config)
     log(.alertsSet)
-    state.outbox.append(.push(title: "Pomodoro alerts on", message: "Tamper alerts for this Mac now come here."))
+    state.alerts.push(title: "Pomodoro alerts on", message: "Tamper alerts for this Mac now come here.")
     return .ok
   }
 
@@ -138,8 +138,9 @@ extension DaemonService {
       return .failure(.onBreak)
     }
     log(.uninstallAuthorized)
-    state.outbox.append(
-      .push(title: "Pomodoro uninstall", message: "Uninstall was authorized with the settings password.")
+    state.alerts.push(
+      title: "Pomodoro uninstall",
+      message: "Uninstall was authorized with the settings password."
     )
     return .ok
   }
