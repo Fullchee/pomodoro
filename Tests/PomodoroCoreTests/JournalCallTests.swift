@@ -50,9 +50,36 @@ internal struct JournalCallTests {
     #expect(sentEvent["type"] as? String == "break")
   }
 
+  /// The same Work session as each call that carries one sends it: an upload, then a Day timeline edit.
+  private func sentSections(_ section: FinishedSection) throws -> [[String: Any]] {
+    let upload = try json(JournalCall.upload(sections: [section], events: []).request(kJournalConfig))
+    let edit = SectionEdit.saved(DaySection(section), planID: section.planID)
+    let edits = try json(JournalCall.edits([edit]).request(kJournalConfig))
+    return try #require(upload["sections"] as? [[String: Any]]) + #require(edits["saved"] as? [[String: Any]])
+  }
+
   @Test(arguments: [(SectionOutcome.done, "done"), (.missed, "missed"), (.rested, "done")])
-  internal func outcomesTheWorkerKnows(outcome: SectionOutcome, wire: String) {
-    #expect(JournalCall.wireOutcome(outcome) == wire)
+  internal func outcomesTheWorkerKnows(outcome: SectionOutcome, wire: String) throws {
+    var section = try finishedSection()
+    section.outcome = outcome
+    #expect(try sentSections(section).map { $0["outcome"] as? String } == [wire, wire])
+  }
+
+  @Test(arguments: [(3, 10), (25, 25), (2_000, 1_440)])
+  internal func plannedLengthsTheWorkerTakes(planned: Int, wire: Int) throws {
+    var section = try finishedSection()
+    section.plannedMinutes = planned
+    #expect(try sentSections(section).map { $0["plannedMinutes"] as? Int } == [wire, wire])
+  }
+
+  @Test
+  internal func sectionTextIsClippedToTheWorkersCap() throws {
+    var section = try finishedSection()
+    section.task = String(repeating: "t", count: 250)
+    section.label = String(repeating: "l", count: 250)
+    let sent = try sentSections(section)
+    #expect(sent.map { ($0["task"] as? String)?.count } == [200, 200])
+    #expect(sent.map { ($0["label"] as? String)?.count } == [200, 200])
   }
 
   @Test

@@ -53,24 +53,12 @@ internal enum JournalCall: Equatable, Sendable {
     String(text.prefix(limit))
   }
 
-  /// The Worker accepts only done and missed; a rested section ended before the lock, so it counts as done
-  /// and a `rested` event records how.
-  internal static func wireOutcome(_ outcome: SectionOutcome) -> String {
-    switch outcome {
-    case .done, .rested:
-      "done"
-
-    case .missed:
-      "missed"
-    }
-  }
-
   internal func request(_ config: JournalConfig) -> URLRequest {
     switch self {
     case .upload(let sections, let events):
       let body = UploadBody(
         device: config.device,
-        sections: sections.map(WireSection.init),
+        sections: sections.map { WireSection(DaySection($0), planID: $0.planID) },
         events: events.map(WireEvent.init)
       )
       return config.request("POST", "api/pomodoro/mac", query: [], body: Self.encode(body))
