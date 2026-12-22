@@ -87,3 +87,7 @@ _Avoid_: Store, snapshot, persistence
 **Mac reading**:
 What the Mac is doing at one moment: how long it slept, whether a call or Held meeting is on, when input stopped, and when the next calendar event starts. The daemon takes one each second and on every request, and time passes on a **Work session** or **Break** only through one. A Mac that slept has no call to wait for, and idle time in a call doesn't count as rest.
 _Avoid_: Snapshot, sample, activity
+
+**Last activity**:
+What the app last told the daemon: input idle time, the mic and camera, and the Mac's calendar. The daemon believes it for 5 seconds, then the app counts as gone, with no call, Held meeting or idle time. The calendar outlives that, so a **Work session** still ends before the next event. Each **Mac reading** is made from it.
+_Avoid_: Fresh activity, app report, heartbeat

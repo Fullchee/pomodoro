@@ -20,7 +20,7 @@ extension DaemonService {
       log(.timeline(event))
       // The daemon can't draw, so a break with no app attached has no lock. Logged out, no app can run.
       if case .breakStarted = event, state.apps.isEmpty, host.userLoggedIn { tamper(.appGoneDuringBreak, in: &state) }
-      state.journal.record(event, call: freshActivity(state)?.report.call, wall: wall)
+      state.journal.record(event, call: state.lastActivity.call(at: clock.now), wall: wall)
     }
   }
 

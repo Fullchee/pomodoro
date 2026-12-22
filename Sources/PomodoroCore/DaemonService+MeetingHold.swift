@@ -1,15 +1,6 @@
 import Foundation
 
 extension DaemonService {
-  /// The Toronto Day when a Held meeting is on now, from the lock app's fresh report; nil when none is.
-  internal func heldMeetingDay(_ activity: (report: Activity, at: MonotonicInstant)?, in state: State) -> String? {
-    let now = host.wallClock
-    guard let activity, activity.report.busy.hasHeldMeeting(at: now, patterns: state.config.meetingPatterns) else {
-      return nil
-    }
-    return JournalDay.of(now)
-  }
-
   internal func meetingHoldToday(_ state: State) -> MeetingHoldToday {
     if state.config.meetingPatterns.isEmpty {
       return .off

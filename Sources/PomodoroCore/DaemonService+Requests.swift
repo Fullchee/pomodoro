@@ -140,7 +140,7 @@ extension DaemonService {
   internal func context(_ state: State) -> PlanContext {
     PlanContext(
       now: host.wallClock,
-      busy: busy(state),
+      busy: state.lastActivity.busy,
       zone: zone(state),
       rules: state.config.rules,
       meetingPatterns: state.config.meetingPatterns,
@@ -195,7 +195,7 @@ extension DaemonService {
     if state.timeline.state == .idle {
       status.intentionDue = autoStartMinutes(state) != nil && state.timeline.pendingIntention == nil
     }
-    status.calendar = busy(state).source(at: host.wallClock)
+    status.calendar = state.lastActivity.busy.source(at: host.wallClock)
     status.meetingHoldToday = meetingHoldToday(state)
     return status
   }

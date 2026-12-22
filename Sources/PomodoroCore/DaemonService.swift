@@ -14,7 +14,7 @@ public final class DaemonService: Sendable {
     internal var saved: SavedState
     internal var apps: Set<ConnectionID> = []
     internal var wrongPasswords = 0
-    internal var activity: (report: Activity, at: MonotonicInstant)?
+    internal var lastActivity = LastActivity()
     internal var watch = HostWatch()
     internal var alerts = AlertQueue()
     internal var journalPass = JournalPass()
@@ -24,11 +24,6 @@ public final class DaemonService: Sendable {
       set { saved[keyPath: part] = newValue }
     }
   }
-
-  /// The app polls 4 times a second, so an older report means the app is gone.
-  internal static let activityLifetime = Duration.seconds(activityLifetimeSeconds)
-
-  private static let activityLifetimeSeconds = 5
 
   internal let clock: any MonotonicClock
   internal let host: any HostState
@@ -94,7 +89,7 @@ public final class DaemonService: Sendable {
     mutate { state in
       if case .attachApp(let activity) = request {
         state.apps.insert(connection)
-        state.activity = (activity, clock.now)
+        state.lastActivity.take(activity, at: clock.now)
       }
       catchUp(&state)
       return answer(request, in: &state)
@@ -112,14 +107,6 @@ public final class DaemonService: Sendable {
       }
       tamper(.appGoneDuringBreak, in: &state)
     }
-  }
-
-  /// The app's last report, or nil once it's too old to trust.
-  internal func freshActivity(_ state: State) -> (report: Activity, at: MonotonicInstant)? {
-    guard let activity = state.activity, clock.now - activity.at <= Self.activityLifetime else {
-      return nil
-    }
-    return activity
   }
 
   private func answer(_ request: DaemonRequest, in state: inout State) -> DaemonResponse {
@@ -157,31 +144,21 @@ public final class DaemonService: Sendable {
 
   private func catchUp(_ state: inout State) {
     let totalSleep = clock.totalSleep
-    let activity = freshActivity(state)
-    let reading = macReading(activity, slept: totalSleep - state.totalSleep, in: state)
+    let reading = state.lastActivity.reading(
+      at: clock.now,
+      wall: host.wallClock,
+      slept: totalSleep - state.totalSleep,
+      meetingPatterns: state.config.meetingPatterns
+    )
     state.totalSleep = totalSleep
     let events = state.timeline.catchUp(reading)
     if reading.didSleep { state.alerts.wokeUp() }
     // A call inside a Held meeting makes a Meeting hold, and its mic apps still go in the log.
-    if let activity, reading.inCall, events.contains(where: { if case .callHoldStarted = $0 { true } else { false } }) {
-      log(.callHeld(activity.report.call))
+    let holdStarted = events.contains { if case .callHoldStarted = $0 { true } else { false } }
+    if holdStarted, reading.inCall, let call = state.lastActivity.call(at: reading.now) {
+      log(.callHeld(call))
     }
     record(events, in: &state)
-  }
-
-  private func macReading(
-    _ activity: (report: Activity, at: MonotonicInstant)?, slept: Duration, in state: State
-  ) -> MacReading {
-    let now = clock.now
-    let wallClock = host.wallClock
-    return MacReading(
-      now: now,
-      slept: slept,
-      inCall: activity?.report.call.isCall ?? false,
-      heldMeetingDay: heldMeetingDay(activity, in: state),
-      idleSince: activity.map { $0.at - .seconds($0.report.idleSeconds) },
-      nextEventAt: busy(state).nextStart(after: wallClock).map { now + .seconds($0.timeIntervalSince(wallClock)) }
-    )
   }
 
   /// Starts the waiting intention as a section; with none, `status` asks for one on the lock.
@@ -196,17 +173,12 @@ public final class DaemonService: Sendable {
   ///
   /// It ends before the next event. Unknown busy times mean no event.
   internal func autoStartMinutes(_ state: State) -> Int? {
-    guard state.timeline.state == .idle, let activity = freshActivity(state), activity.report.isActive else {
+    guard state.timeline.state == .idle else {
       return nil
     }
     let base = min(Rules.defaultSectionMinutes, state.config.rules.maxSectionMinutes(zone: zone(state)))
     let gap = state.config.rules.minutesBeforeEvent
-    return busy(state).autoStartMinutes(at: host.wallClock, base: base, gapMinutes: gap)
-  }
-
-  /// Today's busy times from the Mac's own Calendar; the app's last read stays after it quits.
-  internal func busy(_ state: State) -> BusyTimes {
-    state.activity?.report.busy ?? .unread
+    return state.lastActivity.autoStartMinutes(at: clock.now, wall: host.wallClock, base: base, gapMinutes: gap)
   }
 
   internal func zone(_ state: State) -> CheckInZone? {
