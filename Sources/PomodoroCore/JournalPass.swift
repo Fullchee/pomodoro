@@ -92,8 +92,15 @@ internal struct JournalPass: Equatable, Sendable {
     retryAt = nil
   }
 
-  internal mutating func edited(_ edit: SectionEdit) {
+  /// Takes a section saved on the Day timeline; one that `JournalSync` refuses changes nothing.
+  internal mutating func save(_ section: DaySection, now: Date, queue: inout JournalSync) throws(DaemonError) {
+    let edit = try queue.save(section, now: now)
     day = SectionEdit.apply([edit], to: day)
+  }
+
+  /// Takes a section deleted on the Day timeline.
+  internal mutating func delete(clientID: String, queue: inout JournalSync) {
+    day = SectionEdit.apply([queue.delete(clientID: clientID)], to: day)
   }
 
   /// The Day timeline for `day`: the Journal's answer, then this Mac's sections, then the edits waiting to upload.

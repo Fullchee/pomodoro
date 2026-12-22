@@ -43,8 +43,8 @@ internal struct JournalPassTests {
     )
   }
 
-  /// A pass whose Day timeline holds `sections`: the Journal answered a Day read with them.
-  private static func answered(_ sections: [DaySection]) -> JournalPass {
+  /// The Journal answers a Day read with `sections`.
+  private static func answer(_ sections: [DaySection], to pass: inout JournalPass, queue: inout JournalSync) {
     let wire = sections.map { section in
       WireSection(
         clientId: section.clientID,
@@ -57,10 +57,22 @@ internal struct JournalPassTests {
       )
     }
     let body = JournalCall.encode(WireDay(day: today, sections: wire))
+    _ = pass.finished(.day(today), HTTPResponse(status: 200, body: body), at: start, queue: &queue)
+  }
+
+  /// A pass whose Day timeline holds `sections`.
+  private static func answered(_ sections: [DaySection]) -> JournalPass {
     var pass = JournalPass()
     var queue = JournalSync()
-    _ = pass.finished(.day(today), HTTPResponse(status: 200, body: body), at: start, queue: &queue)
+    answer(sections, to: &pass, queue: &queue)
     return pass
+  }
+
+  /// The Journal takes every call due, without a new Day read.
+  private static func upload(_ pass: inout JournalPass, _ queue: inout JournalSync) {
+    for call in calls(&pass, queue, at: start, onBreak: false) {
+      _ = pass.finished(call, HTTPResponse(status: 200), at: start, queue: &queue)
+    }
   }
 
   private static func labels(_ pass: JournalPass, _ queue: JournalSync = JournalSync()) -> [String] {
@@ -157,12 +169,16 @@ internal struct JournalPassTests {
   }
 
   @Test
-  internal func pendingEditsWinOverTheAnswerAndOtherDaysDrop() throws {
-    let pass = Self.answered([Self.section("Phone", id: "p", at: 400), Self.section("Old", id: "o", at: 380)])
+  internal func waitingEditsWinOverANewAnswerAndOtherDaysDrop() throws {
+    let journal = [Self.section("Phone", id: "p", at: 400), Self.section("Old", id: "o", at: 380)]
+    let yesterday = Self.section("Yesterday", id: "y", at: -600)
+    var pass = JournalPass()
     var queue = JournalSync()
-    _ = try queue.save(Self.section("Renamed", id: "p", at: 400), now: minutes(500))
+    try pass.save(Self.section("Renamed", id: "p", at: 400), now: minutes(500), queue: &queue)
+    Self.answer(journal + [yesterday], to: &pass, queue: &queue)
     #expect(Self.labels(pass, queue) == ["Old", "Renamed"])
-    _ = queue.delete(clientID: "p")
+    pass.delete(clientID: "p", queue: &queue)
+    Self.answer(journal, to: &pass, queue: &queue)
     #expect(Self.labels(pass, queue) == ["Old"])
   }
 
@@ -176,17 +192,73 @@ internal struct JournalPassTests {
   }
 
   @Test
-  internal func anUploadedSaveOutlivesTheStaleAnswer() {
+  internal func anUploadedSaveOutlivesTheStaleAnswer() throws {
     var pass = Self.answered([Self.section("Phone", id: "p", at: 400)])
-    pass.edited(.saved(Self.section("Renamed", id: "p", at: 400), planID: nil))
-    pass.edited(.saved(Self.section("Added", id: "a", at: 300), planID: nil))
-    #expect(Self.labels(pass) == ["Added", "Renamed"])
+    var queue = JournalSync()
+    try pass.save(Self.section("Renamed", id: "p", at: 400), now: minutes(500), queue: &queue)
+    try pass.save(Self.section("Added", id: "a", at: 300), now: minutes(500), queue: &queue)
+    Self.upload(&pass, &queue)
+    #expect(queue.edits.isEmpty)
+    #expect(Self.labels(pass, queue) == ["Added", "Renamed"])
   }
 
   @Test
   internal func anUploadedDeleteOutlivesTheStaleAnswer() {
     var pass = Self.answered([Self.section("Phone", id: "p", at: 400)])
-    pass.edited(.deleted(clientID: "p"))
-    #expect(Self.labels(pass).isEmpty)
+    var queue = JournalSync()
+    pass.delete(clientID: "p", queue: &queue)
+    #expect(queue.edits == [.deleted(clientID: "p")])
+    Self.upload(&pass, &queue)
+    #expect(queue.edits.isEmpty)
+    #expect(Self.labels(pass, queue).isEmpty)
+  }
+
+  @Test
+  internal func anEditChangedWhileSendingStaysForTheNextPass() throws {
+    var pass = JournalPass()
+    var queue = JournalSync()
+    try pass.save(Self.section("Code", id: "c", at: 300), now: minutes(500), queue: &queue)
+    let sent = Self.calls(&pass, queue, at: Self.start, onBreak: false)
+    let review = Self.section("Review", id: "c", at: 300)
+    try pass.save(review, now: minutes(500), queue: &queue)
+    for call in sent {
+      _ = pass.finished(call, HTTPResponse(status: 200), at: Self.start, queue: &queue)
+    }
+    #expect(queue.edits == [.saved(review, planID: nil)])
+  }
+
+  @Test
+  internal func aSavedSectionIsTrimmedInTheQueueAndInThisMacsCopy() throws {
+    var pass = JournalPass()
+    var queue = started()
+    record(.sectionEnded(label: "", outcome: .done, at: at(20)), in: &queue)
+    var own = try #require(queue.history.first.map(DaySection.init))
+    own.label = "  Review "
+    own.task = " PR\n"
+    try pass.save(own, now: minutes(30), queue: &queue)
+    own.label = "Review"
+    own.task = "PR"
+    #expect(queue.edits == [.saved(own, planID: queue.history.first?.planID)])
+    #expect(queue.history.map(\.label) == ["Review"])
+  }
+
+  @Test
+  internal func aSectionMustHaveALabelAndFitInTodaysPast() {
+    let cases = [
+      DaySection.added(task: "", label: "  ", startedAt: minutes(-30), endedAt: minutes(-15)),
+      DaySection.added(task: "", label: "Later", startedAt: minutes(-5), endedAt: minutes(30)),
+      DaySection.added(task: "", label: "Yesterday", startedAt: minutes(-240), endedAt: minutes(-200)),
+      DaySection.added(task: "", label: "Backwards", startedAt: minutes(-15), endedAt: minutes(-30)),
+    ]
+    let before = Self.answered([Self.section("Phone", id: "p", at: 400)])
+    var pass = before
+    var queue = JournalSync()
+    for section in cases {
+      #expect(throws: DaemonError.self, "\(section.label) was saved") {
+        try pass.save(section, now: kMorning, queue: &queue)
+      }
+    }
+    #expect(queue.edits.isEmpty)
+    #expect(pass == before)
   }
 }

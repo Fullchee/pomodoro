@@ -102,7 +102,7 @@ public struct JournalSync: Codable, Equatable, Sendable {
   /// A section saved on the Day timeline, trimmed: this Mac's copies change with it, and the Journal hears next pass.
   ///
   /// It needs a label, must end after it starts, and must start on `now`'s Journal Day and end by `now`.
-  /// Returns the queued edit, so the Day timeline shows the same edit the Journal gets.
+  /// Returns the queued edit, so `JournalPass` can patch its last answer with it.
   internal mutating func save(_ raw: DaySection, now: Date) throws(DaemonError) -> SectionEdit {
     var section = raw
     section.label = raw.label.trimmingCharacters(in: .whitespacesAndNewlines)

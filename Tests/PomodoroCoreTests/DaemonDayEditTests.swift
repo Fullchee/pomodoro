@@ -81,4 +81,22 @@ internal struct DaemonDayEditTests {
     let uploaded = try bodies(daemon.http, kUploadPath).flatMap { ($0["sections"] as? [[String: Any]]) ?? [] }
     #expect(uploaded.isEmpty)
   }
+
+  @Test
+  internal func anUploadedEditStaysOnTheDayUntilTheNextRead() async throws {
+    let daemon = try await syncing()
+    daemon.http.route(kDayPath, status: 200, body: kPhoneDay)
+    await onBreak(daemon)
+    await daemon.service.deliver()
+    var phone = try #require(await today(daemon).first { $0.clientID == "phone-1" })
+    phone.label = "Renamed"
+    #expect(labels(await daemon.app(.saveSection(phone))) == ["Renamed", "Code"])
+    await daemon.service.deliver()
+    #expect(try edits(daemon).count == 1)
+    #expect(await today(daemon).map(\.label) == ["Renamed", "Code"])
+    #expect(labels(await daemon.app(.deleteSection(clientID: "phone-1"))) == ["Code"])
+    await daemon.service.deliver()
+    #expect(try edits(daemon).count == 2)
+    #expect(await today(daemon).map(\.label) == ["Code"])
+  }
 }

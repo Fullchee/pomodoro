@@ -157,7 +157,7 @@ extension DaemonService {
   /// Only today's sections are drawn, and only time already past can hold work.
   internal func saveSection(_ raw: DaySection, in state: inout State) -> DaemonResponse {
     do {
-      state.journalPass.edited(try state.journal.save(raw, now: host.wallClock))
+      try state.journalPass.save(raw, now: host.wallClock, queue: &state.saved.journal)
     } catch {
       return .failure(error)
     }
@@ -165,7 +165,7 @@ extension DaemonService {
   }
 
   internal func deleteSection(clientID: String, in state: inout State) -> DaemonResponse {
-    state.journalPass.edited(state.journal.delete(clientID: clientID))
+    state.journalPass.delete(clientID: clientID, queue: &state.saved.journal)
     return .today(today(state))
   }
 
