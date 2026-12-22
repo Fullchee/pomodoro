@@ -99,9 +99,12 @@ public struct JiraConfig: SearchableTaskSourceConfig, Equatable {
     return "\(match)statusCategory != Done ORDER BY updated DESC"
   }
 
-  /// The issue's page on the site, such as `https://example.atlassian.net/browse/DEV-12`.
-  public func browseURL(key: String) -> URL {
-    site.appending(path: "browse/\(key)")
+  /// The page of the ticket a Work session's label starts with, such as `https://example.atlassian.net/browse/DEV-12`
+  /// for "DEV-12 Fix login", or nil when the label starts with no key.
+  ///
+  /// Only the start counts: a picked ticket types its key first, and mid-label words like "UTF-8" look like keys.
+  public func ticketPage(label: String) -> URL? {
+    label.prefixMatch(of: /[A-Z][A-Z0-9_]+-[1-9][0-9]*\b/).map { site.appending(path: "browse/\($0.output)") }
   }
 
   /// The token is a secret, so only https is accepted.

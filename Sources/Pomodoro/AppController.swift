@@ -89,7 +89,7 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
     let shown = link.screen
     statusItem?.button?.title = shown.menuTitle
     statusItem?.button?.image = MenuGlyphImage.image(for: shown.glyph)
-    badge.show(shown.badge?.text, link: shown.badge.flatMap { ticketLink($0.label) })
+    badge.show(shown.badge?.text, link: shown.badge.flatMap { jira.config?.ticketPage(label: $0.label) })
 
     let banner = warning.banner(for: shown.content)
     if banner?.beeps == true { NSSound.beep() }
@@ -102,14 +102,6 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
     } else {
       lock.unlock()
     }
-  }
-
-  /// The Jira page for a label that starts with a ticket key, once Jira is connected.
-  private func ticketLink(_ label: String) -> URL? {
-    guard let config = jira.config, let key = JiraTicket.key(startingLabel: label) else {
-      return nil
-    }
-    return config.browseURL(key: key)
   }
 
   deinit {

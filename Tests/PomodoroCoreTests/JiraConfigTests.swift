@@ -171,6 +171,16 @@ internal struct JiraConfigTests {
     #expect(JiraTicket(key: "DEV-7", summary: "Fix login").intention == "DEV-7 Fix login")
   }
 
+  @Test(arguments: [
+    ("DEV-12 Fix login", "DEV-12"), ("DEV-12", "DEV-12"), ("AB2_C-7: notes", "AB2_C-7"), ("Fix DEV-12", nil),
+    ("Export as UTF-8", nil), ("dev-12 lowercase", nil), ("DEV-012 leading zero", nil), ("DEV-12x", nil),
+    ("Write docs", nil),
+  ])
+  internal func aWorkSessionLinksToTheTicketItsLabelStartsWith(label: String, key: String?) throws {
+    let page = key.map { "https://example.atlassian.net/browse/\($0)" }
+    #expect(try config().ticketPage(label: label)?.absoluteString == page)
+  }
+
   /// `./setup.sh` pipes this shape to `Pomodoro --connect-jira`.
   @Test
   internal func decodesTheConfigSetupPipesIn() throws {
