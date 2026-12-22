@@ -14,11 +14,11 @@ internal struct TaskSourceTests {
   private let store = MemoryConfigStore()
 
   private func source(_ http: TodoistHTTP) -> TaskSource<TodoistConfig> {
-    TaskSource(name: "Todoist", emptyMessage: "Nothing due today", store: store, http: http)
+    TaskSource(name: "Todoist", emptyMessage: "Nothing due today", store: store, http: http, typingWait: .zero)
   }
 
-  private func waitForIntentions(_ source: TaskSource<TodoistConfig>) async throws {
-    while source.intentions.isEmpty { try await Task.sleep(for: .milliseconds(1)) }
+  private func wait(for task: String, in source: TaskSource<TodoistConfig>) async throws {
+    while source.lines != .picks([task]) { try await Task.sleep(for: .milliseconds(1)) }
   }
 
   @Test
@@ -26,9 +26,8 @@ internal struct TaskSourceTests {
     store.saved = try JSONEncoder().encode(Self.old)
     let source = source(TodoistHTTP(tasks: Self.tasks, held: []))
     source.start()
-    try await waitForIntentions(source)
+    try await wait(for: "Old task", in: source)
     #expect(source.config == Self.old)
-    #expect(source.intentions == ["Old task"])
   }
 
   @Test
@@ -37,7 +36,7 @@ internal struct TaskSourceTests {
     let report = await source.connectReport(Self.new)
     #expect(report.message == "Connected: 1 to pick from")
     #expect(report.isConnected)
-    #expect(source.intentions == ["New task"])
+    #expect(source.lines == .picks(["New task"]))
     let saved = try #require(store.saved)
     #expect(try JSONDecoder().decode(TodoistConfig.self, from: saved) == Self.new)
   }
@@ -48,7 +47,28 @@ internal struct TaskSourceTests {
     let report = await source.connectReport(Self.new)
     #expect(report.message == "The token was refused. Connect again from the menu bar.")
     #expect(!report.isConnected)
-    #expect(source.problem == .refused(status: 401))
+    #expect(source.lines == .message("The token was refused. Connect again from the menu bar."))
+  }
+
+  @Test
+  internal func anEmptyListSaysSo() async throws {
+    let source = TaskSource<JiraConfig>(
+      name: "Jira",
+      emptyMessage: "No open tickets",
+      store: store,
+      http: JiraHTTP(tickets: ["old list": []], held: []),
+      typingWait: .zero
+    )
+    let site = try #require(URL(string: "https://old"))
+    try await source.connect(JiraConfig(site: site, email: "me@example.com", token: "token"))
+    #expect(source.lines == .message("No open tickets"))
+  }
+
+  @Test
+  internal func onlyAServiceWithASearchCanSearch() async {
+    let source = source(TodoistHTTP(tasks: Self.tasks, held: []))
+    _ = await source.connectReport(Self.old)
+    #expect(!source.canSearch)
   }
 
   @Test
@@ -60,7 +80,7 @@ internal struct TaskSourceTests {
     #expect(report.message == "The store is full")
     #expect(!report.isConnected)
     #expect(source.config == Self.old)
-    #expect(source.intentions == ["Old task"])
+    #expect(source.lines == .picks(["Old task"]))
   }
 
   @Test
@@ -69,8 +89,7 @@ internal struct TaskSourceTests {
     try await source.connect(Self.old)
     try await source.connect(nil)
     #expect(store.saved == nil)
-    #expect(!source.isConnected)
-    #expect(source.intentions.isEmpty)
+    #expect(source.lines == .message("Connect Todoist from the menu bar"))
   }
 
   @Test
@@ -83,7 +102,7 @@ internal struct TaskSourceTests {
     #expect(report.message == "Connected: 1 to pick from")
     await http.release("old")
     _ = await slow.value
-    #expect(source.intentions == ["New task"])
+    #expect(source.lines == .picks(["New task"]))
   }
 
   @Test
@@ -95,7 +114,7 @@ internal struct TaskSourceTests {
     _ = await source.connectReport(Self.new)
     await http.release("old")
     #expect(await slow.value.message == "The token was refused. Connect again from the menu bar.")
-    #expect(source.problem == nil)
+    #expect(source.lines == .picks(["New task"]))
   }
 
   @Test
@@ -109,8 +128,7 @@ internal struct TaskSourceTests {
     try await http.waitUntilAsked("new")
     await http.release("old")
     _ = await slow.value
-    try await waitForIntentions(source)
-    #expect(source.intentions == ["New task"])
+    try await wait(for: "New task", in: source)
   }
 
   @Test
@@ -122,6 +140,6 @@ internal struct TaskSourceTests {
     try await source.connect(nil)
     await http.release("old")
     _ = await slow.value
-    #expect(source.intentions.isEmpty)
+    #expect(source.lines == .message("Connect Todoist from the menu bar"))
   }
 }

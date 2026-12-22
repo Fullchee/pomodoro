@@ -114,7 +114,7 @@ internal final class ConnectDialog: NSObject {
 
   internal func addItems(to menu: NSMenu) {
     let jiraTitle = jira.config.map { "Jira: \($0.email)…" } ?? "Connect Jira…"
-    let todoistTitle = todoist.isConnected ? "Todoist: connected…" : "Connect Todoist…"
+    let todoistTitle = todoist.config == nil ? "Connect Todoist…" : "Todoist: connected…"
     for (title, action) in [(jiraTitle, #selector(connectJira)), (todoistTitle, #selector(connectTodoist))] {
       let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
       item.target = self

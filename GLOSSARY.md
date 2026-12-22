@@ -65,7 +65,7 @@ What this Mac still owes the **Settings password** holder and healthchecks.io: p
 _Avoid_: Outbox, notifications
 
 **Task source**:
-A service the **Break** lock lists items from to pick as an **Intention**: Jira or Todoist. Connecting again replaces its config, and only the newest config's answer counts.
+A service the **Break** lock lists items from to pick as an **Intention**: Jira or Todoist. Jira can also be searched, and the matches take the list's place until the search is cleared. Connecting again replaces its config and asks the current search again. Only the newest config's answer to the newest search counts.
 _Avoid_: Integration, provider
 
 **Saved state**:

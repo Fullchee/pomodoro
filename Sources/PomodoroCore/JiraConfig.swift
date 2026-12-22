@@ -3,7 +3,7 @@ public import Foundation
 /// The Jira Cloud site and API token the app lists your tickets with.
 ///
 /// The app keeps it in your login Keychain, since the token is yours and not a lock setting.
-public struct JiraConfig: TaskSourceConfig, Equatable {
+public struct JiraConfig: SearchableTaskSourceConfig, Equatable {
   private struct SearchAnswer: Decodable {
     var issues: [Issue]
   }

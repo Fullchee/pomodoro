@@ -3,34 +3,70 @@ import PomodoroCore
 
 /// A generic class can't hold a static stored constant.
 private let kRefreshSeconds: TimeInterval = 300
+/// Waits for a pause in typing, so each keystroke doesn't send a Jira request.
+private let kTypingWaitMilliseconds = 300
 /// `just install` saves a config from another process, so the running app reloads its config on this.
 private let kConfigChanged = Notification.Name("local.pomodoro.taskSourceConfigChanged")
 
-/// One service's intentions for the break lock, re-read every 5 minutes.
+/// One service's intentions for the break lock: its list, re-read every 5 minutes, and the current search.
 ///
 /// The saved config is read at launch, not at the lock: a Keychain prompt would sit unseen behind the lock.
 @MainActor
 internal final class TaskSource<Config: TaskSourceConfig>: PickSource {
   internal let name: String
-  internal let emptyMessage: String
   internal private(set) var config: Config?
-  internal private(set) var intentions: [String] = []
-  internal private(set) var problem: TaskSourceError?
+  internal var onChange: () -> Void = {
+    // Changes before the lock sets a handler show when it first draws.
+  }
+  private let emptyMessage: String
   private let store: any TaskSourceConfigStore
   private let http: any HTTPClient
+  private let typingWait: Duration
+  private var list: Result<[String], TaskSourceError> = .success([])
+  private var query = ""
+  /// The answer to `query`, or nil while it is on its way.
+  private var found: Result<[String], TaskSourceError>?
+  /// Cancelled when the query or config changes, so only an uncancelled search's answer counts.
+  private var searching: Task<Void, Never>?
   private var timer: Timer?
   /// Counts the configs this source has held, so an answer can tell whether its config was replaced.
   private var configNumber = 0
   private var readingConfigNumber: Int?
   private var observer: (any NSObjectProtocol)?
 
-  internal var isConnected: Bool { config != nil }
+  internal var canSearch: Bool { config is any SearchableTaskSourceConfig }
 
-  internal init(name: String, emptyMessage: String, store: any TaskSourceConfigStore, http: any HTTPClient) {
+  internal var lines: PickLines {
+    guard config != nil else {
+      return .message("Connect \(name) from the menu bar")
+    }
+    switch query.isEmpty ? list : found {
+    case nil:
+      return .message("Searching…")
+
+    case .failure(let problem):
+      return .message(problem.description)
+
+    case .success(let picks) where picks.isEmpty:
+      return .message(query.isEmpty ? emptyMessage : "No matches")
+
+    case .success(let picks):
+      return .picks(picks)
+    }
+  }
+
+  internal init(
+    name: String,
+    emptyMessage: String,
+    store: any TaskSourceConfigStore,
+    http: any HTTPClient,
+    typingWait: Duration
+  ) {
     self.name = name
     self.emptyMessage = emptyMessage
     self.store = store
     self.http = http
+    self.typingWait = typingWait
   }
 
   /// Reads the saved config and re-reads the list now and every 5 minutes.
@@ -65,8 +101,8 @@ internal final class TaskSource<Config: TaskSourceConfig>: PickSource {
   internal func connectReport(_ config: Config) async -> (message: String, isConnected: Bool) {
     do {
       try config.validate()
-      let found = try await connect(config).get()
-      return ("Connected: \(found.count) to pick from", true)
+      let picks = try await connect(config).get()
+      return ("Connected: \(picks.count) to pick from", true)
     } catch {
       return ("\(error)", false)
     }
@@ -97,8 +133,42 @@ internal final class TaskSource<Config: TaskSourceConfig>: PickSource {
   private func replaceConfig(with config: Config?) {
     self.config = config
     configNumber += 1
-    intentions = []
-    problem = nil
+    list = .success([])
+    askQuery(after: .zero)
+    onChange()
+  }
+
+  internal func search(_ text: String) {
+    query = text.trimmingCharacters(in: .whitespacesAndNewlines)
+    askQuery(after: typingWait)
+    onChange()
+  }
+
+  /// Drops the last search and asks the current config for the current query.
+  private func askQuery(after wait: Duration) {
+    searching?.cancel()
+    found = nil
+    guard let service = config as? any SearchableTaskSourceConfig, !query.isEmpty else {
+      return
+    }
+    let asked = query
+    searching = Task {
+      try? await Task.sleep(for: wait)
+      guard !Task.isCancelled else {
+        return
+      }
+      let answer: Result<[String], TaskSourceError>
+      do throws(TaskSourceError) {
+        answer = .success(try await service.search(asked, http: http))
+      } catch {
+        answer = .failure(error)
+      }
+      guard !Task.isCancelled else {
+        return
+      }
+      found = answer
+      onChange()
+    }
   }
 
   private func refresh() {
@@ -124,14 +194,8 @@ internal final class TaskSource<Config: TaskSourceConfig>: PickSource {
       return answer
     }
     readingConfigNumber = nil
-    switch answer {
-    case .success(let found):
-      intentions = found
-      problem = nil
-
-    case .failure(let error):
-      problem = error
-    }
+    list = answer
+    onChange()
     return answer
   }
 
@@ -147,7 +211,8 @@ extension TaskSource where Config == JiraConfig {
       name: "Jira",
       emptyMessage: "No open tickets",
       store: KeychainConfigStore(service: "local.pomodoro.jira"),
-      http: URLSessionHTTPClient()
+      http: URLSessionHTTPClient(),
+      typingWait: .milliseconds(kTypingWaitMilliseconds)
     )
   }
 }
@@ -158,16 +223,8 @@ extension TaskSource where Config == TodoistConfig {
       name: "Todoist",
       emptyMessage: "Nothing due today",
       store: KeychainConfigStore(service: "local.pomodoro.todoist"),
-      http: URLSessionHTTPClient()
+      http: URLSessionHTTPClient(),
+      typingWait: .milliseconds(kTypingWaitMilliseconds)
     )
-  }
-}
-
-extension TaskSource: SearchablePickSource where Config == JiraConfig {
-  internal func search(_ text: String) async throws(TaskSourceError) -> [String] {
-    guard let config else {
-      return []
-    }
-    return try await config.search(text, http: http)
   }
 }

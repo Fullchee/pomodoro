@@ -28,13 +28,6 @@ internal final class LockPickList {
     }
   }
 
-  /// Called every tick; each list rebuilds only when a line changed.
-  internal func refresh() {
-    for section in sections {
-      section.refresh()
-    }
-  }
-
   /// Each break starts from the full lists, so showing them again empties the search fields.
   internal func show(_ visible: Bool) {
     if visible, column.isHidden {
@@ -47,7 +40,6 @@ internal final class LockPickList {
 
   /// Pins the lists to the right edge of the menu-bar screen's shield.
   internal func attach(to content: NSView) {
-    refresh()
     column.translatesAutoresizingMaskIntoConstraints = false
     content.addSubview(column)
     NSLayoutConstraint.activate([

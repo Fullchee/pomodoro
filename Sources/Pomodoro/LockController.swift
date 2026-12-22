@@ -63,7 +63,6 @@ internal final class LockController {
   private func lock(lines: [String]) {
     update(lines: lines)
     agenda.refresh(now: Date())
-    tickets.refresh()
     guard !isLocked else {
       checkFront()
       return

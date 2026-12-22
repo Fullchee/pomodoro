@@ -10,26 +10,21 @@ import Testing
 internal struct LockPickListTests {
   private final class StubSource: PickSource {
     let name = "Todoist"
-    let emptyMessage = "Nothing due today"
-    var isConnected = true
-    var intentions: [String] = []
-    var problem: TaskSourceError?
-
-    deinit {
-      // Holds only test values.
+    var canSearch = false
+    var lines: PickLines {
+      didSet { onChange() }
     }
-  }
+    var onChange: () -> Void = {
+      // Replaced by the section under test.
+    }
+    var searched: [String] = []
 
-  private final class StubSearch: SearchablePickSource {
-    let name = "Jira"
-    let emptyMessage = "No open tickets"
-    var isConnected = true
-    var intentions = ["DEV-1 Mine"]
-    var problem: TaskSourceError?
-    var answer: Result<[String], TaskSourceError> = .success([])
+    init(_ lines: PickLines) {
+      self.lines = lines
+    }
 
-    func search(_: String) throws(TaskSourceError) -> [String] {
-      try answer.get()
+    func search(_ text: String) {
+      searched.append(text)
     }
 
     deinit {
@@ -49,37 +44,12 @@ internal struct LockPickListTests {
   }
 
   @Test
-  internal func withoutAConfigItSaysToConnect() {
-    let source = StubSource()
-    source.isConnected = false
-    #expect(LockPickSection.message(for: source) == "Connect Todoist from the menu bar")
-  }
-
-  @Test
-  internal func aFailedReadShowsWhy() {
-    let source = StubSource()
-    source.problem = .offline
-    #expect(LockPickSection.message(for: source) == TaskSourceError.offline.description)
-  }
-
-  @Test
-  internal func anEmptyListSaysSoAndAFullOneShowsNoMessage() {
-    let source = StubSource()
-    #expect(LockPickSection.message(for: source) == "Nothing due today")
-    source.intentions = ["Write the report"]
-    #expect(LockPickSection.message(for: source) == nil)
-  }
-
-  @Test
   internal func clickingAnItemFromTheSecondListPicksThatItem() throws {
-    let jira = StubSource()
-    jira.intentions = ["DEV-7 Fix login"]
-    let todoist = StubSource()
-    todoist.intentions = ["Write the report", "Call the bank"]
+    let jira = StubSource(.picks(["DEV-7 Fix login"]))
+    let todoist = StubSource(.picks(["Write the report", "Call the bank"]))
     let list = LockPickList(sources: [jira, todoist], defaults: try Self.defaults())
     var picked: [String] = []
     list.onPick = { picked.append($0) }
-    list.refresh()
     let button = try #require(Self.buttons(in: list.view).first { $0.title == "Call the bank" })
     button.performClick(nil)
     #expect(picked == ["Call the bank"])
@@ -88,10 +58,8 @@ internal struct LockPickListTests {
   @Test
   internal func aFoldedListStaysFoldedOnTheNextLaunch() throws {
     let defaults = try Self.defaults()
-    let jira = StubSource()
-    jira.intentions = ["DEV-7 Fix login"]
+    let jira = StubSource(.picks(["DEV-7 Fix login"]))
     let first = LockPickList(sources: [jira], defaults: defaults)
-    first.refresh()
     let heading = try #require(Self.buttons(in: first.view).first { $0.title.hasSuffix("Todoist") })
     heading.performClick(nil)
     let next = LockPickList(sources: [jira], defaults: defaults)
@@ -99,39 +67,42 @@ internal struct LockPickListTests {
   }
 
   @Test
-  internal func onlyASearchableSourceGetsASearchField() throws {
-    let list = LockPickList(sources: [StubSearch(), StubSource()], defaults: try Self.defaults())
-    #expect(list.sections.map { $0.searchField != nil } == [true, false])
+  internal func onlyASourceThatCanSearchShowsASearchField() throws {
+    let jira = StubSource(.message("Connect Jira from the menu bar"))
+    let list = LockPickList(sources: [jira], defaults: try Self.defaults())
+    #expect(list.sections[0].searchField.isHidden)
+    jira.canSearch = true
+    jira.lines = .message("No open tickets")
+    #expect(!list.sections[0].searchField.isHidden)
   }
 
   @Test
-  internal func aSearchShowsItsMatchesInPlaceOfTheList() async throws {
-    let jira = StubSearch()
-    jira.answer = .success(["DEV-9 Found it"])
+  internal func typingSearchesAndTheNextBreakStartsWithAnEmptySearch() throws {
+    let jira = StubSource(.picks(["DEV-1 Mine"]))
+    let list = LockPickList(sources: [jira], defaults: try Self.defaults())
+    let section = list.sections[0]
+    section.searchField.stringValue = "login"
+    section.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification))
+    #expect(jira.searched == ["login"])
+    list.show(false)
+    list.show(true)
+    #expect(jira.searched == ["login", ""])
+    #expect(section.searchField.stringValue.isEmpty)
+  }
+
+  @Test
+  internal func returnPicksOnlyATopMatch() throws {
+    let jira = StubSource(.picks(["DEV-1 Mine"]))
     let list = LockPickList(sources: [jira], defaults: try Self.defaults())
     var picked: [String] = []
     list.onPick = { picked.append($0) }
-    await list.sections[0].search("found")
-    let titles = Self.buttons(in: list.view).map(\.title)
-    #expect(titles.contains("DEV-9 Found it"))
-    #expect(!titles.contains("DEV-1 Mine"))
-    list.show(false)
-    list.show(true)
-    #expect(Self.buttons(in: list.view).map(\.title).contains("DEV-1 Mine"))
-  }
-
-  @Test
-  internal func searchLinesSayWhatHappened() {
-    let jira = StubSearch()
-    #expect(LockPickSection.lines(for: jira, query: "", found: nil) == .picks(["DEV-1 Mine"]))
-    #expect(LockPickSection.lines(for: jira, query: "x", found: nil) == .message("Searching…"))
-    #expect(LockPickSection.lines(for: jira, query: "x", found: .success([])) == .message("No matches"))
-    #expect(
-      LockPickSection.lines(for: jira, query: "x", found: .failure(.offline))
-        == .message(TaskSourceError.offline.description)
-    )
-    jira.isConnected = false
-    #expect(LockPickSection.lines(for: jira, query: "x", found: nil) == .message("Connect Jira from the menu bar"))
+    let field = list.sections[0].searchField
+    jira.lines = .message("Searching…")
+    field.sendAction(field.action, to: field.target)
+    #expect(picked.isEmpty)
+    jira.lines = .picks(["DEV-9 Found it", "DEV-8 Also"])
+    field.sendAction(field.action, to: field.target)
+    #expect(picked == ["DEV-9 Found it"])
   }
 
   @Test
