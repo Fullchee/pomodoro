@@ -1,5 +1,3 @@
-public import Foundation
-
 /// The app's side of its talk with the daemon: every request it sends, and what the last answers put on screen.
 ///
 /// Call `poll` every tick, and draw `screen` every tick and on each `onChange`; `screen` counts down in between. Every
@@ -110,13 +108,6 @@ public final class DaemonLink {
       let answer = await daemon.send(request)
       waiting.removeAll { $0 == request }
       receive(answer, refusal: delivery.refusal, answersLock: answersLock)
-    }
-  }
-
-  /// The plan's next Work session, starting when the Break ends, or nil off a Break or after a plan's last one.
-  public func upcoming(at now: Date) -> DayLayout.Upcoming? {
-    screen.lock?.breakLeft.flatMap { left in
-      view.upcoming(breakEndsAt: now.addingTimeInterval(Double(left.components.seconds)))
     }
   }
 

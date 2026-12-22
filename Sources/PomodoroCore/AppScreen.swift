@@ -12,7 +12,17 @@ public struct AppScreen: Equatable, Sendable {
     case clear
   }
 
-  private static let startLockLines = ["Ready to work", "Set your intention to start a session"]
+  private static let startLock = LockScreen(
+    lines: ["Ready to work", "Set your intention to start a session"],
+    breakLeft: nil,
+    nextSection: nil,
+    checkInDue: false,
+    review: nil,
+    intentionDue: true,
+    prefill: nil,
+    extendsBreak: false,
+    extendTitle: nil
+  )
   private static let holdLine = "Set your intention to end the break"
 
   /// The lock, the warning panel, or nothing.
@@ -64,6 +74,7 @@ public struct AppScreen: Equatable, Sendable {
         LockScreen(
           lines: holdsForIntention ? lines + [Self.holdLine] : lines,
           breakLeft: remaining,
+          nextSection: LockScreen.NextSection(after: status),
           checkInDue: status.checkInDue,
           review: status.reviewDue ? section.label : nil,
           intentionDue: status.intentionDue,
@@ -74,18 +85,7 @@ public struct AppScreen: Equatable, Sendable {
       )
 
     case (.idle, let status?, _, _) where status.intentionDue && !daemonUnreachable:
-      content = .lock(
-        LockScreen(
-          lines: Self.startLockLines,
-          breakLeft: nil,
-          checkInDue: false,
-          review: nil,
-          intentionDue: true,
-          prefill: nil,
-          extendsBreak: false,
-          extendTitle: nil
-        )
-      )
+      content = .lock(Self.startLock)
 
     case (.warning, let status?, _, let remaining?):
       content = .warning(remaining: remaining, rules: status.rules)

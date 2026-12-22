@@ -8,7 +8,7 @@ extension AppController {
     standup.registerHotKey()
   }
 
-  internal func sendStandupNote() {
+  private func sendStandupNote() {
     link.send(.standupNote(standup.note.textView.string))
   }
 }

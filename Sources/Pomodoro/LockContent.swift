@@ -3,12 +3,13 @@ import PomodoroCore
 
 /// Everything a lock draws and asks, on whatever views the lock covers the screens with.
 ///
-/// Call `fill` and `show` in any order: every shield always shows the newest screen.
+/// Call `fill` and `show` in any order: every shield always shows the newest screen. When a lock lifts, the Stand-up
+/// note goes out through `onRequest`, and the next lock starts with no section open on the Day timeline.
 @MainActor
 internal final class LockContent {
   private static let lineSpacing: CGFloat = 20
 
-  /// Called with what a click or a typed intention asks the daemon for.
+  /// Called with what a click, a typed intention or a lift asks the daemon for.
   internal var onRequest: (DaemonRequest) -> Void = { _ in
     // Requests before the app sets a handler go nowhere.
   }
@@ -20,6 +21,7 @@ internal final class LockContent {
   private let prompt = IntentionPrompt()
   private let standup: StandupPanel
   private let agenda: LockAgenda
+  private let timeline: DayTimeline
   private let day: LockDayTimeline
   private let tickets: LockPickList
 
@@ -36,6 +38,7 @@ internal final class LockContent {
   ) {
     self.standup = standup
     agenda = LockAgenda(calendar: calendar)
+    self.timeline = timeline
     day = LockDayTimeline(timeline)
     tickets = LockPickList(sources: sources, defaults: defaults)
     tickets.onPick = { [prompt] intention in prompt.choose(intention) }
@@ -57,11 +60,20 @@ internal final class LockContent {
 
   /// Called every tick while a lock shows, and with nil once it lifts.
   internal func show(_ screen: LockScreen?) {
+    let lifts = shown != nil && screen == nil
     shown = screen
     drawRows()
-    if screen != nil { agenda.refresh(now: Date()) }
+    if let screen {
+      let now = Date()
+      agenda.refresh(now: now)
+      timeline.show(upcoming: DayLayout.Upcoming(on: screen, at: now), at: now)
+    }
     prompt.show(screen)
     tickets.show(prompt.isAskingForIntention)
+    if lifts {
+      timeline.reset()
+      onRequest(.standupNote(standup.note.textView.string))
+    }
   }
 
   /// Updates the rows that every shield has its own copy of.

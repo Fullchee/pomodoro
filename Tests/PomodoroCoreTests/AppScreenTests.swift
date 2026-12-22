@@ -44,7 +44,6 @@ internal struct AppScreenTests {
     var onBreak = try draftPlanStatus(at: 21)
     onBreak.checkInDue = true
     onBreak.reviewDue = true
-    onBreak.nextLabel = "Edit"
     let shown = screen(onBreak)
     #expect(
       shown.content
@@ -52,6 +51,7 @@ internal struct AppScreenTests {
           LockScreen(
             lines: ["Break: 5 min, after 20 min of work", "4m", "Draft"],
             breakLeft: .seconds(240),
+            nextSection: LockScreen.NextSection(label: "Edit", task: "Spec", minutes: 40),
             checkInDue: true,
             review: "Draft",
             intentionDue: true,
@@ -64,6 +64,23 @@ internal struct AppScreenTests {
     #expect(shown.menuTitle == "Break 4m")
     #expect(shown.glyph == .locked)
     #expect(shown.badge == nil)
+  }
+
+  @Test
+  internal func theBreakAfterAPlansLastSectionHasNoNextSection() throws {
+    var timeline = Timeline()
+    _ = try timeline.start(.single(label: "Draft", minutes: 20), at: at(0))
+    _ = timeline.catchUp(MacReading(now: at(21)))
+    let lock = try #require(screen(Status(timeline, at: at(21))).lock)
+    #expect(lock.nextSection == nil)
+    #expect(DayLayout.Upcoming(on: lock, at: minutes(0)) == nil)
+  }
+
+  @Test
+  internal func theNextSectionStartsWhenTheCountedDownBreakEnds() throws {
+    let lock = try #require(screen(try draftPlanStatus(at: 21), elapsed: .seconds(60)).lock)
+    let expected = DayLayout.Upcoming(label: "Edit", task: "Spec", start: minutes(3), minutes: 40)
+    #expect(DayLayout.Upcoming(on: lock, at: minutes(0)) == expected)
   }
 
   @Test
@@ -118,6 +135,7 @@ internal struct AppScreenTests {
           LockScreen(
             lines: ["Ready to work", "Set your intention to start a session"],
             breakLeft: nil,
+            nextSection: nil,
             checkInDue: false,
             review: nil,
             intentionDue: true,

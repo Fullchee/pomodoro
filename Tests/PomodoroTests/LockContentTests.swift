@@ -17,6 +17,7 @@ internal struct LockContentTests {
   private let first = NSView()
   private let second = NSView()
   private let standup: StandupPanel
+  private let timeline: DayTimeline
   private let content: LockContent
 
   internal init() throws {
@@ -24,17 +25,19 @@ internal struct LockContentTests {
     standup = StandupPanel(
       note: StandupNote(file: FileManager.default.temporaryDirectory.appending(components: id, "standup.rtf"))
     )
+    timeline = DayTimeline(daemon: DaemonClient(transport: NoDaemon()), clock: MachContinuousClock())
     content = LockContent(
       standup: standup,
       calendar: LocalCalendar(store: MemoryCalendarStore()),
       sources: [StubPickSource(.picks(["DEV-7 Fix login"]))],
-      timeline: DayTimeline(daemon: DaemonClient(transport: NoDaemon()), clock: MachContinuousClock()),
+      timeline: timeline,
       defaults: try #require(UserDefaults(suiteName: id))
     )
   }
 
   private static func screen(
     lines: [String] = ["Break", "4:59"],
+    nextSection: LockScreen.NextSection? = nil,
     checkInDue: Bool = false,
     review: String? = nil,
     intentionDue: Bool = false,
@@ -44,7 +47,8 @@ internal struct LockContentTests {
   ) -> LockScreen {
     LockScreen(
       lines: lines,
-      breakLeft: nil,
+      breakLeft: .seconds(299),
+      nextSection: nextSection,
       checkInDue: checkInDue,
       review: review,
       intentionDue: intentionDue,
@@ -151,6 +155,34 @@ internal struct LockContentTests {
         .checkIn(score: 3), .skipCheckIn, .review(.partly), .setIntention("Draft"), .extendBreak, .extend,
       ]
     )
+  }
+
+  @Test
+  internal func theDayTimelineStripesTheNextSectionWhileALockShows() {
+    content.show(Self.screen(nextSection: LockScreen.NextSection(label: "Edit", task: "Ship", minutes: 25)))
+    let blocks = timeline.layout?.blocks ?? []
+    #expect(blocks.map { [$0.label, $0.task, $0.length] } == [["Edit", "Ship", "25min"]])
+    #expect(blocks.map(\.kind) == [.upcoming])
+    content.show(Self.screen())
+    #expect(timeline.layout?.blocks.isEmpty == true)
+  }
+
+  @Test
+  internal func aLiftSendsTheStandupNoteOnceAndLeavesNothingOpen() {
+    var requests: [DaemonRequest] = []
+    content.onRequest = { requests.append($0) }
+    standup.note.textView.string = "Shipped it"
+    content.show(nil)
+    content.show(Self.screen())
+    timeline.pointer(.press, at: 0)
+    timeline.pointer(.release, at: 0)
+    #expect(timeline.open != nil)
+    #expect(requests.isEmpty)
+    content.show(nil)
+    content.show(nil)
+    #expect(requests == [.standupNote("Shipped it")])
+    #expect(timeline.layout == nil)
+    #expect(timeline.open == nil)
   }
 
   @Test

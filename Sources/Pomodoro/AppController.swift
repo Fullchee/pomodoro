@@ -18,13 +18,12 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
   private let calendar = LocalCalendar(store: EventKitCalendarStore())
   private let jira = TaskSource.jira()
   private let todoist = TaskSource.todoist()
-  private lazy var dayTimeline = DayTimeline(daemon: daemon, clock: clock)
   internal let standup = StandupPanel(note: StandupNote(file: StandupNote.defaultFile))
   private lazy var lockContent = LockContent(
     standup: standup,
     calendar: calendar,
     sources: [jira, todoist],
-    timeline: dayTimeline,
+    timeline: DayTimeline(daemon: daemon, clock: clock),
     defaults: .standard
   )
   internal private(set) lazy var lock = LockController(content: lockContent)
@@ -97,16 +96,10 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
     if case .lock(let lockScreen) = shown.content {
       // An app-modal dialog blocks clicks on the shields, so the intention field and buttons couldn't be reached.
       if NSApp.modalWindow != nil { NSApp.abortModal() }
-      let now = Date()
-      dayTimeline.show(upcoming: link.upcoming(at: now), at: now)
       lock.show(lockScreen)
-      return
+    } else {
+      lock.unlock()
     }
-    if lock.isLocked {
-      dayTimeline.reset()
-      sendStandupNote()
-    }
-    lock.unlock()
   }
 
   /// The Jira page for a label that starts with a ticket key, once Jira is connected.

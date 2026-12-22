@@ -1,5 +1,3 @@
-import Foundation
-
 /// What the app last heard from the daemon, and the `AppScreen` it gives at any instant.
 ///
 /// Give it every answer; it keeps the last status through a failure, so a Break stays locked until its own end.
@@ -31,11 +29,6 @@ internal struct DaemonView: Sendable {
     case .ok, .settings, .context, .today:
       break
     }
-  }
-
-  /// The plan's next Work session for the Day timeline, or nil off a Break or after a plan's last one.
-  internal func upcoming(breakEndsAt: Date) -> DayLayout.Upcoming? {
-    status.flatMap { DayLayout.Upcoming(after: $0, breakEndsAt: breakEndsAt) }
   }
 
   /// What the app shows at `now`, counting down from the last status.

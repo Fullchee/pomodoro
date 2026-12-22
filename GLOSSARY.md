@@ -21,7 +21,7 @@ The lock that covers the screens while idle when auto-start waits for an **Inten
 _Avoid_: Idle lock, ready screen
 
 **Lock content**:
-What a **Break** lock or **Start lock** shows: the big text and Check-in on every screen, and on the first screen also the review, **Intention**, **Extension** button, **Stand-up note**, today's events, **Day timeline** and **Task source** lists. Those lists show only while an Intention is asked for. The **Self-test**'s invisible lock has none.
+What a **Break** lock or **Start lock** shows: the big text and Check-in on every screen, and on the first screen also the review, **Intention**, **Extension** button, **Stand-up note**, today's events, **Day timeline** and **Task source** lists. Those lists show only while an Intention is asked for. When the lock lifts, the note goes to the Journal and any section open on the Day timeline closes. The **Self-test**'s invisible lock has none.
 _Avoid_: Lock UI, lock view, shield content
 
 **Warning**:

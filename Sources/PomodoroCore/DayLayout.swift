@@ -22,12 +22,17 @@ public struct DayLayout: Equatable, Sendable {
       self.minutes = minutes
     }
 
-    /// The plan's section after the break, starting when the break ends; nil off a break or after a plan's last one.
-    internal init?(after status: Status, breakEndsAt: Date) {
-      guard status.phase == .onBreak, let next = status.nextLabel, let length = status.nextMinutes,
-        let section = status.section
-      else { return nil }
-      self.init(label: next, task: section.task, start: breakEndsAt, minutes: length)
+    /// The lock's next section, starting when its Break ends; nil when the lock has none.
+    public init?(on lock: LockScreen, at now: Date) {
+      guard let left = lock.breakLeft, let next = lock.nextSection else {
+        return nil
+      }
+      self.init(
+        label: next.label,
+        task: next.task,
+        start: now.addingTimeInterval(Double(left.components.seconds)),
+        minutes: next.minutes
+      )
     }
   }
 

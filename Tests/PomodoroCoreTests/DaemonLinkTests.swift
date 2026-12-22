@@ -219,17 +219,6 @@ internal final class DaemonLinkTests {
     #expect(logged.map { $0.prefix { $0 != ":" } } == ["report not delivered", "stand-up note not sent"])
   }
 
-  @Test
-  internal func onlyTheBreakHasAnUpcomingWorkSession() async {
-    await startWork()
-    #expect(link.upcoming(at: minutes(0)) == nil)
-    daemon.fakeClock.advance(by: .seconds(20 * 60))
-    await link.poll(.quiet)?.value
-    daemon.fakeClock.advance(by: .seconds(60))
-    let expected = DayLayout.Upcoming(label: "Edit", task: "Ship", start: minutes(4), minutes: 25)
-    #expect(link.upcoming(at: minutes(0)) == expected)
-  }
-
   deinit {
     // Each test's daemon is in memory.
   }
