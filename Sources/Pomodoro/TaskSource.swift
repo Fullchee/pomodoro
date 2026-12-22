@@ -1,55 +1,40 @@
 import Foundation
 import PomodoroCore
-import Security
 
 /// A generic class can't hold a static stored constant.
 private let kRefreshSeconds: TimeInterval = 300
-/// `just install` saves a config from another process, so the running app re-reads the Keychain on this.
+/// `just install` saves a config from another process, so the running app reloads its config on this.
 private let kConfigChanged = Notification.Name("local.pomodoro.taskSourceConfigChanged")
 
 /// One service's intentions for the break lock, re-read every 5 minutes.
 ///
-/// The config lives in the login Keychain, read once at launch: a Keychain prompt would sit unseen behind the lock.
+/// The saved config is read at launch, not at the lock: a Keychain prompt would sit unseen behind the lock.
 @MainActor
 internal final class TaskSource<Config: TaskSourceConfig>: PickSource {
-  internal enum KeychainError: LocalizedError {
-    case status(OSStatus)
-
-    internal var errorDescription: String? {
-      switch self {
-      case .status(let status):
-        "Keychain error \(status): \(SecCopyErrorMessageString(status, nil) as String? ?? "unknown")"
-      }
-    }
-  }
-
   internal let name: String
   internal let emptyMessage: String
   internal private(set) var config: Config?
   internal private(set) var intentions: [String] = []
   internal private(set) var problem: TaskSourceError?
-  private let keychainService: String
-  private let http = URLSessionHTTPClient()
+  private let store: any TaskSourceConfigStore
+  private let http: any HTTPClient
   private var timer: Timer?
-  private var reading = false
+  /// Counts the configs this source has held, so an answer can tell whether its config was replaced.
+  private var configNumber = 0
+  private var readingConfigNumber: Int?
   private var observer: (any NSObjectProtocol)?
 
   internal var isConnected: Bool { config != nil }
 
-  private var query: [CFString: Any] {
-    [kSecClass: kSecClassGenericPassword, kSecAttrService: keychainService]
-  }
-
-  /// `keychainService` names the Keychain item that holds the config.
-  internal init(name: String, keychainService: String, emptyMessage: String) {
+  internal init(name: String, emptyMessage: String, store: any TaskSourceConfigStore, http: any HTTPClient) {
     self.name = name
-    self.keychainService = keychainService
     self.emptyMessage = emptyMessage
+    self.store = store
+    self.http = http
   }
 
   /// Reads the saved config and re-reads the list now and every 5 minutes.
   internal func start() {
-    config = load()
     observer = DistributedNotificationCenter.default().addObserver(
       forName: kConfigChanged, object: nil, queue: .main
     ) { _ in
@@ -60,38 +45,31 @@ internal final class TaskSource<Config: TaskSourceConfig>: PickSource {
     }
     RunLoop.main.add(repeating, forMode: .common)
     timer = repeating
-    refresh()
+    reload()
   }
 
   /// Saves the config, or removes it when nil, then re-reads the list.
-  internal func connect(_ config: Config?) async throws {
-    SecItemDelete(query as CFDictionary)
-    if let config {
-      var item = query
-      item[kSecValueData] = try JSONEncoder().encode(config)
-      let status = SecItemAdd(item as CFDictionary, nil)
-      guard status == errSecSuccess else {
-        throw KeychainError.status(status)
-      }
+  ///
+  /// Returns this config's own answer, even when another connect replaced it meanwhile.
+  @discardableResult
+  internal func connect(_ config: Config?) async throws -> Result<[String], TaskSourceError> {
+    try store.save(config.map { try JSONEncoder().encode($0) })
+    replaceConfig(with: config)
+    guard let config else {
+      return .success([])
     }
-    self.config = config
-    intentions = []
-    problem = nil
-    await read()
+    return await read(config)
   }
 
   /// Validates and saves the config, then says how many items it found or why it failed.
   internal func connectReport(_ config: Config) async -> (message: String, isConnected: Bool) {
     do {
       try config.validate()
-      try await connect(config)
+      let found = try await connect(config).get()
+      return ("Connected: \(found.count) to pick from", true)
     } catch {
       return ("\(error)", false)
     }
-    if let problem {
-      return (problem.description, false)
-    }
-    return ("Connected: \(intentions.count) to pick from", true)
   }
 
   /// Saves the JSON config `just install` pipes in, prints the result and tells the running app to reload.
@@ -110,41 +88,51 @@ internal final class TaskSource<Config: TaskSourceConfig>: PickSource {
     return report.isConnected
   }
 
-  private func reload() {
-    config = load()
-    intentions = []
-    problem = nil
+  /// Reads the saved config again after another process changed it, then re-reads the list.
+  internal func reload() {
+    replaceConfig(with: store.load().flatMap { try? JSONDecoder().decode(Config.self, from: $0) })
     refresh()
   }
 
-  private func load() -> Config? {
-    var item = query
-    item[kSecReturnData] = true
-    var result: CFTypeRef?
-    // The Keychain writes the item's data into `result`, which this function owns for the call.
-    let status = unsafe SecItemCopyMatching(item as CFDictionary, &result)
-    guard status == errSecSuccess, let data = result as? Data else {
-      return nil
-    }
-    return try? JSONDecoder().decode(Config.self, from: data)
+  private func replaceConfig(with config: Config?) {
+    self.config = config
+    configNumber += 1
+    intentions = []
+    problem = nil
   }
 
   private func refresh() {
-    Task { await read() }
+    Task {
+      guard let config, readingConfigNumber != configNumber else {
+        return
+      }
+      await read(config)
+    }
   }
 
-  private func read() async {
-    guard let config, !reading else {
-      return
-    }
-    reading = true
-    defer { reading = false }
+  @discardableResult
+  private func read(_ config: Config) async -> Result<[String], TaskSourceError> {
+    let number = configNumber
+    readingConfigNumber = number
+    let answer: Result<[String], TaskSourceError>
     do {
-      intentions = try await config.intentions(http: http)
-      problem = nil
+      answer = .success(try await config.intentions(http: http))
     } catch {
+      answer = .failure(error)
+    }
+    guard number == configNumber else {
+      return answer
+    }
+    readingConfigNumber = nil
+    switch answer {
+    case .success(let found):
+      intentions = found
+      problem = nil
+
+    case .failure(let error):
       problem = error
     }
+    return answer
   }
 
   isolated deinit {
@@ -155,13 +143,23 @@ internal final class TaskSource<Config: TaskSourceConfig>: PickSource {
 
 extension TaskSource where Config == JiraConfig {
   internal static func jira() -> TaskSource<JiraConfig> {
-    TaskSource(name: "Jira", keychainService: "local.pomodoro.jira", emptyMessage: "No open tickets")
+    TaskSource(
+      name: "Jira",
+      emptyMessage: "No open tickets",
+      store: KeychainConfigStore(service: "local.pomodoro.jira"),
+      http: URLSessionHTTPClient()
+    )
   }
 }
 
 extension TaskSource where Config == TodoistConfig {
   internal static func todoist() -> TaskSource<TodoistConfig> {
-    TaskSource(name: "Todoist", keychainService: "local.pomodoro.todoist", emptyMessage: "Nothing due today")
+    TaskSource(
+      name: "Todoist",
+      emptyMessage: "Nothing due today",
+      store: KeychainConfigStore(service: "local.pomodoro.todoist"),
+      http: URLSessionHTTPClient()
+    )
   }
 }
 

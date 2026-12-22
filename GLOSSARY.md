@@ -59,3 +59,7 @@ _Avoid_: Sync, flush
 **Alert queue**:
 What this Mac still owes the **Settings password** holder and healthchecks.io: pushes, which wait and retry when they fail, and pings, which don't.
 _Avoid_: Outbox, notifications
+
+**Task source**:
+A service the **Break** lock lists items from to pick as an **Intention**: Jira or Todoist. Connecting again replaces its config, and only the newest config's answer counts.
+_Avoid_: Integration, provider
