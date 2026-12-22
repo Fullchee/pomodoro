@@ -16,7 +16,7 @@ internal enum SectionEdit: Codable, Equatable, Sendable {
     }
   }
 
-  /// `sections` with each edit applied in order, by start time.
+  /// `sections` with each edit applied in order, by start time; the last of several copies of a section wins.
   internal static func apply(_ edits: [Self], to sections: [DaySection]) -> [DaySection] {
     var byID = Dictionary(sections.map { ($0.clientID, $0) }) { _, newer in newer }
     for edit in edits {

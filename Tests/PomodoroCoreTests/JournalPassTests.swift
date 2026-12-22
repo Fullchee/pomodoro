@@ -75,6 +75,13 @@ internal struct JournalPassTests {
     }
   }
 
+  /// This Mac's queue after its Work session `label` ran for 25 minutes from `start`.
+  private static func finished(_ label: String, at start: Double) -> JournalSync {
+    var queue = started(label, minutes: 25, autoStarted: false, at: minutes(start))
+    record(.sectionEnded(label: label, outcome: .done, breakMinutes: 5, at: at(start + 25)), in: &queue)
+    return queue
+  }
+
   private static func labels(_ pass: JournalPass, _ queue: JournalSync = JournalSync()) -> [String] {
     pass.sections(queue, day: today).map(\.label)
   }
@@ -184,11 +191,18 @@ internal struct JournalPassTests {
 
   @Test
   internal func thisMacsCopyWinsOverTheAnswer() {
-    var queue = started("Mac", minutes: 25, autoStarted: false, at: minutes(360))
-    record(.sectionEnded(label: "Mac", outcome: .done, breakMinutes: 5, at: at(385)), in: &queue)
+    let queue = Self.finished("Mac", at: 360)
     let mac = queue.history.map(\.clientID.wireID)
     let pass = Self.answered(mac.map { Self.section("Journal", id: $0, at: 360) })
     #expect(Self.labels(pass, queue) == ["Mac"])
+  }
+
+  @Test
+  internal func everyDevicesSectionsShowByStartWithoutThisMacsOtherDays() {
+    var queue = Self.finished("Mac", at: 390)
+    queue.history += Self.finished("Yesterday", at: -600).history
+    let pass = Self.answered([Self.section("Late", id: "l", at: 420), Self.section("Early", id: "e", at: 360)])
+    #expect(Self.labels(pass, queue) == ["Early", "Mac", "Late"])
   }
 
   @Test

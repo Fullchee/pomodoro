@@ -64,17 +64,4 @@ public struct DaySection: Codable, Equatable, Sendable {
     section.plannedMinutes = section.actualMinutes
     return section
   }
-
-  /// The sections that started on `day`, by start time.
-  ///
-  /// This Mac's copy wins over the Journal's: it holds sections not yet uploaded and works offline.
-  internal static func merge(journal: [Self], local: [FinishedSection], day: String) -> [Self] {
-    var byID: [String: Self] = [:]
-    for section in journal + local.map(Self.init) {
-      byID[section.clientID] = section
-    }
-    return byID.values
-      .filter { JournalDay.of($0.startedAt) == day }
-      .sorted { ($0.startedAt, $0.clientID) < ($1.startedAt, $1.clientID) }
-  }
 }

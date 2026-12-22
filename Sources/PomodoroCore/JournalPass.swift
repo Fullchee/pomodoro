@@ -103,10 +103,13 @@ internal struct JournalPass: Equatable, Sendable {
     day = SectionEdit.apply([queue.delete(clientID: clientID)], to: day)
   }
 
-  /// The Day timeline for `day`: the Journal's answer, then this Mac's sections, then the edits waiting to upload.
+  /// The Day timeline: the Work sessions that started on `day`, by start time.
+  ///
+  /// This Mac's copy wins over the Journal's answer, because it holds sections not yet uploaded and works offline.
+  /// The edits waiting to upload win over both.
   internal func sections(_ queue: JournalSync, day: String) -> [DaySection] {
-    let local = queue.history + queue.sections
-    return SectionEdit.apply(queue.edits, to: DaySection.merge(journal: self.day, local: local, day: day))
+    let local = (queue.history + queue.sections).map(DaySection.init)
+    return SectionEdit.apply(queue.edits, to: self.day + local)
       .filter { JournalDay.of($0.startedAt) == day }
   }
 }

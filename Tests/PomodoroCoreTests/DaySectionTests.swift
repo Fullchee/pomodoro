@@ -8,19 +8,6 @@ import Testing
 internal struct DaySectionTests {
   private static let today = "2027-01-15"
 
-  private static func local(_ label: String, at start: Double) -> FinishedSection {
-    FinishedSection(
-      clientID: UUID(),
-      planID: UUID(),
-      task: "Ship",
-      label: label,
-      plannedMinutes: 25,
-      startedAt: minutes(start),
-      endedAt: minutes(start + 25),
-      outcome: .done
-    )
-  }
-
   private static func journal(_ label: String, id: String, at start: Double) -> DaySection {
     DaySection(
       clientID: id,
@@ -31,25 +18,6 @@ internal struct DaySectionTests {
       endedAt: minutes(start + 25),
       outcome: .missed
     )
-  }
-
-  @Test
-  internal func thisMacsCopyWinsOverTheJournals() {
-    let mine = Self.local("Code renamed", at: 360)
-    let theirs = Self.journal("Code", id: mine.clientID.wireID, at: 360)
-    let merged = DaySection.merge(journal: [theirs], local: [mine, mine], day: Self.today)
-    #expect(merged.map(\.label) == ["Code renamed"])
-    #expect(merged.first?.outcome == .done)
-  }
-
-  @Test
-  internal func keepsOnlyTodaySortedByStart() {
-    let merged = DaySection.merge(
-      journal: [Self.journal("Phone", id: "a", at: 400), Self.journal("Yesterday", id: "b", at: -200)],
-      local: [Self.local("Mac", at: 300)],
-      day: Self.today
-    )
-    #expect(merged.map(\.label) == ["Mac", "Phone"])
   }
 
   @Test
