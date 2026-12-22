@@ -12,11 +12,13 @@ extension DaemonService {
   @discardableResult
   internal func begin(_ plan: Plan, autoStarted: Bool, in state: inout State) -> DaemonError? {
     let rules = state.config.rules
-    // Auto-start already sizes its section to the cap.
-    let cap = autoStarted ? nil : rules.maxSectionMinutes(zone: zone(state))
     do {
       let events = try state.timeline.start(
-        plan, at: clock.now, rules: rules, autoStarted: autoStarted, maxMinutes: cap
+        plan,
+        at: clock.now,
+        rules: rules,
+        autoStarted: autoStarted,
+        maxMinutes: rules.maxSectionMinutes(zone: zone(state))
       )
       record(events, in: &state)
       return nil

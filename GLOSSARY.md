@@ -89,5 +89,5 @@ What the Mac is doing at one moment: how long it slept, whether a call or Held m
 _Avoid_: Snapshot, sample, activity
 
 **Last activity**:
-What the app last told the daemon: input idle time, the mic and camera, and the Mac's calendar. The daemon believes it for 5 seconds, then the app counts as gone, with no call, Held meeting or idle time. The calendar outlives that, so a **Work session** still ends before the next event. Each **Mac reading** is made from it.
+What the app last told the daemon: input idle time, the mic and camera, and the Mac's calendar. The daemon believes it for 5 seconds, then the app counts as gone, with no call, Held meeting or idle time. The calendar outlives that, so a **Work session** still ends before the next event. Each **Mac reading** is made from it, and so is the length of an auto-started **Work session**: the default, cut to fit the **Storm or Rain cap** and the time before the next event.
 _Avoid_: Fresh activity, app report, heartbeat

@@ -78,21 +78,12 @@ public struct BusyTimes: Codable, Equatable, Sendable {
     todaysEvents(at: now).map(\.start).filter { $0 > now }.min()
   }
 
-  /// The minutes an auto-started section may run now, or nil when it may not start.
-  ///
-  /// With no busy times for today, the offline default holds: no event, the full base length.
-  public func autoStartMinutes(at now: Date, base: Int, gapMinutes: Int) -> Int? {
+  /// The whole minutes from `now` to today's next event, 0 during one; nil with none, or with no busy times for today.
+  public func freeMinutes(from now: Date) -> Int? {
     if todaysEvents(at: now).contains(where: { $0.start <= now && now < $0.end }) {
-      return nil
+      return 0
     }
-    guard let next = nextStart(after: now) else {
-      return base
-    }
-    let free = Int(next.timeIntervalSince(now) / Double(TimeUnits.secondsPerMinute)) - gapMinutes
-    guard free >= Rules.sectionMinutes.lowerBound else {
-      return nil
-    }
-    return min(base, free)
+    return nextStart(after: now).map { Int($0.timeIntervalSince(now) / Double(TimeUnits.secondsPerMinute)) }
   }
 
   /// Whether one of today's events is on at `now` with a title that contains a Meeting pattern, ignoring case.

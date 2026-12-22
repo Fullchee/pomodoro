@@ -169,16 +169,14 @@ public final class DaemonService: Sendable {
     begin(.single(label: intention, minutes: minutes), autoStarted: true, in: &state)
   }
 
-  /// Idle and active with no event now: the default length, capped on a Storm or Rain Day.
-  ///
-  /// It ends before the next event. Unknown busy times mean no event.
+  /// The minutes a Work session may auto-start for now; nil unless idle.
   internal func autoStartMinutes(_ state: State) -> Int? {
     guard state.timeline.state == .idle else {
       return nil
     }
-    let base = min(Rules.defaultSectionMinutes, state.config.rules.maxSectionMinutes(zone: zone(state)))
-    let gap = state.config.rules.minutesBeforeEvent
-    return state.lastActivity.autoStartMinutes(at: clock.now, wall: host.wallClock, base: base, gapMinutes: gap)
+    return state.lastActivity.autoStartMinutes(
+      at: clock.now, wall: host.wallClock, rules: state.config.rules, zone: zone(state)
+    )
   }
 
   internal func zone(_ state: State) -> CheckInZone? {

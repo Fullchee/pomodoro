@@ -44,11 +44,19 @@ internal struct LastActivity {
   }
 
   /// The minutes an auto-started Work session may run now; nil with no recent input, or no room before an event.
-  internal func autoStartMinutes(at now: MonotonicInstant, wall: Date, base: Int, gapMinutes: Int) -> Int? {
+  ///
+  /// It is the default length, under the Storm or Rain cap for `zone`, and its Break ends before the next event.
+  /// Unknown busy times mean no event.
+  internal func autoStartMinutes(at now: MonotonicInstant, wall: Date, rules: Rules, zone: CheckInZone?) -> Int? {
     guard let report = fresh(at: now), report.activity.isActive else {
       return nil
     }
-    return busy.autoStartMinutes(at: wall, base: base, gapMinutes: gapMinutes)
+    let longest = min(Rules.defaultSectionMinutes, rules.maxSectionMinutes(zone: zone))
+    guard let free = busy.freeMinutes(from: wall) else {
+      return longest
+    }
+    let room = free - rules.minutesBeforeEvent
+    return room >= Rules.sectionMinutes.lowerBound ? min(longest, room) : nil
   }
 
   private func fresh(at now: MonotonicInstant) -> Report? {

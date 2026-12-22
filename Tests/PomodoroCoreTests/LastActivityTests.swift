@@ -35,13 +35,19 @@ internal struct LastActivityTests {
     return last.reading(at: seconds(now), wall: wall, slept: slept, meetingPatterns: Self.patterns)
   }
 
+  private func autoStartMinutes(
+    _ last: LastActivity, at now: Int = 100, rules: Rules = Rules(), zone: CheckInZone? = nil
+  ) -> Int? {
+    last.autoStartMinutes(at: seconds(now), wall: kMorning, rules: rules, zone: zone)
+  }
+
   @Test
   internal func withNoReportOnlyTheSleepIsKnown() {
     let last = LastActivity()
     #expect(reading(last, at: 100, slept: .seconds(60)) == MacReading(now: seconds(100), slept: .seconds(60)))
     #expect(last.busy == .unread)
     #expect(last.call(at: seconds(100)) == nil)
-    #expect(last.autoStartMinutes(at: seconds(100), wall: kMorning, base: 25, gapMinutes: 10) == nil)
+    #expect(last.autoStartMinutes(at: seconds(100), wall: kMorning, rules: Rules(), zone: nil) == nil)
   }
 
   @Test
@@ -76,13 +82,44 @@ internal struct LastActivityTests {
 
   @Test
   internal func autoStartNeedsAFreshReportWithRecentInput() {
-    let minutesAt = { (last: LastActivity, now: Int) in
-      last.autoStartMinutes(at: seconds(now), wall: kMorning, base: 25, gapMinutes: 10)
-    }
-    #expect(minutesAt(reported(idleSeconds: 59), 105) == 25)
-    #expect(minutesAt(reported(idleSeconds: 60), 105) == nil)
-    #expect(minutesAt(reported(idleSeconds: 59), 106) == nil)
-    #expect(minutesAt(reported(events: [event(from: 25, to: 60)]), 105) == 15)
+    #expect(autoStartMinutes(reported(idleSeconds: 59), at: 105) == 25)
+    #expect(autoStartMinutes(reported(idleSeconds: 60), at: 105) == nil)
+    #expect(autoStartMinutes(reported(idleSeconds: 59), at: 106) == nil)
+  }
+
+  @Test(arguments: [(CheckInZone.storm, 15), (.rain, 15), (.cloud, 25), (.sun, 25)])
+  internal func autoStartStaysUnderTheStormOrRainCap(zone: CheckInZone, minutes: Int) {
+    var rules = Rules()
+    rules.stormOrRainCapMinutes = 15
+    #expect(autoStartMinutes(reported(), rules: rules, zone: zone) == minutes)
+  }
+
+  @Test
+  internal func aCapAboveTheDefaultLengthDoesNotRaiseAutoStart() {
+    var rules = Rules()
+    rules.stormOrRainCapMinutes = 40
+    #expect(autoStartMinutes(reported(), rules: rules, zone: .storm) == 25)
+  }
+
+  /// The default 5-minute calendar gap and the 5-minute break leave 10 minutes free before the event.
+  @Test(arguments: [(35.0, 25), (34, 24), (20, 10), (19, nil), (-5, nil)] as [(Double, Int?)])
+  internal func autoStartLeavesRoomBeforeTheNextEvent(eventStart: Double, minutes: Int?) {
+    #expect(autoStartMinutes(reported(events: [event(from: eventStart, to: 60)])) == minutes)
+  }
+
+  @Test
+  internal func aLongerCalendarGapShortensAutoStart() {
+    var rules = Rules()
+    rules.calendarGapMinutes = 10
+    #expect(autoStartMinutes(reported(events: [event(from: 35, to: 60)]), rules: rules) == 20)
+  }
+
+  @Test
+  internal func theShorterOfTheCapAndTheRoomBeforeAnEventWins() {
+    var rules = Rules()
+    rules.stormOrRainCapMinutes = 15
+    #expect(autoStartMinutes(reported(events: [event(from: 30, to: 60)]), rules: rules, zone: .rain) == 15)
+    #expect(autoStartMinutes(reported(events: [event(from: 22, to: 60)]), rules: rules, zone: .rain) == 12)
   }
 
   @Test
