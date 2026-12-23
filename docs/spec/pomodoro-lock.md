@@ -135,17 +135,22 @@ Uploads use the Macs' existing Access service token. Access admits that token pe
 | **`POST /api/pomodoro/mac`** | Batch upload of sections and events, `authorizeWriter`, like `/api/screen-time/mac` |
 | **`GET /api/plan/busy/mac`** | Busy times for the daemon's auto-start and `pomo context`. Today `/api/plan/busy` is owner-only (`authorize`). |
 | **`POST /api/check-ins/mac`** | Saves a Check-in from the lock screen: score, zone, `doing` = section label |
-| **`GET` and `POST /api/pomodoro/now`** | The shared timeline: the current section or break. The phone reads it, and the phone and Mac claim it on start. |
+| **`GET` and `POST /api/pomodoro/now/mac`** | The shared timeline: the current section or break. The phone and the Macs read it, and claim it on start. |
 | **Dashboard** | Breaks taken, focus minutes, on-time rate, planned vs. actual, tamper events |
 | **Target measure** | `focus-time`, like `screen-time` (rebuilds `goal_targets` for the CHECK) |
 | **Glossary** | Add **Section**, **Plan** (check for a clash with "Plan the day"), **Break** |
 
 ## Android companion
 
-- **Blocker**: an `AccessibilityService` in `modules/journal-android` watches the foreground app. When Orca opens during a break, it shows a full-screen activity with the countdown, then sends me home.
-- **Auto-start**: Orca opens with no section running → `POST /api/pomodoro/now` claims a 25-minute section.
-- **Sync**: polls `/api/pomodoro/now` every 30 s while Orca is open, and receives an FCM push on change if polling proves too slow.
-- **Tampering**: the service being turned off, or the app being force-stopped, posts an event on next launch, and the Worker sends the ntfy alert.
+- **App**: "Orca blocker" (`dev.fullchee.orcablocker`), a small Kotlin app in the journal repo's `shell/android/blocker/`. I install each version by hand.
+- **Sign-in**: its own Access service token, pasted into its setup screen. Access admits the token to `/api/pomodoro/mac` and `/api/pomodoro/now/mac` only.
+- **Blocker**: an `AccessibilityService` watches the foreground app. When Orca (`dev.orca.app`) opens during a break, it shows a full-screen activity with the countdown, then sends me home.
+- **Auto-start**: Orca opens with no section running → `POST /api/pomodoro/now/mac` claims a 25-minute section.
+- **Sync**: polls `/api/pomodoro/now/mac` every 30 s while Orca is open, and receives an FCM push on change if polling proves too slow.
+- **Turned off**: the app queues a tamper event at once, and a system job sends it when there is a network.
+- **Force-stopped**: the app logs it the next time it opens or is turned on.
+- **Alert**: the Worker sends the ntfy alert for tamper events from device `phone`. The Macs send their own.
+- **Limit**: a blocker that is force-stopped or uninstalled, and never opened again, reports nothing.
 
 ## Build plan
 
@@ -172,5 +177,4 @@ Each milestone ends with something I can use daily.
 ## Open questions
 
 - **Offline phone and Mac:** both could start a section while offline, giving two claims. Proposal: the earlier `started_at` wins, and the other device's section becomes a plain log entry.
-- **Orca's Android package name:** check it on the phone.
 - **"Plan" in the Journal:** the name may clash with "Plan the day". If so, pick another name in the Glossary.
