@@ -16,10 +16,6 @@ Default five-role vocabulary: `needs-triage`, `needs-info`, `ready-for-agent`, `
 
 Single-context: one root `GLOSSARY.md` plus `docs/adr/`. See `docs/agents/domain.md`.
 
-## Merging
-
-Push finished work straight to `main`. Do not open a PR. Work in a worktree off `origin/main`, then `git push origin HEAD:main`.
-
 ## Versioning
 
 Never edit the version in `App/Info.plist` in a PR: the `Bump version` workflow opens one PR (`chore/bump-version`) after merges to `main`. `scripts/bump-version.sh` picks the bump from the conventional commits since the last version change.
@@ -28,6 +24,6 @@ Never edit the version in `App/Info.plist` in a PR: the `Bump version` workflow 
 - **`CFBundleVersion`**: add 1 whenever `CFBundleShortVersionString` changes.
 - The workflow needs a `BUMP_TOKEN` repo secret (a PAT with Contents and Pull requests write), so CI runs on the bump PR.
 
-## Landing changes
+## Before pushing
 
-Merge finished work straight into `main` and push; do not open or wait on a PR. Run the tests locally first, since nothing gates `main`.
+Run the tests locally first, since nothing gates `main`.
