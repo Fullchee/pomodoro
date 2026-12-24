@@ -27,3 +27,7 @@ Never edit the version in `App/Info.plist` in a PR: the `Bump version` workflow 
 ## Before pushing
 
 Run the tests locally first, since nothing gates `main`.
+
+## Lessons log
+
+Each line is one rule, added after a mistake: the right action first, then why. Insert it at a random spot in the list.
