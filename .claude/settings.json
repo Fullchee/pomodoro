@@ -6,9 +6,16 @@
         "repo": "Fullchee/skills"
       },
       "autoUpdate": true
+    },
+    "sosumi-ai": {
+      "source": {
+        "source": "github",
+        "repo": "NSHipster/sosumi.ai"
+      }
     }
   },
   "enabledPlugins": {
-    "fz@fz": true
+    "fz@fz": true,
+    "sosumi@sosumi-ai": true
   }
 }
