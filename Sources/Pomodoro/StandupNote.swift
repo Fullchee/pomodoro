@@ -17,6 +17,7 @@ internal final class StandupNote: NSObject, NSTextViewDelegate {
   private static let fontSize: CGFloat = 16
   private static let margin: CGFloat = 8
   private static let backgroundAlpha: CGFloat = 0.08
+  private static let typingPause: TimeInterval = 10
   private static let clearTitle = "Clear"
   private static let confirmClearTitle = "Clear everything?"
 
@@ -37,6 +38,14 @@ internal final class StandupNote: NSObject, NSTextViewDelegate {
     // The note sits in a window that outlives it, so its unowned window reference is valid.
     let window = unsafe textView.window
     return window?.firstResponder === textView && !textView.isHiddenOrHasHiddenAncestor
+  }
+
+  /// When the note last changed; nil once it's put away.
+  internal var typedAt: Date?
+
+  /// Focus alone doesn't show typing, since AppKit focuses a text box when a shield opens.
+  internal var isMidTyping: Bool {
+    isBeingTyped && typedAt.map { Date().timeIntervalSince($0) < Self.typingPause } == true
   }
 
   private let file: URL
@@ -85,6 +94,7 @@ internal final class StandupNote: NSObject, NSTextViewDelegate {
   }
 
   internal func textDidChange(_: Notification) {
+    typedAt = Date()
     disarmClear()
     let line = currentLine()
     if let bullet = StandupLine(line.text).convertingTypedBullet {

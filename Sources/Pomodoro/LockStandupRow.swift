@@ -10,6 +10,8 @@ internal final class LockStandupRow: NSObject {
   private var noteHolder = NSView()
   private var shown: LockScreen?
   private var isOpened = false
+  /// A note being typed when the review runs out stays until typing pauses.
+  private var showsNote: Bool { shown?.showsDay != false || isOpened || note.isMidTyping }
 
   internal init(note: StandupNote) {
     self.note = note
@@ -30,17 +32,28 @@ internal final class LockStandupRow: NSObject {
     draw()
   }
 
+  /// Hides the note in the phases after the review, even mid-typing.
+  internal func putAway() {
+    isOpened = false
+    note.typedAt = nil
+    draw()
+  }
+
   private func draw() {
     button.isHidden = shown?.phase != .rest && !isOpened
-    button.title = isOpened ? "Hide stand-up note" : "Stand-up note"
-    noteHolder.isHidden = shown?.showsDay == false && !isOpened
+    button.title = showsNote ? "Hide stand-up note" : "Stand-up note"
+    noteHolder.isHidden = !showsNote
   }
 
   @objc
   private func toggle(_: NSButton) {
-    isOpened.toggle()
+    guard !showsNote else {
+      putAway()
+      return
+    }
+    isOpened = true
     draw()
-    if isOpened { note.focus() }
+    note.focus()
   }
 
   deinit {

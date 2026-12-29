@@ -30,4 +30,32 @@ extension LockContentTests {
     try first.click("Hide stand-up note")
     #expect(Set(["Stand-up note", "Copy for Slack"]).isDisjoint(with: first.visibleTexts))
   }
+
+  @Test
+  internal func aNoteBeingTypedWhenTheReviewRunsOutStaysUntilTypingPauses() {
+    let window = window(showing: first)
+    content.fill([first])
+    content.show(Self.breakLock(.review))
+    window.makeFirstResponder(standup.note.textView)
+    standup.note.textView.insertText("Shipped", replacementRange: NSRange(location: 0, length: 0))
+    content.show(Self.breakLock(.rest))
+    #expect(first.visibleTexts.contains("Copy for Slack"))
+    #expect(window.firstResponder === standup.note.textView)
+    standup.note.typedAt = .distantPast
+    content.show(Self.breakLock(.rest))
+    #expect(!first.visibleTexts.contains("Copy for Slack"))
+  }
+
+  @Test(arguments: ["Rest", "Hide stand-up note"])
+  internal func aClickPutsAwayANoteBeingTyped(button: String) throws {
+    let window = window(showing: first)
+    content.fill([first])
+    content.show(Self.breakLock(.review))
+    window.makeFirstResponder(standup.note.textView)
+    standup.note.textView.insertText("Shipped", replacementRange: NSRange(location: 0, length: 0))
+    if button != "Rest" { content.show(Self.breakLock(.rest)) }
+    try first.click(button)
+    content.show(Self.breakLock(.rest))
+    #expect(!first.visibleTexts.contains("Copy for Slack"))
+  }
 }

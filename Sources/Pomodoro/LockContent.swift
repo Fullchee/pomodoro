@@ -58,7 +58,10 @@ internal final class LockContent {
     tickets.onPick = { [prompt] intention in prompt.choose(intention) }
     picker.onRequest = { [weak self] request in self?.onRequest(request) }
     prompt.onRequest = { [weak self] request in self?.onRequest(request) }
-    prompt.onRest = { [weak self] in self?.onRest() }
+    prompt.onRest = { [weak self] in
+      self?.standupRow.putAway()
+      self?.onRest()
+    }
   }
 
   /// Draws on these shields in place of the last ones; an empty list lets the old ones go.
