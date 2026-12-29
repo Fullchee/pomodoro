@@ -21,6 +21,7 @@ extension AppController {
     menu.addItem(item("Copy stand-up for Slack", #selector(StandupNote.copyForSlack(_:)), target: note))
     menu.addItem(connectJira.menuItem())
     menu.addItem(connectTodoist.menuItem())
+    menu.addItem(warningSound.menuItem())
     menu.addItem(item("Check lock", #selector(checkLock)))
   }
 

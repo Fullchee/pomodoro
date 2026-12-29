@@ -26,24 +26,50 @@ internal final class WarningPanel {
     }
   }
 
-  private static let width: CGFloat = 420
-  private static let initialHeight: CGFloat = 80
-  private static let noticeHeight: CGFloat = 70
-  private static let strongHeight: CGFloat = 100
-  private static let countdownWidth: CGFloat = 520
-  private static let cornerRadius: CGFloat = 14
+  /// How one level of the warning looks.
+  private struct Look {
+    let size: NSSize
+    let fontSize: CGFloat
+    /// How far the banner sits from the top of the screen towards the middle, from 0 to 1.
+    let drop: CGFloat
+    let colors: [CGColor]
+  }
+
+  private static let noticeWidth: CGFloat = 420
+  private static let noticeHeight: CGFloat = 106
   private static let noticeFontSize: CGFloat = 17
-  private static let strongFontSize: CGFloat = 22
-  private static let countdownFontSize: CGFloat = 34
+  private static let urgentWidth: CGFloat = 520
+  private static let urgentHeight: CGFloat = 176
+  private static let urgentFontSize: CGFloat = 24
+  private static let urgentDrop: CGFloat = 0.3
+  private static let countdownWidth: CGFloat = 640
+  private static let countdownHeight: CGFloat = 220
+  private static let countdownFontSize: CGFloat = 44
+  private static let countdownDrop: CGFloat = 0.6
+  private static let notice = Look(
+    size: NSSize(width: noticeWidth, height: noticeHeight),
+    fontSize: noticeFontSize,
+    drop: 0,
+    colors: WarningGradient.calm
+  )
+  private static let urgent = Look(
+    size: NSSize(width: urgentWidth, height: urgentHeight),
+    fontSize: urgentFontSize,
+    drop: urgentDrop,
+    colors: WarningGradient.strong
+  )
+  private static let countdown = Look(
+    size: NSSize(width: countdownWidth, height: countdownHeight),
+    fontSize: countdownFontSize,
+    drop: countdownDrop,
+    colors: WarningGradient.strong
+  )
+  private static let cornerRadius: CGFloat = 14
   /// Centers the banner: half its width each side of the middle.
   private static let halves: CGFloat = 2
-  /// Gap between the banner and the top of the visible screen.
+  /// Gap between the notice and the top of the visible screen.
   private static let topMargin: CGFloat = 24
-  /// Extra height for the stopping-point button under the text.
-  private static let buttonRowHeight: CGFloat = 36
   private static let rowSpacing: CGFloat = 8
-  /// Extra height for the Stop note field under the button.
-  private static let noteRowHeight: CGFloat = 32
   private static let noteWidth: CGFloat = 360
 
   internal let panel: KeyPanel
@@ -72,7 +98,7 @@ internal final class WarningPanel {
 
   internal init() {
     panel = KeyPanel(
-      contentRect: NSRect(x: 0, y: 0, width: Self.width, height: Self.initialHeight),
+      contentRect: NSRect(origin: .zero, size: Self.notice.size),
       styleMask: [.borderless, .nonactivatingPanel],
       backing: .buffered,
       defer: true
@@ -109,6 +135,28 @@ internal final class WarningPanel {
     ])
   }
 
+  private static func look(_ level: WarningLevel) -> Look {
+    switch level {
+    case .notice:
+      notice
+
+    case .urgent:
+      urgent
+
+    case .countdown:
+      countdown
+    }
+  }
+
+  private static func frame(_ look: Look, on screen: NSRect) -> NSRect {
+    let top = screen.maxY - look.size.height - topMargin
+    let middle = screen.midY - look.size.height / halves
+    return NSRect(
+      origin: CGPoint(x: screen.midX - look.size.width / halves, y: top + (middle - top) * look.drop),
+      size: look.size
+    )
+  }
+
   /// Draws the banner, or takes the panel off the screen when there is none.
   internal func show(_ banner: WarningBanner?) {
     guard let banner else {
@@ -116,35 +164,19 @@ internal final class WarningPanel {
       return
     }
     field.stringValue = banner.text
-    let level = banner.level
-    let strong = level >= .urgent
-    let fontSize = level == .countdown ? Self.countdownFontSize : strong ? Self.strongFontSize : Self.noticeFontSize
-    field.font = .systemFont(ofSize: fontSize, weight: .semibold)
-    gradient.colors = strong ? WarningGradient.strong : WarningGradient.calm
+    let look = Self.look(banner.level)
+    field.font = .systemFont(ofSize: look.fontSize, weight: .semibold)
+    gradient.colors = look.colors
     let offers = banner.offersStoppingPoint
     stoppingPointButton.isHidden = !offers
     // The countdown keeps the field, so a note typed at one minute can be finished.
-    stopNoteField.isHidden = !strong
+    stopNoteField.isHidden = banner.level < .urgent
     // The whole banner catches clicks while the button shows; otherwise clicks pass through to the app below.
     panel.ignoresMouseEvents = !offers
-    let size = NSSize(
-      width: level == .countdown ? Self.countdownWidth : Self.width,
-      height: (strong ? Self.strongHeight : Self.noticeHeight) + (offers ? Self.buttonRowHeight : 0)
-        + (strong ? Self.noteRowHeight : 0)
-    )
     if let screen = NSScreen.main {
-      let frame = screen.visibleFrame
-      panel.setFrame(
-        NSRect(
-          x: frame.midX - size.width / Self.halves,
-          y: frame.maxY - size.height - Self.topMargin,
-          width: size.width,
-          height: size.height
-        ),
-        display: true
-      )
+      panel.setFrame(Self.frame(look, on: screen.visibleFrame), display: true)
     }
-    gradient.frame = NSRect(origin: .zero, size: size)
+    gradient.frame = NSRect(origin: .zero, size: look.size)
     panel.orderFrontRegardless()
   }
 

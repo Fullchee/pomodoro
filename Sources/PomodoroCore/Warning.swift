@@ -1,4 +1,4 @@
-/// Decides the banner before a Break from what the app shows: its level, its text and when to beep.
+/// Decides the banner before a Break from what the app shows: its level, its text and when to play a sound.
 ///
 /// Give it the content on every render, a lock included: anything but a warning makes the next warning start over.
 public struct Warning: Sendable {
@@ -52,7 +52,7 @@ public struct Warning: Sendable {
       text: Self.text(level, remaining: remaining),
       // The countdown is too short to aim a click.
       offersStoppingPoint: level != .countdown,
-      beeps: level == .urgent && previous != .urgent
+      playsSound: level == .urgent && previous != .urgent
     )
   }
 }

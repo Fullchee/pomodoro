@@ -30,6 +30,7 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
   internal private(set) lazy var connectJira = ConnectDialog(source: jira)
   internal private(set) lazy var connectTodoist = ConnectDialog(source: todoist)
   private let warningPanel = WarningPanel()
+  internal let warningSound = WarningSound(defaults: .standard)
   private let badge = IntentionBadge()
   private var statusItem: NSStatusItem?
 
@@ -97,7 +98,7 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
     )
 
     let banner = warning.banner(for: shown.content)
-    if banner?.beeps == true { NSSound.beep() }
+    if banner?.playsSound == true { warningSound.play() }
     warningPanel.show(banner)
 
     if case .lock(let lockScreen) = shown.content {

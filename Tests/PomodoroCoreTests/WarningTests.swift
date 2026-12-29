@@ -29,10 +29,25 @@ internal struct WarningTests {
   }
 
   @Test
-  internal func itBeepsOnceAtTheUrgentWarning() {
+  internal func aSoundPlaysOnceAtTheUrgentWarning() {
     var warning = Warning()
-    let beeps = [300, 299, 60, 59, 10, 9].map { warning.banner(for: left($0))?.beeps }
-    #expect(beeps == [false, false, true, false, false, false])
+    let sounds = [300, 299, 60, 59, 10, 9].map { warning.banner(for: left($0))?.playsSound }
+    #expect(sounds == [false, false, true, false, false, false])
+  }
+
+  @Test
+  internal func everyWarningFollowsTheSameSchedule() {
+    var warning = Warning()
+    for _ in 1...3 {
+      var starts: [WarningLevel: Int] = [:]
+      for seconds in (0...301).reversed() {
+        if let level = warning.banner(for: left(seconds))?.level, starts[level] == nil {
+          starts[level] = seconds
+        }
+      }
+      #expect(starts == [.notice: 300, .urgent: 60, .countdown: 10])
+      _ = warning.banner(for: .lock(kBreakLock))
+    }
   }
 
   @Test
@@ -41,7 +56,7 @@ internal struct WarningTests {
     _ = warning.banner(for: left(60))
     let banner = warning.banner(for: left(61))
     #expect(banner?.level == .urgent)
-    #expect(banner?.beeps == false)
+    #expect(banner?.playsSound == false)
   }
 
   @Test(arguments: [AppScreen.Content.clear, .lock(kBreakLock)])
@@ -51,7 +66,7 @@ internal struct WarningTests {
     #expect(warning.banner(for: between) == nil)
     let next = [200, 60].map { warning.banner(for: left($0)) }
     #expect(next.map { $0?.level } == [.notice, .urgent])
-    #expect(next.map { $0?.beeps } == [false, true])
+    #expect(next.map { $0?.playsSound } == [false, true])
   }
 }
 

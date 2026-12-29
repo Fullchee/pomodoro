@@ -29,7 +29,7 @@ What a **Break** lock or **Start lock** shows: the big text and Check-in on ever
 _Avoid_: Lock UI, lock view, shield content
 
 **Warning**:
-The banner over the screen as a **Work session** runs out: a notice, then an urgent one with a beep, then a countdown. The first two offer to start the **Break** now. Its level only gets stronger, and it starts over once a lock or a clear screen has shown.
+The banner over the screen as a **Work session** runs out: a notice, then an urgent one, then a countdown, each bigger and closer to the centre, on the same schedule every time. The urgent one plays one soft sound, which the menu bar can turn off without the **Settings password**. The first two offer to start the **Break** now. Its level only gets stronger, and it starts over once a lock or a clear screen has shown.
 _Avoid_: Alert, reminder, warning tracker
 
 **Scheduled break**:
@@ -41,7 +41,7 @@ A nightly **Scheduled break** that starts at a time set behind the settings pass
 _Avoid_: Curfew, nightly break
 
 **Settings password**:
-The password the holder sets once, which guards every settings change. Until it is set, only setting it, uninstalling and the Journal connection go through; a lost config refuses them all.
+The password the holder sets once, which guards every change to the daemon's settings. Until it is set, only setting it, uninstalling and the Journal connection go through; a lost config refuses them all.
 _Avoid_: Admin password, PIN
 
 **Stand-up note**:

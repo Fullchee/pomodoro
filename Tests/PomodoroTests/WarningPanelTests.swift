@@ -27,6 +27,37 @@ internal struct WarningPanelTests {
   }
 
   @Test
+  internal func eachWarningIsBiggerAndCloserToTheCentre() throws {
+    let screen = try #require(NSScreen.main).visibleFrame
+    let panel = WarningPanel()
+    defer { panel.show(nil) }
+    let frames = [200, 30, 5].map { seconds in
+      panel.show(banner(secondsLeft: seconds))
+      return panel.panel.frame
+    }
+    for (earlier, later) in zip(frames, frames.dropFirst()) {
+      #expect(later.width > earlier.width)
+      #expect(later.height > earlier.height)
+      #expect(abs(later.midY - screen.midY) < abs(earlier.midY - screen.midY))
+    }
+    #expect(frames.allSatisfy { screen.contains($0) && abs($0.midX - screen.midX) <= 1 })
+  }
+
+  @Test
+  internal func theCountdownHoldsStillWithoutFlashing() {
+    let panel = WarningPanel()
+    panel.show(banner(secondsLeft: 10))
+    defer { panel.show(nil) }
+    let frame = panel.panel.frame
+    for seconds in 0..<10 {
+      panel.show(banner(secondsLeft: seconds))
+      #expect(panel.panel.frame == frame)
+      #expect(panel.panel.isVisible)
+      #expect(panel.panel.alphaValue == 1)
+    }
+  }
+
+  @Test
   internal func noBannerTakesThePanelOffTheScreen() {
     let panel = WarningPanel()
     panel.show(banner(secondsLeft: 200))
