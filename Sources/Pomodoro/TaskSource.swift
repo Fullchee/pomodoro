@@ -38,7 +38,7 @@ internal final class TaskSource<Config: TaskSourceConfig>: PickSource {
 
   internal var lines: PickLines {
     guard config != nil else {
-      return .message("Connect \(name) from the menu bar")
+      return .message("\(name) connects from the menu bar")
     }
     switch query.isEmpty ? list : found {
     case nil:

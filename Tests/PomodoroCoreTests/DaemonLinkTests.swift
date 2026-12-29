@@ -5,7 +5,7 @@ import Testing
 
 private let kSecondsPerHour = 3_600.0
 
-private let kHoldLine = "Set your intention to end the break"
+private let kHoldLine = "Your intention ends the break"
 
 /// A Friday from 10:00 AM in Toronto, so Extensions are allowed.
 @MainActor

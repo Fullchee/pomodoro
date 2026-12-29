@@ -13,7 +13,7 @@ public struct AppScreen: Equatable, Sendable {
   }
 
   private static let startLock = LockScreen(
-    lines: ["Ready to work", "Set your intention to start a session"],
+    lines: ["Ready to work", "Your intention starts the session"],
     breakLeft: nil,
     nextSection: nil,
     checkInDue: false,
@@ -23,7 +23,7 @@ public struct AppScreen: Equatable, Sendable {
     extendsBreak: false,
     extendTitle: nil
   )
-  private static let holdLine = "Set your intention to end the break"
+  private static let holdLine = "Your intention ends the break"
 
   /// The lock, the warning panel, or nothing.
   public let content: Content

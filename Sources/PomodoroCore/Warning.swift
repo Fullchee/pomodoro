@@ -26,10 +26,10 @@ public struct Warning: Sendable {
   private static func text(_ level: WarningLevel, remaining: Duration) -> String {
     switch level {
     case .notice:
-      "Break in \(Display.minutes(remaining)). Wrap up."
+      "Your planned break starts in \(Display.minutes(remaining))."
 
     case .urgent:
-      "Break in \(Display.minutes(remaining)). Save your work now."
+      "Your planned break starts in \(Display.minutes(remaining)).\nA good moment to save your work."
 
     case .countdown:
       "Locking in \(Display.clock(remaining))"

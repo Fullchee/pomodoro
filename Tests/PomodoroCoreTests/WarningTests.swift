@@ -10,8 +10,9 @@ internal struct WarningTests {
   }
 
   @Test(arguments: [
-    (300, WarningLevel.notice, "Break in 5m. Wrap up."), (61, .notice, "Break in 2m. Wrap up."),
-    (60, .urgent, "Break in 1m. Save your work now."), (11, .urgent, "Break in 1m. Save your work now."),
+    (300, WarningLevel.notice, "Your planned break starts in 5m."), (61, .notice, "Your planned break starts in 2m."),
+    (60, .urgent, "Your planned break starts in 1m.\nA good moment to save your work."),
+    (11, .urgent, "Your planned break starts in 1m.\nA good moment to save your work."),
     (10, .countdown, "Locking in 0:10"), (0, .countdown, "Locking in 0:00"),
   ])
   internal func theBannerGetsStrongerAsTimeRunsOut(seconds: Int, level: WarningLevel, text: String) {

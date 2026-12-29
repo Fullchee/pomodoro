@@ -27,10 +27,13 @@ internal struct ActivityLogTests {
 
   @Test(arguments: [
     (DaemonLogEntry.deliveryFailed("POST ntfy.sh: offline"), "Alert not delivered: POST ntfy.sh: offline."),
-    (.journalFailed("POST journal.example.dev: offline"), "Journal call failed: POST journal.example.dev: offline."),
+    (
+      .journalFailed("POST journal.example.dev: offline"),
+      "Journal call didn't go through: POST journal.example.dev: offline."
+    ),
     (.journalRefused("400"), "Journal refused: 400."),
     (.settingChanged(name: "warningMinutes", value: 3), "Setting warningMinutes = 3."),
-    (.storeFailed("disk full"), "Store failed: disk full."),
+    (.storeFailed("disk full"), "Store problem: disk full."),
     (.passwordSet, "Holder action: passwordSet."),
     (
       .timeline(.autoStartReplaced(label: "Auto", at: kStart)),
@@ -61,7 +64,12 @@ internal struct ActivityLogTests {
     (.timeline(.reviewed(label: "Draft", review: .partly, at: kStart)), "Did you do \"Draft\"? Partly."),
     (
       .timeline(.sectionEnded(label: "Draft", outcome: .missed, breakMinutes: 5, at: kStart)),
-      "Section \"Draft\" ended: missed."
+      "Section \"Draft\" ended: ran out of time."
+    ),
+    (.tamper(.selfTestFailed(["No screens found"])), "Tamper 7: The lock check found a problem: No screens found."),
+    (
+      .tamper(.networkBlocked(failedPings: 2)),
+      "Tamper 9: 2 healthchecks pings didn't go through while the Mac was online."
     ),
   ])
   internal func writesEachEntryAsPlainText(entry: DaemonLogEntry, text: String) throws {

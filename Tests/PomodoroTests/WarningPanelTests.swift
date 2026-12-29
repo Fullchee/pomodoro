@@ -43,6 +43,17 @@ internal struct WarningPanelTests {
     #expect(frames.allSatisfy { screen.contains($0) && abs($0.midX - screen.midX) <= 1 })
   }
 
+  @Test(arguments: [300, 60, 10])
+  internal func everyWarningFitsItsBanner(seconds: Int) throws {
+    let panel = WarningPanel()
+    panel.show(banner(secondsLeft: seconds))
+    defer { panel.show(nil) }
+    let content = try #require(panel.panel.contentView)
+    let rows = try #require(content.subviews.first { $0 is NSStackView })
+    content.layoutSubtreeIfNeeded()
+    #expect(content.bounds.contains(rows.frame))
+  }
+
   @Test
   internal func theCountdownHoldsStillWithoutFlashing() {
     let panel = WarningPanel()

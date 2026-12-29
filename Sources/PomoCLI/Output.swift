@@ -54,7 +54,7 @@ internal enum Output {
       text(context)
 
     case .today(let sections):
-      sections.map { "\(Agenda.clock($0.startedAt)) \($0.label): \($0.actualMinutes) min, \($0.outcome.rawValue)" }
+      sections.map { "\(Agenda.clock($0.startedAt)) \($0.label): \($0.actualMinutes) min, \($0.outcome.title)" }
         .joined(separator: "\n")
 
     case .ok:
@@ -140,8 +140,8 @@ internal enum Output {
       Day \(context.day). Busy (Toronto): \(busy)\(calendar)
       \(held)\(zone) Sections: \(context.minSectionMinutes)-\(context.maxSectionMinutes) min, \
       each break ending \(context.calendarGapMinutes) min before an event.
-      Last 30 days: \(context.history.count) sections, \(done) on time, \(context.history.count - done) missed; \
-      \(planned) min planned, \(actual) min actual.
+      Last 30 days: \(context.history.count) sections, \(done) on time, \
+      \(context.history.count - done) ran out of time; \(planned) min planned, \(actual) min actual.
       """
   }
 }

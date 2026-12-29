@@ -268,7 +268,7 @@ lock_check() {
     say "${GREEN}✓ Lock check passed.${RESET}"
     return
   fi
-  warn "Lock check failed:"
+  warn "Lock check found a problem:"
   while IFS= read -r line; do note "  ${line}"; done <<<"${answer:-no answer from the app}"
   return 1
 }
@@ -424,7 +424,7 @@ run_wizard() {
 
   stage "Check the lock"
   if [[ " ${SKIPPED[*]} " == *"Device Control and Data Access"* ]]; then
-    warn "The lock check fails with \"tap is off\" until Pomodoro is on."
+    warn "The lock check reports \"tap is off\" until Pomodoro is on."
   fi
   until lock_check; do
     if ! confirm "Fix the above, then check again?"; then

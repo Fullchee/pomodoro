@@ -89,7 +89,7 @@ internal struct TaskSourceTests {
     try await source.connect(Self.old)
     try await source.connect(nil)
     #expect(store.saved == nil)
-    #expect(source.lines == .message("Connect Todoist from the menu bar"))
+    #expect(source.lines == .message("Todoist connects from the menu bar"))
   }
 
   @Test
@@ -140,6 +140,6 @@ internal struct TaskSourceTests {
     try await source.connect(nil)
     await http.release("old")
     _ = await slow.value
-    #expect(source.lines == .message("Connect Todoist from the menu bar"))
+    #expect(source.lines == .message("Todoist connects from the menu bar"))
   }
 }

@@ -49,7 +49,7 @@ internal final class StandupNote: NSObject, NSTextViewDelegate {
   @objc
   internal func copyForSlack(_: Any?) {
     SlackPaste.copy(textView.attributedString())
-    status.stringValue = "Copied. Paste it into the stand-up channel."
+    status.stringValue = "Copied, ready for the stand-up channel."
   }
 
   // MARK: Typing

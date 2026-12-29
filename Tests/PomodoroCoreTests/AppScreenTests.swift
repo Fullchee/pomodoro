@@ -95,7 +95,7 @@ internal struct AppScreenTests {
   internal func aBreakPastItsTimeHoldsForTheIntention() throws {
     let shown = screen(try draftPlanStatus(at: 40))
     #expect(
-      shown.lock?.lines == ["Break: 5 min, after 20 min of work", "0m", "Draft", "Set your intention to end the break"]
+      shown.lock?.lines == ["Break: 5 min, after 20 min of work", "0m", "Draft", "Your intention ends the break"]
     )
     #expect(shown.menuTitle == "Break 0m")
   }
@@ -104,7 +104,7 @@ internal struct AppScreenTests {
   internal func theCountdownBetweenPollsReachesTheHold() throws {
     let shown = screen(try draftPlanStatus(at: 21), elapsed: .seconds(300))
     #expect(
-      shown.lock?.lines == ["Break: 5 min, after 20 min of work", "0m", "Draft", "Set your intention to end the break"]
+      shown.lock?.lines == ["Break: 5 min, after 20 min of work", "0m", "Draft", "Your intention ends the break"]
     )
   }
 
@@ -133,7 +133,7 @@ internal struct AppScreenTests {
       screen(idle).content
         == .lock(
           LockScreen(
-            lines: ["Ready to work", "Set your intention to start a session"],
+            lines: ["Ready to work", "Your intention starts the session"],
             breakLeft: nil,
             nextSection: nil,
             checkInDue: false,

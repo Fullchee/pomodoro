@@ -27,7 +27,7 @@ public struct ActivityLog: Sendable {
       "Alert not delivered: \(detail)."
 
     case .journalFailed(let detail):
-      "Journal call failed: \(detail)."
+      "Journal call didn't go through: \(detail)."
 
     case .journalRefused(let detail):
       "Journal refused: \(detail)."
@@ -39,7 +39,7 @@ public struct ActivityLog: Sendable {
       "Setting \(name) = \(value)."
 
     case .storeFailed(let detail):
-      "Store failed: \(detail)."
+      "Store problem: \(detail)."
 
     case .tamper(let tamper):
       "Tamper \(tamper.trigger): \(tamper.summary)"
@@ -93,7 +93,7 @@ public struct ActivityLog: Sendable {
       "Section \"\(label)\" extended to \(length.minutes) min."
 
     case .sectionEnded(let label, let outcome, _, _):
-      "Section \"\(label)\" ended: \(outcome.rawValue)."
+      "Section \"\(label)\" ended: \(outcome.title)."
 
     default:
       nil

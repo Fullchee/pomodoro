@@ -113,7 +113,7 @@ internal final class LockAgenda: NSObject {
   private func add(_: Any) {
     let title = titleField.stringValue
     guard let draft = EventDraft(title: title, start: startPicker.dateValue, minutes: lengthPopUp.selectedTag()) else {
-      status.stringValue = "Type a title first"
+      status.stringValue = "The event needs a title"
       return
     }
     do {

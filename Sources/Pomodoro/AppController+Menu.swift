@@ -87,7 +87,7 @@ extension AppController {
     Task {
       let failures = await lock.selfTest.run().value
       let alert = NSAlert()
-      alert.messageText = failures.isEmpty ? "Lock check passed" : "Lock check failed"
+      alert.messageText = failures.isEmpty ? "Lock check passed" : "Lock check found a problem"
       alert.informativeText = failures.map(\.description).joined(separator: "\n")
       NSApp.activate(ignoringOtherApps: true)
       alert.runModal()

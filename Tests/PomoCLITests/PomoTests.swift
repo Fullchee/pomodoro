@@ -249,7 +249,7 @@ internal struct PomoTests {
     #expect(text.contains("Held meetings: titles containing \"Sprint planning\".\n"))
     #expect(text.contains("Day 2027-01-15. Busy (Toronto): 07:00-07:30\n"))
     #expect(text.contains("Today's newest Check-in: Storm. Sections: 10-25 min"))
-    #expect(text.contains("Last 30 days: 2 sections, 1 on time, 1 missed; 50 min planned, 45 min actual."))
+    #expect(text.contains("Last 30 days: 2 sections, 1 on time, 1 ran out of time; 50 min planned, 45 min actual."))
   }
 
   @Test

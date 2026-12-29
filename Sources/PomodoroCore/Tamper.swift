@@ -131,13 +131,13 @@ public enum Tamper: Codable, Equatable, Sendable {
       "The lock was escaped: \(reason)."
 
     case .selfTestFailed(let failures):
-      "The lock check failed: \(failures.joined(separator: "; "))."
+      "The lock check found a problem: \(failures.joined(separator: "; "))."
 
     case .wrongPassword(let times):
       "Wrong settings password \(times) times in a row."
 
     case .networkBlocked(let failed):
-      "\(failed) healthchecks pings failed while the Mac was online."
+      "\(failed) healthchecks pings didn't go through while the Mac was online."
 
     case .configLost:
       "The settings file is missing or unreadable after a password was set; settings are locked."
