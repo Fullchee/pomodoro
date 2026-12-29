@@ -55,7 +55,7 @@ public enum Display {
       nil
 
     case .notAllowed:
-      "Calendar: not allowed. Turn on Pomodoro in Privacy & Security > Calendars"
+      "Calendar: not allowed. Pomodoro is off in Privacy & Security > Calendars"
 
     case .unknown:
       "Calendar: not read yet"

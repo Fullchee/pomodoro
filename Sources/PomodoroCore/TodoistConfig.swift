@@ -39,7 +39,7 @@ public struct TodoistConfig: TaskSourceConfig, Equatable {
     ConnectForm(
       menuTitle: current == nil ? "Connect Todoist…" : "Todoist: connected…",
       title: "Connect Todoist",
-      help: "The break lock lists tasks due today or overdue. Copy the token from the Todoist page that just opened. "
+      help: "The break lock lists tasks due today or overdue. The token is on the Todoist page that just opened. "
         + "It stays in your login Keychain.",
       tokenPage: "https://app.todoist.com/app/settings/integrations/developer",
       fields: [.secret(placeholder: "API token (blank disconnects)")]

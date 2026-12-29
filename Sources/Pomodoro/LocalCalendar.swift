@@ -14,10 +14,10 @@ internal final class LocalCalendar {
     internal var errorDescription: String? {
       switch self {
       case .noAccess:
-        "Calendar access is off: turn it on in System Settings > Privacy & Security > Calendars"
+        "Calendar access is off in System Settings > Privacy & Security > Calendars"
 
       case .noDefaultCalendar:
-        "No default calendar: pick one in Calendar > Settings > General"
+        "No default calendar is set in Calendar > Settings > General"
 
       case .eventGone:
         "The event is already gone"

@@ -17,10 +17,10 @@ public enum TaskSourceError: Error, Equatable, Sendable, CustomStringConvertible
       reason
 
     case .offline:
-      "No answer. Check the network."
+      "No answer. The network may be down."
 
     case .refused(let status) where [Self.unauthorized, Self.forbidden].contains(status):
-      "The token was refused. Connect again from the menu bar."
+      "The token was refused. The menu bar takes a new one."
 
     case .refused(let status):
       "The service answered with HTTP \(status)."

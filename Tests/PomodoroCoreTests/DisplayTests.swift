@@ -25,7 +25,7 @@ internal struct DisplayTests {
 
   @Test(arguments: [
     (BusyTimes.Source.ok, nil),
-    (.notAllowed, "Calendar: not allowed. Turn on Pomodoro in Privacy & Security > Calendars"),
+    (.notAllowed, "Calendar: not allowed. Pomodoro is off in Privacy & Security > Calendars"),
     (.unknown, "Calendar: not read yet"),
   ])
   internal func calendarLinePerSource(source: BusyTimes.Source, line: String?) {

@@ -45,9 +45,9 @@ internal struct TaskSourceTests {
   internal func aRefusedTokenReportsWhy() async {
     let source = source(TodoistHTTP(tasks: [:], held: []))
     let report = await source.connectReport(Self.new)
-    #expect(report.message == "The token was refused. Connect again from the menu bar.")
+    #expect(report.message == "The token was refused. The menu bar takes a new one.")
     #expect(!report.isConnected)
-    #expect(source.lines == .message("The token was refused. Connect again from the menu bar."))
+    #expect(source.lines == .message("The token was refused. The menu bar takes a new one."))
   }
 
   @Test
@@ -113,7 +113,7 @@ internal struct TaskSourceTests {
     try await http.waitUntilAsked("old")
     _ = await source.connectReport(Self.new)
     await http.release("old")
-    #expect(await slow.value.message == "The token was refused. Connect again from the menu bar.")
+    #expect(await slow.value.message == "The token was refused. The menu bar takes a new one.")
     #expect(source.lines == .picks(["New task"]))
   }
 

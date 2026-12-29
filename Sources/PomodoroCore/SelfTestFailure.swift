@@ -16,7 +16,7 @@ public enum SelfTestFailure: Equatable, Sendable, CustomStringConvertible {
       "Screen \(index + 1) is not covered by a lock window"
 
     case .tapOff:
-      "Keyboard event tap is off; turn on Pomodoro in Device Control and Data Access"
+      "Keyboard event tap is off; Pomodoro needs Device Control and Data Access"
     }
   }
 }

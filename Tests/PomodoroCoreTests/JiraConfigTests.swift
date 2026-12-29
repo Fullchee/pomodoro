@@ -92,11 +92,11 @@ internal struct JiraConfigTests {
   }
 
   @Test
-  internal func aRefusedTokenSaysToConnectAgain() async throws {
+  internal func aRefusedTokenSaysWhereANewOneGoes() async throws {
     let http = FakeHTTP()
     http.answer(401)
     await #expect(throws: TaskSourceError.refused(status: 401)) { try await config().tickets(http: http) }
-    #expect(TaskSourceError.refused(status: 401).description.contains("Connect again"))
+    #expect(TaskSourceError.refused(status: 401).description.contains("The menu bar takes a new one"))
   }
 
   @Test

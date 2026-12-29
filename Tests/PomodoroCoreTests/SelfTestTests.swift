@@ -161,7 +161,7 @@ internal final class SelfTestTests {
   @Test(arguments: [
     (SelfTestFailure.noScreens, "No screens found"),
     (.screenUncovered(index: 1), "Screen 2 is not covered by a lock window"),
-    (.tapOff, "Keyboard event tap is off; turn on Pomodoro in Device Control and Data Access"),
+    (.tapOff, "Keyboard event tap is off; Pomodoro needs Device Control and Data Access"),
   ])
   internal func failuresDescribeThemselves(failure: SelfTestFailure, text: String) {
     #expect(failure.description == text)
