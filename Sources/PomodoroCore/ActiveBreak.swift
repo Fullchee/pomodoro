@@ -18,6 +18,8 @@ public struct ActiveBreak: Codable, Equatable, Sendable {
   public var minutes: Int
   /// Minutes worked in the run before this break, which set its length.
   public var workMinutes: Int
+  /// The Storm or Rain Check-in that lengthened this break; nil on a clear Day.
+  public var lengthenedBy: CheckInZone?
   /// The answer to "Did you do it?"; nil until answered.
   public var review: SectionReview?
 
@@ -34,21 +36,16 @@ public struct ActiveBreak: Codable, Equatable, Sendable {
   }
 
   internal init(
-    plan: Plan,
-    index: Int,
-    minutes: Int,
-    workMinutes: Int,
-    outcome: SectionOutcome,
-    startedAt: MonotonicInstant,
-    endsAt: MonotonicInstant
+    after run: ActiveSection, outcome: SectionOutcome, at now: MonotonicInstant, length: Duration, zone: CheckInZone?
   ) {
-    self.plan = plan
-    self.index = index
-    self.minutes = minutes
-    self.workMinutes = workMinutes
+    plan = run.plan
+    index = run.index
+    minutes = run.minutes
+    workMinutes = run.workMinutes(endingAt: now)
     self.outcome = outcome
-    self.startedAt = startedAt
-    self.endsAt = endsAt
+    startedAt = now
+    endsAt = now + length
+    lengthenedBy = zone.flatMap { $0.isStormOrRain ? $0 : nil }
   }
 
   /// Decodes a break, including one saved before extensions or scaled breaks existed.
@@ -62,6 +59,7 @@ public struct ActiveBreak: Codable, Equatable, Sendable {
     minutes = try container.decodeIfPresent(Int.self, forKey: .minutes) ?? plan.sections[index].minutes
     workMinutes = try container.decodeIfPresent(Int.self, forKey: .workMinutes) ?? minutes
     intention = try container.decodeIfPresent(String.self, forKey: .intention)
+    lengthenedBy = try container.decodeIfPresent(CheckInZone.self, forKey: .lengthenedBy)
     review = try container.decodeIfPresent(SectionReview.self, forKey: .review)
   }
 

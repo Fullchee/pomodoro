@@ -16,6 +16,8 @@ public struct SectionStatus: Codable, Equatable, Sendable {
   public var breakMinutes: Int
   /// Only during a break: the minutes worked before it, which set its length.
   public var workMinutes: Int?
+  /// Only during a break: the Storm or Rain Check-in that lengthened it.
+  public var breakLengthenedBy: CheckInZone?
   /// Whether the daemon started the section.
   public var autoStarted: Bool
 

@@ -117,12 +117,17 @@ internal struct LastActivityTests {
     #expect(autoStartMinutes(reported(events: [event(from: 35, to: 60)]), rules: rules) == 20)
   }
 
+  @Test(arguments: [(CheckInZone.storm, 15), (.rain, 15), (.cloud, 20), (.sun, 20)])
+  internal func aStormOrRainBreakNeedsMoreRoomBeforeAnEvent(zone: CheckInZone, minutes: Int) {
+    #expect(autoStartMinutes(reported(events: [event(from: 30, to: 60)]), zone: zone) == minutes)
+  }
+
   @Test
   internal func theShorterOfTheCapAndTheRoomBeforeAnEventWins() {
     var rules = Rules()
     rules.stormOrRainCapMinutes = 15
     #expect(autoStartMinutes(reported(events: [event(from: 30, to: 60)]), rules: rules, zone: .rain) == 15)
-    #expect(autoStartMinutes(reported(events: [event(from: 22, to: 60)]), rules: rules, zone: .rain) == 12)
+    #expect(autoStartMinutes(reported(events: [event(from: 27, to: 60)]), rules: rules, zone: .rain) == 12)
   }
 
   @Test

@@ -16,8 +16,8 @@ public enum CheckInZone: String, Codable, CaseIterable, Equatable, Sendable {
   /// The zone's name for display, such as "Storm".
   public var title: String { rawValue.capitalized }
 
-  /// Storm and Rain cap sections at the Storm or Rain cap.
-  public var capsSections: Bool { self == .storm || self == .rain }
+  /// Storm and Rain cap Work sessions and lengthen Breaks.
+  public var isStormOrRain: Bool { self == .storm || self == .rain }
 
   /// Creates the zone for a score, or nil when the score is out of range.
   public init?(score: Int) {

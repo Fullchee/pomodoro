@@ -156,6 +156,7 @@ public final class DaemonService: Sendable {
       meetingPatterns: state.config.meetingPatterns
     )
     state.totalSleep = totalSleep
+    state.timeline.checkInZone = zone(state, at: moment)
     let events = state.timeline.catchUp(reading)
     if reading.didSleep { state.alerts.wokeUp() }
     record(events, at: moment, in: &state)

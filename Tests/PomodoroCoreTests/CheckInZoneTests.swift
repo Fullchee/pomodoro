@@ -18,8 +18,8 @@ internal struct CheckInZoneTests {
   }
 
   @Test
-  internal func onlyStormAndRainCap() {
-    #expect(CheckInZone.allCases.filter(\.capsSections) == [.storm, .rain])
+  internal func onlyStormAndRainAreStormOrRain() {
+    #expect(CheckInZone.allCases.filter(\.isStormOrRain) == [.storm, .rain])
     #expect(CheckInZone.cloud.title == "Cloud")
   }
 

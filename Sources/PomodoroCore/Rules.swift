@@ -24,6 +24,8 @@ public struct Rules: Codable, Equatable, Sendable {
   public static let mediumBreakMinutes = 10
   /// Minutes of the break after an extended Work session, or one held past the 45-minute cap; fixed.
   public static let longBreakMinutes = 15
+  /// The most `stormOrRainExtraBreakMinutes` may be; fixed, so the longest Break fits the Journal's limit.
+  public static let maxExtraBreakMinutes = JournalCall.breakMinutes.upperBound - longBreakMinutes
   /// Minutes one extension adds; fixed.
   public static let extensionMinutes = 30
   /// Extensions allowed per Journal Day; fixed, so no setting turns the limit off.
@@ -54,13 +56,10 @@ public struct Rules: Codable, Equatable, Sendable {
   public var checkInIntervalHours = 2
   /// The longest section allowed on a Storm or Rain Day, in minutes.
   public var stormOrRainCapMinutes = 25
+  /// Minutes added to every Break on a Storm or Rain Day.
+  public var stormOrRainExtraBreakMinutes = 5
   /// Minutes a section's break must end before a calendar event.
   public var calendarGapMinutes = 5
-
-  /// Minutes a section must end before a calendar event, so its shortest break also ends before it.
-  public var minutesBeforeEvent: Int {
-    calendarGapMinutes + Self.breakMinutes
-  }
 
   /// The hour the work day starts, Monday to Friday in Toronto; extensions work only in the work day.
   public var workDayStartHour = 9
@@ -91,9 +90,19 @@ public struct Rules: Codable, Equatable, Sendable {
     return Self.workWeekdays.contains(weekday) && (workDayStartHour..<workDayEndHour).contains(hour)
   }
 
+  /// Minutes a section must end before a calendar event, so its shortest break for `zone` also ends before it.
+  internal func minutesBeforeEvent(zone: CheckInZone?) -> Int {
+    calendarGapMinutes + Self.breakMinutes + extraBreakMinutes(zone: zone)
+  }
+
+  /// Low-energy Days need more rest as well as less load; see item 6 of the breaks research note.
+  internal func extraBreakMinutes(zone: CheckInZone?) -> Int {
+    zone?.isStormOrRain == true ? stormOrRainExtraBreakMinutes : 0
+  }
+
   /// Storm or Rain lowers the fixed cap to the Storm or Rain setting; it never raises it.
   public func maxSectionMinutes(zone: CheckInZone?) -> Int {
-    guard let zone, zone.capsSections else {
+    guard let zone, zone.isStormOrRain else {
       return Self.sectionMinutes.upperBound
     }
     return min(stormOrRainCapMinutes, Self.sectionMinutes.upperBound)

@@ -49,7 +49,7 @@ public struct Status: Codable, Equatable, Sendable {
         index: active.index,
         minutes: active.minutes,
         outcome: nil,
-        breakLength: active.breakLength(endingAt: max(active.endsAt, now)),
+        breakLength: timeline.breakLength(after: active, endingAt: max(active.endsAt, now)),
         autoStarted: active.autoStarted
       )
 
@@ -63,6 +63,7 @@ public struct Status: Codable, Equatable, Sendable {
         autoStarted: false
       )
       section?.workMinutes = rest.workMinutes
+      section?.breakLengthenedBy = rest.lengthenedBy
       intentionDue = rest.intention == nil
       reviewDue = rest.reviewDue
       nextLabel = rest.nextSection?.label

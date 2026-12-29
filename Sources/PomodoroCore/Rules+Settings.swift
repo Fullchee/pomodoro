@@ -26,6 +26,7 @@ extension Rules {
       "callDelayCapMinutes": \.callDelayCapMinutes,
       "checkInIntervalHours": \.checkInIntervalHours,
       "stormOrRainCapMinutes": \.stormOrRainCapMinutes,
+      "stormOrRainExtraBreakMinutes": \.stormOrRainExtraBreakMinutes,
       "calendarGapMinutes": \.calendarGapMinutes,
       "workDayStartHour": \.workDayStartHour,
       "workDayEndHour": \.workDayEndHour,
@@ -57,13 +58,16 @@ extension Rules {
     return changed
   }
 
-  /// Throws when a setting is below 1, out of the section range, past midnight or out of order.
+  /// Throws when a setting is below 1, above its maximum, out of the section range, past midnight or out of order.
   public func validate() throws(SettingsError) {
     for name in Self.settingNames where knownValue(of: name) < 1 {
       throw .notPositive(name)
     }
     if !Self.sectionMinutes.contains(stormOrRainCapMinutes) {
       throw .outOfSectionRange("stormOrRainCapMinutes")
+    }
+    if stormOrRainExtraBreakMinutes > Self.maxExtraBreakMinutes {
+      throw .aboveMaximum("stormOrRainExtraBreakMinutes", maximum: Self.maxExtraBreakMinutes)
     }
     if strongWarningMinutes >= warningMinutes {
       throw .outOfOrder(earlier: "strongWarningMinutes", later: "warningMinutes")

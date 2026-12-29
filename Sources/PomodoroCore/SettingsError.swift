@@ -1,5 +1,6 @@
 /// Why a settings change was refused.
 public enum SettingsError: Error, Codable, Equatable, Sendable, CustomStringConvertible {
+  case aboveMaximum(String, maximum: Int)
   case notPositive(String)
   case outOfOrder(earlier: String, later: String)
   case outOfSectionRange(String)
@@ -14,6 +15,9 @@ public enum SettingsError: Error, Codable, Equatable, Sendable, CustomStringConv
 
     case .notPositive(let name):
       "\(name) must be at least 1."
+
+    case .aboveMaximum(let name, let maximum):
+      "\(name) must be at most \(maximum)."
 
     case .outOfSectionRange(let name):
       "\(name) must be \(Rules.sectionMinutes.lowerBound)-\(Rules.sectionMinutes.upperBound), the fixed section range."

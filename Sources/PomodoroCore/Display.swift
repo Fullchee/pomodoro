@@ -62,9 +62,10 @@ public enum Display {
     }
   }
 
-  /// The Break lock's heading: how long the break is and the work that earned it.
-  public static func breakHeading(breakMinutes: Int, workMinutes: Int) -> String {
-    "Break: \(breakMinutes) min, after \(workMinutes) min of work"
+  /// The Break lock's heading: how long the break is, the work that earned it, and the Check-in that lengthened it.
+  public static func breakHeading(breakMinutes: Int, workMinutes: Int, lengthenedBy zone: CheckInZone?) -> String {
+    let checkIn = zone.map { " and a \($0.title) Check-in" } ?? ""
+    return "Break: \(breakMinutes) min, after \(workMinutes) min of work\(checkIn)"
   }
 
   /// The question above the review buttons, about the section the break follows.

@@ -32,7 +32,7 @@ If `status.canStartPlan` is `false`, say when the current section or break ends 
 2. Cut the task into logical sections: each ends at a natural stopping point and has a short label (under 60 characters), such as "Write the migration".
 3. Size each section from `history`. When similar sections ran over, plan more time or more sections.
 4. Keep each section between `minSectionMinutes` and `maxSectionMinutes`.
-5. Lay the sections out from now: each section, then its 5-minute break, then the next. When a section's break would end within `calendarGapMinutes` of an event, or overlap one, stop the plan before that section. The daemon ends any section that runs later than this early, so the plan would not match. The rest becomes a second plan after the event.
+5. Lay the sections out from now: each section, then its break, then the next. A break is 5 minutes after a section of up to 25, and 10 after a longer one, plus `rules.stormOrRainExtraBreakMinutes` when `checkInZone` is `storm` or `rain`. When a section's break would end within `calendarGapMinutes` of an event, or overlap one, stop the plan before that section. The daemon ends any section that runs later than this early, so the plan would not match. The rest becomes a second plan after the event.
 
 A plan runs back to back with no pauses, so never span a meeting with one plan.
 

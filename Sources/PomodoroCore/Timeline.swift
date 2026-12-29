@@ -10,6 +10,8 @@ public struct Timeline: Codable, Equatable, Sendable {
   public private(set) var state: TimelineState = .idle
   /// An intention set after a plan's last section or while idle; auto-start waits for it and uses it as the label.
   public private(set) var pendingIntention: String?
+  /// The zone of today's newest Check-in, which can lengthen each Break that starts; the daemon keeps it current.
+  internal var checkInZone: CheckInZone?
   /// The Toronto Day whose one Meeting hold is used, saved so a daemon restart can't give a second one.
   internal private(set) var meetingHoldDay: String?
 
@@ -148,7 +150,7 @@ public struct Timeline: Codable, Equatable, Sendable {
       state = .working(active)
       return [
         .extended(label: active.section.label, at: now),
-        .sectionExtended(label: active.section.label, length: active.length, at: now),
+        .sectionExtended(label: active.section.label, length: length(of: active), at: now),
       ]
 
     case .callHold(var active, let reason):
@@ -160,7 +162,7 @@ public struct Timeline: Codable, Equatable, Sendable {
       return [
         .extended(label: active.section.label, at: now),
         .callHoldEnded(reason: reason, capReached: false, at: now),
-        .sectionExtended(label: active.section.label, length: active.length, at: now),
+        .sectionExtended(label: active.section.label, length: length(of: active), at: now),
       ]
 
     case .onBreak(let rest):
@@ -170,7 +172,7 @@ public struct Timeline: Codable, Equatable, Sendable {
       var run = ActiveSection(plan: plan, index: rest.index, minutes: added, startedAt: now, autoStarted: false)
       run.extended = true
       state = .working(run)
-      return [.extended(label: run.section.label, at: now), .breakEnded(at: now), run.started]
+      return [.extended(label: run.section.label, at: now), .breakEnded(at: now), started(run)]
     }
   }
 
@@ -185,7 +187,7 @@ public struct Timeline: Codable, Equatable, Sendable {
       ? systemSlept(from: now - reading.slept, to: now)
       : advance(to: now, call: reading.call, heldMeetingDay: reading.heldMeetingDay)
     if let nextEventAt = reading.nextEventAt {
-      endSection(by: nextEventAt - .minutes(rules.minutesBeforeEvent), at: now)
+      endSection(by: nextEventAt - .minutes(rules.minutesBeforeEvent(zone: checkInZone)), at: now)
     }
     if let idleSince = reading.idleSince, !reading.inCall {
       events += idle(since: idleSince, at: now)
@@ -247,7 +249,7 @@ public struct Timeline: Codable, Equatable, Sendable {
   private mutating func systemSlept(from asleep: MonotonicInstant, to awake: MonotonicInstant) -> [TimelineEvent] {
     var events = advance(to: asleep)
     switch state {
-    case .working(let active) where awake - asleep >= active.breakLength(endingAt: asleep):
+    case .working(let active) where awake - asleep >= breakLength(after: active, endingAt: asleep):
       events += rest(active, at: asleep)
 
     case .onBreak(let rest) where rest.canEnd(at: awake):
@@ -267,7 +269,7 @@ public struct Timeline: Codable, Equatable, Sendable {
       return []
     }
     let from = max(idleStart, active.startedAt)
-    guard now - from >= active.breakLength(endingAt: from) else {
+    guard now - from >= breakLength(after: active, endingAt: from) else {
       return []
     }
     return rest(active, at: from)
@@ -291,7 +293,7 @@ public struct Timeline: Codable, Equatable, Sendable {
       plan: plan, index: index, minutes: plan.sections[index].minutes, startedAt: now, autoStarted: autoStarted
     )
     state = .working(run)
-    return run.started
+    return started(run)
   }
 
   private mutating func rest(_ active: ActiveSection, at now: MonotonicInstant) -> [TimelineEvent] {
@@ -302,18 +304,8 @@ public struct Timeline: Codable, Equatable, Sendable {
   private mutating func startBreak(
     after active: ActiveSection, outcome: SectionOutcome, at now: MonotonicInstant
   ) -> [TimelineEvent] {
-    let length = active.breakLength(endingAt: now)
-    state = .onBreak(
-      ActiveBreak(
-        plan: active.plan,
-        index: active.index,
-        minutes: active.minutes,
-        workMinutes: active.workMinutes(endingAt: now),
-        outcome: outcome,
-        startedAt: now,
-        endsAt: now + length
-      )
-    )
+    let length = breakLength(after: active, endingAt: now)
+    state = .onBreak(ActiveBreak(after: active, outcome: outcome, at: now, length: length, zone: checkInZone))
     return [
       .sectionEnded(
         label: active.section.label, outcome: outcome, breakMinutes: Display.wholeMinutes(length), at: now

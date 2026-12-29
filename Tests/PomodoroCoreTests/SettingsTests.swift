@@ -4,7 +4,7 @@ import Testing
 internal struct SettingsTests {
   @Test
   internal func everySettingHasAName() {
-    #expect(Rules.settingNames.count == 9)
+    #expect(Rules.settingNames.count == 10)
     #expect(Rules.settingNames.allSatisfy { Rules().value(of: $0) != nil })
   }
 
@@ -33,6 +33,8 @@ internal struct SettingsTests {
   @Test(arguments: [
     ("calendarGapMinutes", 0, SettingsError.notPositive("calendarGapMinutes")),
     ("stormOrRainCapMinutes", 5, .outOfSectionRange("stormOrRainCapMinutes")),
+    ("stormOrRainExtraBreakMinutes", 0, .notPositive("stormOrRainExtraBreakMinutes")),
+    ("stormOrRainExtraBreakMinutes", 46, .aboveMaximum("stormOrRainExtraBreakMinutes", maximum: 45)),
     ("strongWarningMinutes", 5, .outOfOrder(earlier: "strongWarningMinutes", later: "warningMinutes")),
     ("countdownSeconds", 60, .outOfOrder(earlier: "countdownSeconds", later: "strongWarningMinutes")),
   ])
@@ -44,6 +46,7 @@ internal struct SettingsTests {
     (SettingsError.unknown("x"), "No setting named x."),
     (.notPositive("a"), "a must be at least 1."),
     (.outOfSectionRange("a"), "a must be 10-45, the fixed section range."),
+    (.aboveMaximum("a", maximum: 45), "a must be at most 45."),
     (.outOfOrder(earlier: "a", later: "b"), "a must be less than b."),
     (.pastMidnight("a"), "a must be at most 24, midnight."),
   ])

@@ -30,10 +30,11 @@ internal struct WorkDayTests {
   }
 
   @Test
-  internal func settingsSavedBeforeTheWorkDayStillLoad() throws {
+  internal func settingsSavedBeforeNewerOnesStillLoad() throws {
     var saved = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(Rules())) as? [String: Int])
     saved["workDayStartHour"] = nil
     saved["workDayEndHour"] = nil
+    saved["stormOrRainExtraBreakMinutes"] = nil
     let rules = try JSONDecoder().decode(Rules.self, from: JSONSerialization.data(withJSONObject: saved))
     #expect(rules == Rules())
   }

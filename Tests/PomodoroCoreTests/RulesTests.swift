@@ -8,9 +8,9 @@ internal struct RulesTests {
   }
 
   @Test
-  internal func breakIsFixedAtFiveMinutes() {
+  internal func theShortestBreakIsFixedAndASettingOnlyAddsToIt() {
     #expect(Rules.breakLength == .seconds(5 * 60))
-    #expect(Rules.settingNames.allSatisfy { !$0.lowercased().contains("break") })
+    #expect(Rules.settingNames.filter { $0.lowercased().contains("break") } == ["stormOrRainExtraBreakMinutes"])
   }
 
   @Test
@@ -20,7 +20,8 @@ internal struct RulesTests {
       [
         rules.warningMinutes, rules.strongWarningMinutes, rules.countdownSeconds, rules.callDelayCapMinutes,
         rules.checkInIntervalHours, rules.stormOrRainCapMinutes, rules.calendarGapMinutes,
+        rules.stormOrRainExtraBreakMinutes,
         Rules.defaultSectionMinutes,
-      ] == [5, 1, 10, 30, 2, 25, 5, 25])
+      ] == [5, 1, 10, 30, 2, 25, 5, 5, 25])
   }
 }

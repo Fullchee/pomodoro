@@ -67,7 +67,9 @@ public struct AppScreen: Equatable, Sendable {
     switch (phase, status, status?.section, remaining) {
     case (.onBreak, let status?, let section?, let remaining?):
       let heading = Display.breakHeading(
-        breakMinutes: section.breakMinutes, workMinutes: section.workMinutes ?? section.minutes
+        breakMinutes: section.breakMinutes,
+        workMinutes: section.workMinutes ?? section.minutes,
+        lengthenedBy: section.breakLengthenedBy
       )
       let lines = [heading, Display.minutes(remaining), section.label]
       content = .lock(

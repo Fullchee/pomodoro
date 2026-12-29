@@ -48,7 +48,7 @@ internal struct LastActivity {
     guard let free = busy.freeMinutes(from: moment.wall) else {
       return longest
     }
-    let room = free - rules.minutesBeforeEvent
+    let room = free - rules.minutesBeforeEvent(zone: zone)
     return room >= Rules.sectionMinutes.lowerBound ? min(longest, room) : nil
   }
 

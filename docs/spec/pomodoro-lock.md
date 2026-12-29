@@ -25,14 +25,15 @@ All of these are constants in one Swift file, `Rules.swift`. Constants marked **
 | Section length | 10–45 min, except through extensions | **fixed** |
 | Extension | +30 min, 3 per Journal Day | **fixed** |
 | Work day | Monday to Friday, 9:00–17:00 Toronto; extensions only then | setting (hours) |
-| Break length | 5 min after every section; the lock's button adds 5 min, and only an extension ends it early | **fixed** |
+| Break length | 5 min after up to 25 min of work, 10 after up to 45, 15 after an extension or more than 45; the lock's button adds 5 min, and only an extension ends it early | **fixed** |
 | Warning | 5 min, stronger at 1 min, 10 s countdown | setting |
 | Call delay cap | 30 min, then lock anyway | setting |
 | Meeting hold | one per Toronto Day, 60 min cap, for a busy event whose title contains a Meeting pattern | **fixed** (patterns are a setting) |
 | Idle that counts as a break | ≥ the break length with no input | **fixed** |
 | Check-in prompt | at most once every 2 hours, skippable | setting |
 | Storm or Rain cap | sections ≤ 25 min while the Day's newest Check-in is Rain or Storm | setting |
-| Calendar gap | breaks end ≥ 5 min before an event, so Work sessions end ≥ 10 min before it | setting |
+| Storm or Rain extra break | +5 min on every break that starts while the Day's newest Check-in is Rain or Storm | setting (1–45) |
+| Calendar gap | breaks end ≥ 5 min before an event, so Work sessions end ≥ 10 min before it, or 15 on a Storm or Rain Day | setting |
 
 ## State model
 

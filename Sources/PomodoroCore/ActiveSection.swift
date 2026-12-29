@@ -19,16 +19,6 @@ public struct ActiveSection: Codable, Equatable, Sendable {
   /// The planned section that is running.
   public var section: PlannedSection { plan.sections[index] }
 
-  /// The run's length now, with the break it earns if it ends on time.
-  internal var length: SectionLength {
-    SectionLength(minutes: minutes, breakMinutes: Display.wholeMinutes(breakLength(endingAt: endsAt)))
-  }
-
-  /// The event for this run's start.
-  internal var started: TimelineEvent {
-    .sectionStarted(label: section.label, length: length, autoStarted: autoStarted, at: startedAt)
-  }
-
   internal init(
     plan: Plan, index: Int, minutes: Int, startedAt: MonotonicInstant, autoStarted: Bool
   ) {
@@ -61,8 +51,8 @@ public struct ActiveSection: Codable, Equatable, Sendable {
     Display.wholeMinutes(end - startedAt)
   }
 
-  /// The break this run earns if it ends at `end`.
-  internal func breakLength(endingAt end: MonotonicInstant) -> Duration {
+  /// The break this run's work earns if it ends at `end`; `Timeline.breakLength` adds the Storm or Rain minutes.
+  internal func earnedBreak(endingAt end: MonotonicInstant) -> Duration {
     .minutes(Rules.breakMinutes(afterWorkMinutes: workMinutes(endingAt: end), extended: extended))
   }
 
@@ -86,7 +76,7 @@ public struct ActiveSection: Codable, Equatable, Sendable {
   /// The run keeps at least the shortest section length, and never ends before `now`.
   internal mutating func endSooner(by deadline: MonotonicInstant, at now: MonotonicInstant) {
     let shortest = startedAt + .minutes(Rules.sectionMinutes.lowerBound)
-    let longerBreak = breakLength(endingAt: min(endsAt, deadline)) - Rules.breakLength
+    let longerBreak = earnedBreak(endingAt: min(endsAt, deadline)) - Rules.breakLength
     endsAt = min(endsAt, max(deadline - longerBreak, shortest, now))
   }
 }
