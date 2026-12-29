@@ -98,7 +98,7 @@ internal enum Output {
       return "On break after \(section.label) (\(place)): time is up. The lock waits for your next intention."
 
     case .onBreak:
-      let missed = section.outcome == .missed ? " Section ran out of time." : ""
+      let missed = section.outcome == .missed ? " Section \(SectionOutcome.missed.title)." : ""
       return "On break after \(section.label) (\(place)): \(left) left.\(missed)"
 
     case .callHold:
@@ -141,7 +141,7 @@ internal enum Output {
       \(held)\(zone) Sections: \(context.minSectionMinutes)-\(context.maxSectionMinutes) min, \
       each break ending \(context.calendarGapMinutes) min before an event.
       Last 30 days: \(context.history.count) sections, \(done) on time, \
-      \(context.history.count - done) ran out of time; \(planned) min planned, \(actual) min actual.
+      \(context.history.count - done) \(SectionOutcome.missed.title); \(planned) min planned, \(actual) min actual.
       """
   }
 }
