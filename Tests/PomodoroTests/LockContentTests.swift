@@ -12,13 +12,13 @@ internal struct LockContentTests {
     func send(_: Data) throws -> Data { throw CancellationError() }
   }
 
-  private static let startLock = screen(lines: ["Ready"], intentionDue: true, prefill: "Draft")
+  internal static let startLock = screen(lines: ["Ready"], intentionDue: true, prefill: "Draft")
 
-  private let first = NSView()
+  internal let first = NSView()
   private let second = NSView()
-  private let standup: StandupPanel
-  private let timeline: DayTimeline
-  private let content: LockContent
+  internal let standup: StandupPanel
+  internal let timeline: DayTimeline
+  internal let content: LockContent
 
   internal init() throws {
     let id = "LockContentTests.\(UUID())"
@@ -60,7 +60,12 @@ internal struct LockContentTests {
     )
   }
 
-  private func window(showing view: NSView) -> NSWindow {
+  /// A Break lock in this phase with nothing left to answer but the Intention.
+  internal static func breakLock(_ phase: BreakPhase) -> LockScreen {
+    screen(phase: phase, intentionDue: phase == .intention)
+  }
+
+  internal func window(showing view: NSView) -> NSWindow {
     let window = NSWindow(
       contentRect: NSRect(x: 0, y: 0, width: 600, height: 300), styleMask: [], backing: .buffered, defer: true
     )
@@ -69,7 +74,7 @@ internal struct LockContentTests {
     return window
   }
 
-  private func typingField() throws -> NSTextField {
+  internal func typingField() throws -> NSTextField {
     try #require(content.typingView as? NSTextField)
   }
 

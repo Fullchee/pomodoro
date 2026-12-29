@@ -52,7 +52,10 @@ internal final class IntentionPrompt: NSObject, NSTextFieldDelegate {
     reviewPrompt.stringValue = review.map(Display.reviewPrompt(label:)) ?? ""
     reviewRow.isHidden = review == nil
     let intentionDue = screen?.intentionDue ?? false
-    if intentionDue, !isPrefilled { field.stringValue = screen?.prefill ?? "" }
+    if intentionDue, !isPrefilled {
+      field.prefill = screen?.prefill ?? ""
+      field.stringValue = field.prefill
+    }
     isPrefilled = screen != nil && (isPrefilled || intentionDue)
     intentionRow.isHidden = !intentionDue
     restButton.isHidden = screen?.phase != .review

@@ -1,0 +1,23 @@
+import AppKit
+import PomodoroCore
+import Testing
+
+@testable import Pomodoro
+
+/// Where the keyboard goes on a lock, and what an unfinished edit does when the phase changes.
+extension LockContentTests {
+  @Test
+  internal func focusSelectsThePrefillButNotTypedWords() throws {
+    let window = window(showing: first)
+    defer { window.close() }
+    content.fill([first])
+    content.show(Self.startLock)
+    let field = try typingField()
+    window.makeFirstResponder(field)
+    #expect(field.currentEditor()?.selectedRange == NSRange(location: 0, length: 5))
+    field.stringValue = "Half typed"
+    window.makeFirstResponder(nil)
+    window.makeFirstResponder(field)
+    #expect(field.currentEditor()?.selectedRange == NSRange(location: 10, length: 0))
+  }
+}
