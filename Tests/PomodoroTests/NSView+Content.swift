@@ -21,6 +21,14 @@ extension NSView {
     return subviews.flatMap(\.visibleTexts)
   }
 
+  /// The text field inside with this placeholder, hidden or not.
+  internal func textField(placeholder: String) -> NSTextField? {
+    if let field = self as? NSTextField, field.placeholderString == placeholder {
+      return field
+    }
+    return subviews.lazy.compactMap { $0.textField(placeholder: placeholder) }.first
+  }
+
   /// Clicks the visible button with this title.
   internal func click(_ title: String) throws {
     let button = try #require(buttons.first { $0.title == title && !$0.isHiddenOrHasHiddenAncestor })

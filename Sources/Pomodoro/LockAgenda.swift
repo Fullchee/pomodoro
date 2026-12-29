@@ -20,7 +20,12 @@ internal final class LockAgenda: NSObject {
   private let clock = LockRows.prompt("")
   private let list = LockRows.column([])
   private var shown: [AgendaLine] = []
+  /// The title left in the form by an earlier lock.
+  private var oldTitle = ""
   private lazy var view = makeView()
+
+  /// The form holds a title typed on this lock and not added yet.
+  internal var hasNewDraft: Bool { !titleField.stringValue.isEmpty && titleField.stringValue != oldTitle }
 
   internal init(calendar: LocalCalendar) {
     self.calendar = calendar
@@ -72,6 +77,11 @@ internal final class LockAgenda: NSObject {
       column.centerYAnchor.constraint(equalTo: content.centerYAnchor),
     ])
     return column
+  }
+
+  /// Keeps an unfinished title for the next lock, which doesn't count it as new.
+  internal func lockLifted() {
+    oldTitle = titleField.stringValue
   }
 
   private func reset(now: Date) {

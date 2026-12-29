@@ -58,4 +58,44 @@ extension LockContentTests {
     content.show(Self.breakLock(.rest))
     #expect(!first.visibleTexts.contains("Copy for Slack"))
   }
+
+  @Test
+  internal func anOpenSectionKeepsTheDayAndKeyboardUntilItCloses() throws {
+    let window = window(showing: first)
+    content.fill([first])
+    content.show(Self.breakLock(.review))
+    timeline.pointer(.press, at: 0)
+    timeline.pointer(.release, at: 0)
+    let label = try #require(first.textField(placeholder: "Label"))
+    window.makeFirstResponder(label)
+    content.show(Self.breakLock(.rest))
+    #expect(first.visibleTexts.contains("Today's sessions"))
+    content.show(Self.breakLock(.intention))
+    #expect(content.typingView?.isDescendant(of: label) == true)
+    timeline.cancel()
+    content.show(Self.breakLock(.intention))
+    #expect(!first.visibleTexts.contains("Today's sessions"))
+  }
+
+  @Test
+  internal func aHalfTypedEventKeepsTheDayOnlyOnItsOwnLock() throws {
+    content.fill([first])
+    content.show(Self.breakLock(.review))
+    try #require(first.textField(placeholder: "New event")).stringValue = "Dentist"
+    content.show(Self.breakLock(.rest))
+    #expect(first.visibleTexts.contains("Dentist"))
+    content.show(nil)
+    content.show(Self.breakLock(.rest))
+    #expect(!first.visibleTexts.contains("Dentist"))
+  }
+
+  @Test
+  internal func restPutsAwayAnUnfinishedDayEdit() throws {
+    content.fill([first])
+    content.show(Self.breakLock(.review))
+    try #require(first.textField(placeholder: "New event")).stringValue = "Dentist"
+    try first.click("Rest")
+    content.show(Self.breakLock(.rest))
+    #expect(!first.visibleTexts.contains("Dentist"))
+  }
 }

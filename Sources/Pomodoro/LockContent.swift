@@ -33,12 +33,28 @@ internal final class LockContent {
   private let day: LockDayTimeline
   private let tickets: LockPickList
 
-  /// The view on the first shield that should take typing: a Stand-up note being typed, then the Intention field.
+  /// "Rest" was clicked on this lock, which puts even an unfinished edit away.
+  private var isRestClicked = false
+
+  /// An unfinished edit keeps the agenda and Day timeline up when the review runs out.
+  private var hasDayEdit: Bool { !isRestClicked && (timeline.open != nil || agenda.hasNewDraft) }
+
+  /// Where the keyboard is in an unfinished agenda or Day timeline edit.
+  private var dayTypingView: NSView? {
+    guard hasDayEdit, let dayColumn else {
+      return nil
+    }
+    // The column sits in a shield window that outlives it, so its unowned window reference is valid.
+    let focused = unsafe dayColumn.window?.firstResponder as? NSView
+    return focused?.isDescendant(of: dayColumn) == true ? focused : nil
+  }
+
+  /// The view on the first shield that should take typing: a note or day edit being typed, then the Intention field.
   internal var typingView: NSView? {
     if standup.note.isBeingTyped {
       return standup.note.textView
     }
-    return prompt.isAskingForIntention ? prompt.field : nil
+    return dayTypingView ?? (prompt.isAskingForIntention ? prompt.field : nil)
   }
 
   /// `defaults` remembers which pick lists are folded.
@@ -59,6 +75,7 @@ internal final class LockContent {
     picker.onRequest = { [weak self] request in self?.onRequest(request) }
     prompt.onRequest = { [weak self] request in self?.onRequest(request) }
     prompt.onRest = { [weak self] in
+      self?.isRestClicked = true
       self?.standupRow.putAway()
       self?.onRest()
     }
@@ -91,6 +108,8 @@ internal final class LockContent {
     standupRow.show(screen)
     tickets.show(prompt.isAskingForIntention)
     if lifts {
+      isRestClicked = false
+      agenda.lockLifted()
       timeline.reset()
       onRequest(standup.note.request)
     }
@@ -107,7 +126,7 @@ internal final class LockContent {
     for row in checkInRows {
       row.isHidden = shown?.checkInDue != true
     }
-    dayColumn?.isHidden = shown?.showsDay == false
+    dayColumn?.isHidden = shown?.showsDay == false && !hasDayEdit
   }
 
   private func addRows(to shield: NSView, withPrompts: Bool) {
