@@ -17,6 +17,10 @@ just build   # build/Pomodoro.app, build/pomodorod, build/pomo
 
 The pre-commit hook lints staged Swift and shell files and scans staged changes for secrets with betterleaks. If betterleaks flags a made-up value, add it to `.betterleaks.toml`.
 
+## Tasks
+
+Open work lives in `backlog/tasks/`. Run `mise exec -- backlog browser` to see the board. Commands: [docs/agents/issue-tracker.md](docs/agents/issue-tracker.md).
+
 ## Parts
 
 | Part | Installed at | Runs as |

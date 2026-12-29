@@ -1,0 +1,62 @@
+---
+id: TASK-83
+title: 'feat(break): split the Break lock into admin, rest, admin'
+status: To Do
+assignee: []
+created_date: '2026-12-20T21:23:16Z'
+updated_date: '2026-12-29T17:21:36Z'
+field_updated_at:
+  content: '2026-12-29T17:21:36.261Z'
+labels:
+  - ready-for-human
+dependencies: []
+references:
+  - https://github.com/Fullchee/pomodoro/issues/83
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+**Problem:** the Break lock shows the Day timeline, Stand-up note and calendar form for the whole Break. That is work during the Break, and work during time off goes with less mental switch-off.
+
+**Outcome:** the Break has three phases: review at the start, a calm screen in the middle, the Intention at the end.
+
+**Why:** Wendsche & Lohmann-Haislah 2017; Kang & Kurtzberg 2019. See the [research note](https://github.com/Fullchee/pomodoro/blob/main/docs/research/adhd-autism-transitions-and-breaks.md#design-implications-for-this-app), item 4.
+<!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 Start: the Day timeline, Stand-up note and Check-in show until you press "Rest" (or after 2 minutes).
+- [ ] #2 Middle: a low-stimulus screen with the time left and one suggestion (stand up, look outside, drink water).
+- [ ] #3 End: in the last minute, the Intention field shows; the existing "holds until an Intention is set" rule stays.
+- [ ] #4 The Stand-up note stays reachable from the menu bar during the middle phase.
+<!-- AC:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: @Fullchee
+created: 2026-12-29T17:21:36Z
+
+---
+
+From GitHub, 2026-12-21:
+
+Paused before building: one criterion conflicts with the lock spec, and a person owns that call.
+
+**Conflict:** "The Stand-up note stays reachable from the menu bar during the middle phase."
+- The Break lock hides the menu bar (`hideMenuBar` kiosk option, `docs/spec/pomodoro-lock.md`).
+- The shield windows sit at `CGShieldingWindowLevel` over the full screen, menu bar included.
+- The Hyper-K panel floats below the shield, and the key filter drops the shortcut.
+
+So the menu bar can't reach the note during any Break today.
+
+**Questions**
+1. Which way should the note stay reachable in the middle phase?
+   - **A (suggested):** a small "Stand-up note" button on the calm screen brings the note back onto the shield. The lock stays as strong as today.
+   - **B:** uncover the menu bar during the middle phase. This weakens the kiosk rules and needs a spec change.
+2. Where do the "Did you do it?" review and the two extend buttons go? Suggested: review at the start, extend buttons at the end with the Intention.
+3. If you press "Rest" or 2 minutes pass with the Check-in or review unanswered, do they carry into the end phase, or drop? Suggested: carry into the end phase.
+
+---
+<!-- COMMENTS:END -->
