@@ -36,6 +36,10 @@ public struct Rules: Codable, Equatable, Sendable {
   public static let breakLength: Duration = .minutes(breakMinutes)
   /// Minutes the break lock's extend button adds; fixed.
   public static let breakExtensionMinutes = 5
+  /// Minutes the break lock shows the review before its rest phase starts by itself; fixed.
+  public static let breakReviewMinutes = 2
+  /// Minutes left in the Break when its lock asks for the Intention; fixed.
+  public static let breakIntentionMinutes = 1
   /// The longest a Held meeting can hold off the break, in minutes; fixed, and one Meeting hold per Toronto Day.
   ///
   /// A setting could raise it, and a meeting that skips the break is the impulse the app exists to stop.

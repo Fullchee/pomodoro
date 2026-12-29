@@ -27,6 +27,8 @@ public struct LockScreen: Equatable, Sendable {
 
   /// The big text in the middle of every shield.
   public let lines: [String]
+  /// The part of the Break this is; nil on the Start lock.
+  public let phase: BreakPhase?
   /// Time left in the Break; nil on the Start lock.
   public let breakLeft: Duration?
   /// Striped on the Day timeline; nil on the Start lock and after a plan's last section.
@@ -37,16 +39,20 @@ public struct LockScreen: Equatable, Sendable {
   public let review: String?
   /// The Intention field shows.
   public let intentionDue: Bool
-  /// Seeds the Intention field each time it appears.
+  /// Seeds the Intention field the first time it appears on a lock.
   public let prefill: String?
-  /// The button that adds time to the Break shows; the Start lock has no Break to grow.
+  /// The button that adds time to the Break shows.
   public let extendsBreak: Bool
   /// The "Add 30 min" title, or nil to hide that button.
   public let extendTitle: String?
 
+  /// The agenda, Day timeline and Stand-up note show: in the review phase and on the Start lock.
+  public var showsDay: Bool { phase == nil || phase == .review }
+
   /// Lists every part of the lock, so a test can spell out the whole screen.
   public init(
     lines: [String],
+    phase: BreakPhase?,
     breakLeft: Duration?,
     nextSection: NextSection?,
     checkInDue: Bool,
@@ -57,6 +63,7 @@ public struct LockScreen: Equatable, Sendable {
     extendTitle: String?
   ) {
     self.lines = lines
+    self.phase = phase
     self.breakLeft = breakLeft
     self.nextSection = nextSection
     self.checkInDue = checkInDue

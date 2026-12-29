@@ -14,19 +14,32 @@ internal final class LockContent {
     // Requests before the app sets a handler go nowhere.
   }
 
+  /// Called when "Rest" is clicked.
+  internal var onRest: () -> Void = {
+    // Clicks before the app sets a handler go nowhere.
+  }
+
   private var shown: LockScreen?
   private var lineFields: [[NSTextField]] = []
   private var checkInRows: [NSStackView] = []
   private let picker = CheckInPicker()
   private let prompt = IntentionPrompt()
   private let standup: StandupPanel
+  private let standupRow: LockStandupRow
+  /// The agenda and Day timeline on the first shield; nil while no shield shows.
+  private var dayColumn: NSView?
   private let agenda: LockAgenda
   private let timeline: DayTimeline
   private let day: LockDayTimeline
   private let tickets: LockPickList
 
-  /// The view on the first shield that should take typing, or nil while no Intention is asked for.
-  internal var typingView: NSView? { prompt.isAskingForIntention ? prompt.field : nil }
+  /// The view on the first shield that should take typing: a Stand-up note being typed, then the Intention field.
+  internal var typingView: NSView? {
+    if standup.note.isBeingTyped {
+      return standup.note.textView
+    }
+    return prompt.isAskingForIntention ? prompt.field : nil
+  }
 
   /// `defaults` remembers which pick lists are folded.
   internal init(
@@ -37,6 +50,7 @@ internal final class LockContent {
     defaults: UserDefaults
   ) {
     self.standup = standup
+    standupRow = LockStandupRow(note: standup.note)
     agenda = LockAgenda(calendar: calendar)
     self.timeline = timeline
     day = LockDayTimeline(timeline)
@@ -44,6 +58,7 @@ internal final class LockContent {
     tickets.onPick = { [prompt] intention in prompt.choose(intention) }
     picker.onRequest = { [weak self] request in self?.onRequest(request) }
     prompt.onRequest = { [weak self] request in self?.onRequest(request) }
+    prompt.onRest = { [weak self] in self?.onRest() }
   }
 
   /// Draws on these shields in place of the last ones; an empty list lets the old ones go.
@@ -52,6 +67,7 @@ internal final class LockContent {
   internal func fill(_ shields: [NSView]) {
     lineFields = []
     checkInRows = []
+    dayColumn = nil
     for shield in shields {
       addRows(to: shield, withPrompts: shield === shields.first)
     }
@@ -69,6 +85,7 @@ internal final class LockContent {
       timeline.show(upcoming: DayLayout.Upcoming(on: screen, at: now), at: now)
     }
     prompt.show(screen)
+    standupRow.show(screen)
     tickets.show(prompt.isAskingForIntention)
     if lifts {
       timeline.reset()
@@ -87,6 +104,7 @@ internal final class LockContent {
     for row in checkInRows {
       row.isHidden = shown?.checkInDue != true
     }
+    dayColumn?.isHidden = shown?.showsDay == false
   }
 
   private func addRows(to shield: NSView, withPrompts: Bool) {
@@ -105,7 +123,7 @@ internal final class LockContent {
       stack.centerYAnchor.constraint(equalTo: shield.centerYAnchor),
     ])
     if withPrompts {
-      agenda.attach(to: shield, above: day.view)
+      dayColumn = agenda.attach(to: shield, above: day.view)
       tickets.attach(to: shield)
     }
   }
@@ -113,7 +131,7 @@ internal final class LockContent {
   /// Only one window can show the Stand-up note's view, so its panel closes first.
   private func takePrompts() -> [NSView] {
     standup.close()
-    return [prompt.reviewRow, prompt.intentionRow, prompt.extendRow, standup.note.view]
+    return [prompt.reviewRow, prompt.intentionRow, prompt.extendRow, standupRow.makeView(), prompt.restButton]
   }
 
   deinit {

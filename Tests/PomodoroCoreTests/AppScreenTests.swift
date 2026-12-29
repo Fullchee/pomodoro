@@ -50,13 +50,14 @@ internal struct AppScreenTests {
         == .lock(
           LockScreen(
             lines: ["Break: 5 min, after 20 min of work", "4m", "Draft"],
+            phase: .review,
             breakLeft: .seconds(240),
             nextSection: LockScreen.NextSection(label: "Edit", task: "Spec", minutes: 40),
             checkInDue: true,
             review: "Draft",
-            intentionDue: true,
+            intentionDue: false,
             prefill: "Edit",
-            extendsBreak: true,
+            extendsBreak: false,
             extendTitle: nil
           )
         )
@@ -84,8 +85,8 @@ internal struct AppScreenTests {
   }
 
   @Test
-  internal func theBreakOffersTheExtension() throws {
-    var onBreak = try draftPlanStatus(at: 21)
+  internal func theBreaksLastMinuteOffersTheExtension() throws {
+    var onBreak = try draftPlanStatus(at: 24)
     onBreak.canExtend = true
     onBreak.extensionsLeft = 2
     #expect(screen(onBreak).lock?.extendTitle == "Add 30 min (2 left today)")
@@ -134,6 +135,7 @@ internal struct AppScreenTests {
         == .lock(
           LockScreen(
             lines: ["Ready to work", "Your intention starts the session"],
+            phase: nil,
             breakLeft: nil,
             nextSection: nil,
             checkInDue: false,

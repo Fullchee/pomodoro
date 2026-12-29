@@ -12,8 +12,12 @@ _Avoid_: Section, pomodoro, work block
 The lock that follows a **Work session**. It lasts 5 minutes after up to 25 minutes of work, 10 after up to 45, and 15 after an **Extension** or more than 45; time held for a call or meeting counts as work. One that starts after a Storm or Rain Check-in that Day is longer, by a set number of minutes. **Scheduled breaks** keep their own windows. Nothing ends it early, and it holds past its time until an **Intention** is set.
 _Avoid_: Rest, pause
 
+**Break phase**:
+The part of a **Break** its lock is in. **Review** shows the Check-in, "Did you do it?", **Stand-up note** and **Day timeline** until you press "Rest" or 2 minutes pass. **Rest** shows only the time left and one suggestion, with a button that brings the Stand-up note back. **Intention**, from the last minute on, asks for the **Intention**, offers more time, and carries a Check-in or review left unanswered. Every phase locks equally.
+_Avoid_: Admin phase, stage, step
+
 **Intention**:
-What you plan to do in the next **Work session**, typed on the **Break** lock, or on the lock before an auto-start. Every Work session has one.
+What you plan to do in the next **Work session**, typed on the **Break** lock in its last minute, or on the lock before an auto-start. Every Work session has one.
 _Avoid_: Goal, next task
 
 **Stop note**:
@@ -25,7 +29,7 @@ The lock that covers the screens while idle when auto-start waits for an **Inten
 _Avoid_: Idle lock, ready screen
 
 **Lock content**:
-What a **Break** lock or **Start lock** shows: the big text and Check-in on every screen, and on the first screen also the review, **Intention**, **Extension** button, **Stand-up note**, today's events, **Day timeline** and **Task source** lists. Those lists show only while an Intention is asked for. When the lock lifts, the note goes to the Journal and any section open on the Day timeline closes. The **Self-test**'s invisible lock has none.
+What a **Break** lock or **Start lock** shows: the big text and Check-in on every screen, and on the first screen also the review, **Intention**, **Extension** button, **Stand-up note**, today's events, **Day timeline** and **Task source** lists. On a Break, the **Break phase** decides which of them show. Task source lists show only while an Intention is asked for. When the lock lifts, the note goes to the Journal and any section open on the Day timeline closes. The **Self-test**'s invisible lock has none.
 _Avoid_: Lock UI, lock view, shield content
 
 **Warning**:

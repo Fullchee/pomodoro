@@ -32,6 +32,13 @@ internal final class StandupNote: NSObject, NSTextViewDelegate {
   /// Sends the note's plain text to the Journal.
   internal var request: DaemonRequest { .standupNote(textView.string) }
 
+  /// Whether keys go to the note now.
+  internal var isBeingTyped: Bool {
+    // The note sits in a window that outlives it, so its unowned window reference is valid.
+    let window = unsafe textView.window
+    return window?.firstResponder === textView && !textView.isHiddenOrHasHiddenAncestor
+  }
+
   private let file: URL
   private let log = Logger(subsystem: "local.pomodoro", category: "standup")
   private let status = NSTextField(labelWithString: "")
@@ -156,7 +163,7 @@ internal final class StandupNote: NSObject, NSTextViewDelegate {
   }
 
   /// The text view sits in a shield window that outlives it, so its unowned window reference is valid.
-  private func focus() {
+  internal func focus() {
     unsafe textView.window?.makeFirstResponder(textView)
   }
 

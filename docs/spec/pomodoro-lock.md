@@ -26,6 +26,7 @@ All of these are constants in one Swift file, `Rules.swift`. Constants marked **
 | Extension | +30 min, 3 per Journal Day | **fixed** |
 | Work day | Monday to Friday, 9:00–17:00 Toronto; extensions only then | setting (hours) |
 | Break length | 5 min after up to 25 min of work, 10 after up to 45, 15 after an extension or more than 45; the lock's button adds 5 min, and only an extension ends it early | **fixed** |
+| Break phases | review for at most 2 min, rest, intention from the last minute | **fixed** |
 | Warning | 5 min, stronger at 1 min, 10 s countdown | setting |
 | Call delay cap | 30 min, then lock anyway | setting |
 | Meeting hold | one per Toronto Day, 60 min cap, for a busy event whose title contains a Meeting pattern | **fixed** (patterns are a setting) |
@@ -90,7 +91,10 @@ Proven by the [lock prototype](../research/macos-break-blocker.md#prototype-resu
 - **Intention field**: only on the menu-bar screen. Its field editor has no context menu or text services, since Look Up, Services and web search open other apps.
 - **Front check**: re-activates on `didResignActive` or another app's activation, and logs each one as trigger 6.
 - **Self-test**: on launch, after an OS update and after a screen change, the app shows a 1-second invisible lock and checks every screen is covered and the tap is on. Failure is trigger 7.
-- **Lock screen content**: countdown, the section label, "Section ran out of time" when missed, the Check-in picker when due, "Did you do it?" until answered, the intention field until set, and today's calendar with a form that adds an event to the Mac's default calendar.
+- **Lock screen content**: three phases, with the same windows, kiosk options and event tap in each.
+  - **Review**, until "Rest" is pressed or 2 minutes pass: countdown, the section label, the Check-in picker when due, "Did you do it?", the stand-up note, the Day timeline, and today's calendar with a form that adds an event to the Mac's default calendar.
+  - **Rest**: countdown, one suggestion, and a button that brings the stand-up note back.
+  - **Intention**, from the last minute until the break ends: the intention field until set, both extend buttons, and a Check-in or review still unanswered.
 
 ## Call detection
 

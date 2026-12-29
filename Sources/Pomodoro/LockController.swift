@@ -52,7 +52,7 @@ internal final class LockController: CheckedLock {
     NSApp.setActivationPolicy(.regular)
     applyKiosk()
     buildShields(visible: true)
-    // The event form shows for the whole break, and the filter still drops every shortcut.
+    // Every phase of a break can show something to type in, and the filter still drops every shortcut.
     tap.start(allowsTyping: true)
     selfTest.lockStarted()
     NSApp.activate(ignoringOtherApps: true)

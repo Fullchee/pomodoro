@@ -78,6 +78,26 @@ internal final class DaemonLinkTests {
   }
 
   @Test
+  internal func pressingRestCalmsTheLockAtOnceAndLastsThroughPolls() async {
+    await startBreak()
+    #expect(link.screen.lock?.phase == .review)
+    link.startRest()
+    #expect(heard == ["changed"])
+    #expect(link.screen.lock?.phase == .rest)
+    await link.poll(.quiet)?.value
+    #expect(link.screen.lock?.phase == .rest)
+  }
+
+  @Test
+  internal func pressingRestOutsideABreakSavesNothingForTheNextOne() async {
+    await startWork()
+    link.startRest()
+    daemon.fakeClock.advance(by: .seconds(20 * 60))
+    await link.poll(.quiet)?.value
+    #expect(link.screen.lock?.phase == .review)
+  }
+
+  @Test
   internal func anUnreachableDaemonLiftsTheStartLock() async {
     await link.poll(Activity(idleSeconds: 2, call: .noCall))?.value
     #expect(link.screen.lock?.breakLeft == nil && link.screen.lock?.intentionDue == true)

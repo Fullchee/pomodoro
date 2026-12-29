@@ -58,7 +58,9 @@ internal final class LockAgenda: NSObject {
   }
 
   /// Pins the agenda, with `below` under it, to the left edge of the menu-bar screen's shield and seeds the start time.
-  internal func attach(to content: NSView, above below: NSView) {
+  ///
+  /// Returns the column that holds both.
+  internal func attach(to content: NSView, above below: NSView) -> NSView {
     reset(now: Date())
     let column = LockRows.column([view, below])
     column.alignment = .leading
@@ -69,6 +71,7 @@ internal final class LockAgenda: NSObject {
       column.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: Self.inset),
       column.centerYAnchor.constraint(equalTo: content.centerYAnchor),
     ])
+    return column
   }
 
   private func reset(now: Date) {

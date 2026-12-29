@@ -1,7 +1,7 @@
 import AppKit
 import PomodoroCore
 
-/// The break lock's "Did you do it?" row, the extend buttons and the next session's intention field.
+/// The break lock's "Did you do it?" row, the "Rest" and extend buttons and the next session's intention field.
 ///
 /// Only the menu-bar screen shows them, so typing has one target.
 @MainActor
@@ -12,6 +12,11 @@ internal final class IntentionPrompt: NSObject, NSTextFieldDelegate {
   /// Called with what a click or a typed intention asks the daemon for.
   internal var onRequest: (DaemonRequest) -> Void = { _ in
     // Requests before the app sets a handler go nowhere.
+  }
+
+  /// Called when "Rest" is clicked.
+  internal var onRest: () -> Void = {
+    // Clicks before the app sets a handler go nowhere.
   }
 
   internal let field = IntentionField(width: fieldWidth)
@@ -29,6 +34,11 @@ internal final class IntentionPrompt: NSObject, NSTextFieldDelegate {
   /// Both extend buttons side by side.
   internal private(set) lazy var extendRow = LockRows.row([extendButton, extendSectionButton])
 
+  /// Ends the review phase before its time.
+  internal private(set) lazy var restButton = NSButton(title: "Rest", target: self, action: #selector(rest(_:)))
+  /// The prefill goes in once per lock, so more rest keeps a half-typed Intention.
+  private var isPrefilled = false
+
   internal var isAskingForIntention: Bool { !intentionRow.isHidden }
 
   /// Return submits; Shift-Return starts a new line, since the lock blocks Option.
@@ -42,8 +52,10 @@ internal final class IntentionPrompt: NSObject, NSTextFieldDelegate {
     reviewPrompt.stringValue = review.map(Display.reviewPrompt(label:)) ?? ""
     reviewRow.isHidden = review == nil
     let intentionDue = screen?.intentionDue ?? false
-    if intentionDue, intentionRow.isHidden { field.stringValue = screen?.prefill ?? "" }
+    if intentionDue, !isPrefilled { field.stringValue = screen?.prefill ?? "" }
+    isPrefilled = screen != nil && (isPrefilled || intentionDue)
     intentionRow.isHidden = !intentionDue
+    restButton.isHidden = screen?.phase != .review
     extendButton.isHidden = screen?.extendsBreak != true
     extendSectionButton.title = screen?.extendTitle ?? ""
     extendSectionButton.isHidden = screen?.extendTitle == nil
@@ -100,6 +112,11 @@ internal final class IntentionPrompt: NSObject, NSTextFieldDelegate {
   @objc
   private func extendSection(_: NSButton) {
     onRequest(.extend)
+  }
+
+  @objc
+  private func rest(_: NSButton) {
+    onRest()
   }
 
   @objc

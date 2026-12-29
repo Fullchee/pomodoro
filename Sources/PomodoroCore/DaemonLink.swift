@@ -115,6 +115,12 @@ public final class DaemonLink {
     }
   }
 
+  /// Moves the Break on screen from its review to its rest phase; the daemon has no part in it.
+  public func startRest() {
+    view.startRest()
+    onChange?()
+  }
+
   private func take(_ answer: DaemonResponse) {
     view.apply(answer, at: clock.now)
     onChange?()

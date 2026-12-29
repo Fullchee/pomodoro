@@ -77,7 +77,9 @@ internal struct StormOrRainBreakTests {
     // A Check-in answered on this Break counts from the next one.
     timeline.checkInZone = zone == .sun ? .storm : .sun
     let status = Status(timeline, at: at(26))
-    let screen = AppScreen(status: status, elapsed: .zero, daemonUnreachable: false, extendPending: false)
+    let screen = AppScreen(
+      status: status, elapsed: .zero, daemonUnreachable: false, extendPending: false, rest: BreakRest()
+    )
     #expect(screen.lock?.lines.first == heading)
   }
 

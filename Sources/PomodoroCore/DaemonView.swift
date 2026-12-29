@@ -5,6 +5,7 @@ internal struct DaemonView: Sendable {
   /// Why the last request failed, or nil once a newer status arrives.
   internal private(set) var error: DaemonError?
   private var status: Status?
+  private var rest = BreakRest()
   private var statusReadAt = MonotonicInstant(nanoseconds: 0)
 
   /// A refused request leaves the daemon reachable.
@@ -19,6 +20,7 @@ internal struct DaemonView: Sendable {
   internal mutating func apply(_ response: DaemonResponse, at now: MonotonicInstant) {
     switch response {
     case .status(let fresh):
+      if status?.phase == .onBreak, fresh.phase != .onBreak { rest.breakEnded() }
       status = fresh
       statusReadAt = now
       error = nil
@@ -31,6 +33,11 @@ internal struct DaemonView: Sendable {
     }
   }
 
+  /// Takes the Break on screen to its rest phase; without one, it does nothing.
+  internal mutating func startRest() {
+    if status?.phase == .onBreak { rest.start() }
+  }
+
   /// What the app shows at `now`, counting down from the last status.
   ///
   /// `extensionPending` hides the Extension: a poll answered before it still shows the old Break, so a second click
@@ -40,7 +47,8 @@ internal struct DaemonView: Sendable {
       status: status,
       elapsed: now - statusReadAt,
       daemonUnreachable: isUnreachable,
-      extendPending: extensionPending
+      extendPending: extensionPending,
+      rest: rest
     )
   }
 }

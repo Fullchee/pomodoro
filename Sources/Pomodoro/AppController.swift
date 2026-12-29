@@ -51,6 +51,7 @@ internal final class AppController: NSObject, NSApplicationDelegate, NSMenuDeleg
       self?.link.send(.report(.lockEscaped(reason: reason)))
     }
     lockContent.onRequest = { [weak self] request in self?.link.send(request) }
+    lockContent.onRest = { [weak self] in self?.link.startRest() }
     lock.selfTest.onFailure = { [weak self] failures in
       self?.log.error("tamper 7, lock check failed: \(failures.description, privacy: .public)")
       self?.link.send(.report(.selfTestFailed(failures.map(\.description))))

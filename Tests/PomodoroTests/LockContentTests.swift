@@ -37,6 +37,7 @@ internal struct LockContentTests {
 
   private static func screen(
     lines: [String] = ["Break", "4:59"],
+    phase: BreakPhase? = nil,
     nextSection: LockScreen.NextSection? = nil,
     checkInDue: Bool = false,
     review: String? = nil,
@@ -47,6 +48,7 @@ internal struct LockContentTests {
   ) -> LockScreen {
     LockScreen(
       lines: lines,
+      phase: phase,
       breakLeft: .seconds(299),
       nextSection: nextSection,
       checkInDue: checkInDue,
@@ -56,6 +58,15 @@ internal struct LockContentTests {
       extendsBreak: extendsBreak,
       extendTitle: extendTitle
     )
+  }
+
+  private func window(showing view: NSView) -> NSWindow {
+    let window = NSWindow(
+      contentRect: NSRect(x: 0, y: 0, width: 600, height: 300), styleMask: [], backing: .buffered, defer: true
+    )
+    window.isReleasedWhenClosed = false
+    window.contentView = view
+    return window
   }
 
   private func typingField() throws -> NSTextField {
@@ -118,11 +129,76 @@ internal struct LockContentTests {
   }
 
   @Test
-  internal func aPickIsTypedIntoTheFocusedIntentionField() throws {
-    let window = NSWindow(
-      contentRect: NSRect(x: 0, y: 0, width: 600, height: 300), styleMask: [], backing: .buffered, defer: true
+  internal func theReviewPhaseEndsWithARestButton() throws {
+    var rests = 0
+    content.onRest = { rests += 1 }
+    content.fill([first, second])
+    content.show(Self.screen(phase: .review))
+    #expect(Set(["Copy for Slack", "Today", "Today's sessions"]).isSubset(of: first.visibleTexts))
+    #expect(!second.visibleTexts.contains("Rest"))
+    try first.click("Rest")
+    #expect(rests == 1)
+  }
+
+  @Test
+  internal func theRestPhaseShowsOnlyItsLinesAndTheStandupButton() {
+    content.fill([first])
+    content.show(Self.screen(lines: ["", "3m", "A good time to stand up"], phase: .rest))
+    #expect(first.visibleTexts.filter { !$0.isEmpty } == ["3m", "A good time to stand up", "Stand-up note"])
+  }
+
+  @Test
+  internal func theStandupButtonBringsTheNoteBackAndPutsItAway() throws {
+    content.fill([first])
+    content.show(Self.screen(phase: .rest))
+    try first.click("Stand-up note")
+    content.show(Self.screen(phase: .rest))
+    #expect(first.visibleTexts.contains("Copy for Slack"))
+    #expect(!first.visibleTexts.contains("Today's sessions"))
+    try first.click("Hide stand-up note")
+    #expect(!first.visibleTexts.contains("Copy for Slack"))
+  }
+
+  @Test
+  internal func theIntentionPhaseLeavesOutTheDayAndNote() {
+    content.fill([first])
+    content.show(Self.screen(phase: .intention, checkInDue: true, review: "Fix login", intentionDue: true))
+    #expect(
+      Set([Display.checkInPrompt, "Partly", "Set intention", "DEV-7 Fix login"]).isSubset(of: first.visibleTexts)
     )
-    window.contentView = first
+    #expect(Set(["Rest", "Stand-up note", "Copy for Slack", "Today"]).isDisjoint(with: first.visibleTexts))
+  }
+
+  @Test
+  internal func aNoteBeingTypedKeepsTheKeyboardWhenTheIntentionIsAskedFor() throws {
+    let window = window(showing: first)
+    content.fill([first])
+    content.show(Self.screen(phase: .rest))
+    try first.click("Stand-up note")
+    #expect(window.firstResponder === standup.note.textView)
+    content.show(Self.screen(phase: .intention, intentionDue: true))
+    #expect(content.typingView === standup.note.textView)
+    #expect(first.visibleTexts.contains("Copy for Slack"))
+    content.show(nil)
+    content.show(Self.screen(phase: .rest))
+    #expect(!first.visibleTexts.contains("Copy for Slack"))
+    #expect(content.typingView == nil)
+  }
+
+  @Test
+  internal func aHalfTypedIntentionSurvivesMoreRest() throws {
+    content.fill([first])
+    content.show(Self.screen(phase: .intention, intentionDue: true, prefill: "Edit"))
+    try typingField().stringValue = "Half typed"
+    content.show(Self.screen(phase: .rest, prefill: "Edit"))
+    content.show(Self.screen(phase: .intention, intentionDue: true, prefill: "Edit"))
+    #expect(try typingField().stringValue == "Half typed")
+  }
+
+  @Test
+  internal func aPickIsTypedIntoTheFocusedIntentionField() throws {
+    let window = window(showing: first)
+    defer { window.close() }
     content.fill([first])
     content.show(Self.startLock)
     try first.click("DEV-7 Fix login")

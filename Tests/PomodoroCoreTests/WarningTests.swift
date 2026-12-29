@@ -73,6 +73,7 @@ internal struct WarningTests {
 
 private let kBreakLock = LockScreen(
   lines: ["Break"],
+  phase: .review,
   breakLeft: Rules.breakLength,
   nextSection: nil,
   checkInDue: false,

@@ -14,6 +14,7 @@ public struct AppScreen: Equatable, Sendable {
 
   private static let startLock = LockScreen(
     lines: ["Ready to work", "Your intention starts the session"],
+    phase: nil,
     breakLeft: nil,
     nextSection: nil,
     checkInDue: false,
@@ -49,7 +50,7 @@ public struct AppScreen: Equatable, Sendable {
   /// `daemonUnreachable` lifts a Break held past its time, since the daemon can't take the Intention that ends it.
   ///
   /// `extendPending` hides the extension, since a poll answered before it still shows the old Break.
-  internal init(status: Status?, elapsed: Duration, daemonUnreachable: Bool, extendPending: Bool) {
+  internal init(status: Status?, elapsed: Duration, daemonUnreachable: Bool, extendPending: Bool, rest: BreakRest) {
     let remaining = status?.remaining(after: elapsed)
     let holdsForIntention =
       !daemonUnreachable && remaining.map { status?.holdsForIntention(remaining: $0) == true } == true
@@ -66,23 +67,25 @@ public struct AppScreen: Equatable, Sendable {
 
     switch (phase, status, status?.section, remaining) {
     case (.onBreak, let status?, let section?, let remaining?):
-      let heading = Display.breakHeading(
-        breakMinutes: section.breakMinutes,
-        workMinutes: section.workMinutes ?? section.minutes,
-        lengthenedBy: section.breakLengthenedBy
+      let breakPhase = BreakPhase(
+        remaining: remaining, length: .minutes(section.breakMinutes), restStarted: rest.isStarted
       )
-      let lines = [heading, Display.minutes(remaining), section.label]
+      let lines =
+        breakPhase == .rest
+        ? ["", Display.minutes(remaining), rest.suggestion]
+        : [Self.breakHeading(section), Display.minutes(remaining), section.label]
       content = .lock(
         LockScreen(
           lines: holdsForIntention ? lines + [Self.holdLine] : lines,
+          phase: breakPhase,
           breakLeft: remaining,
           nextSection: LockScreen.NextSection(after: status),
-          checkInDue: status.checkInDue,
-          review: status.reviewDue ? section.label : nil,
-          intentionDue: status.intentionDue,
+          checkInDue: breakPhase != .rest && status.checkInDue,
+          review: breakPhase != .rest && status.reviewDue ? section.label : nil,
+          intentionDue: breakPhase == .intention && status.intentionDue,
           prefill: status.nextLabel,
-          extendsBreak: true,
-          extendTitle: extendTitle
+          extendsBreak: breakPhase == .intention,
+          extendTitle: breakPhase == .intention ? extendTitle : nil
         )
       )
 
@@ -95,6 +98,14 @@ public struct AppScreen: Equatable, Sendable {
     default:
       content = .clear
     }
+  }
+
+  private static func breakHeading(_ section: SectionStatus) -> String {
+    Display.breakHeading(
+      breakMinutes: section.breakMinutes,
+      workMinutes: section.workMinutes ?? section.minutes,
+      lengthenedBy: section.breakLengthenedBy
+    )
   }
 
   private static func extendTitle(left: Int) -> String {
