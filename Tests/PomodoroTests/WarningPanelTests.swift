@@ -132,6 +132,11 @@ internal struct WarningPanelTests {
   }
 
   @Test
+  internal func theControlsUseDarkModeColorsOnTheDarkBanner() {
+    #expect(WarningPanel().stoppingPointButton.effectiveAppearance.name == .darkAqua)
+  }
+
+  @Test
   internal func aClickInTheFieldCanTakeKeystrokes() {
     #expect(WarningPanel().panel.canBecomeKey)
   }

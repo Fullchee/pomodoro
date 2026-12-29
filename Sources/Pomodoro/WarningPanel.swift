@@ -105,6 +105,8 @@ internal final class WarningPanel {
     )
     panel.level = .statusBar
     panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
+    // The banner is dark in light mode too, where the button's text would be black.
+    panel.appearance = NSAppearance(named: .darkAqua)
     panel.isOpaque = false
     panel.hasShadow = true
     panel.ignoresMouseEvents = true
