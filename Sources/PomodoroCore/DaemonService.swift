@@ -156,8 +156,10 @@ public final class DaemonService: Sendable {
       meetingPatterns: state.config.meetingPatterns
     )
     state.totalSleep = totalSleep
-    state.timeline.checkInZone = zone(state, at: moment)
+    // A Break that came due in a sleep past midnight belongs to the Day the sleep began.
+    state.timeline.checkInZone = state.journal.zone(on: JournalDay.of(moment.wall(at: moment.now - reading.slept)))
     let events = state.timeline.catchUp(reading)
+    state.timeline.checkInZone = zone(state, at: moment)
     if reading.didSleep { state.alerts.wokeUp() }
     record(events, at: moment, in: &state)
   }

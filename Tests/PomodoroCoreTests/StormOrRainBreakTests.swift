@@ -110,4 +110,34 @@ internal struct StormOrRainBreakTests {
     #expect(status?.phase == .onBreak)
     #expect(status?.section?.breakMinutes == minutes)
   }
+
+  @Test
+  internal func aSleepPastMidnightKeepsTheLongerBreak() async throws {
+    let daemon = try await syncing()
+    await onBreak(daemon)
+    _ = await daemon.app(.checkIn(score: 1))
+    _ = await daemon.app(.setIntention("Next"))
+    let midnight = try #require(ISO8601DateFormatter().date(from: "2027-01-16T00:00:00-05:00"))
+    let untilMidnight = midnight.timeIntervalSince(daemon.host.wallClock)
+    daemon.fakeClock.advance(by: .seconds(untilMidnight - 12 * 60))
+    _ = await daemon.poll(.quiet)
+    _ = await daemon.cli(.start(minutes: 10, label: "Next"))
+    daemon.fakeClock.advance(by: .seconds(5 * 60))
+    _ = await daemon.poll(.quiet)
+    daemon.fakeClock.sleep(for: .seconds(9 * 60))
+    let onBreak = await daemon.poll(.quiet)
+    #expect(onBreak?.phase == .onBreak)
+    #expect(onBreak?.section?.breakMinutes == 10)
+    #expect(onBreak?.section?.breakLengthenedBy == .storm)
+
+    _ = await daemon.app(.setIntention("Today"))
+    daemon.fakeClock.advance(by: .seconds(10 * 60))
+    _ = await daemon.poll(.quiet)
+    let started = await daemon.cli(.start(minutes: 10, label: "Today"))
+    guard case .status(let today) = started else {
+      Issue.record("expected a status")
+      return
+    }
+    #expect(today.section?.breakMinutes == 5)
+  }
 }
