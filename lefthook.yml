@@ -14,4 +14,4 @@ pre-commit:
       glob: "*.sh"
       run: mise x -- shfmt -d {staged_files}
     betterleaks:
-      run: mise x -- betterleaks git --staged --no-banner --redact -c .betterleaks.toml .
+      run: git diff --cached --no-ext-diff --no-textconv --no-color --src-prefix=a/ --dst-prefix=b/ | mise x -- betterleaks stdin --git-diff --no-banner --redact -c .betterleaks.toml
