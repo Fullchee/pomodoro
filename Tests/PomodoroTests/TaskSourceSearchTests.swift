@@ -115,7 +115,7 @@ internal struct TaskSourceSearchTests {
     #expect(source.canSearch)
     source.search("login")
     try await source.connect(nil)
-    #expect(source.lines == .message("Jira connects from the menu bar"))
+    #expect(source.lines == .message("Not connected yet. The menu bar has Connect Jira…"))
     #expect(!source.canSearch)
   }
 

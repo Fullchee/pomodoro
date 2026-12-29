@@ -40,7 +40,7 @@ internal struct LockPickListTests {
 
   @Test
   internal func onlyASourceThatCanSearchShowsASearchField() throws {
-    let jira = StubPickSource(.message("Jira connects from the menu bar"))
+    let jira = StubPickSource(.message("Not connected yet. The menu bar has Connect Jira…"))
     let list = LockPickList(sources: [jira], defaults: try Self.defaults())
     #expect(list.sections[0].searchField.isHidden)
     jira.canSearch = true
