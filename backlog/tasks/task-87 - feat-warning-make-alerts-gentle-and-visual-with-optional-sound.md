@@ -1,17 +1,29 @@
 ---
 id: TASK-87
 title: 'feat(warning): make alerts gentle and visual, with optional sound'
-status: To Do
-assignee: []
+status: Done
+assignee:
+  - '@Fullchee'
 created_date: '2026-12-20T21:23:33Z'
-updated_date: '2026-12-29T17:21:33Z'
+updated_date: '2026-12-29T18:11:06Z'
 field_updated_at:
-  content: '2026-12-29T17:21:33.531Z'
+  status: '2026-12-29T18:11:06.226Z'
+  assignee: '2026-12-29T17:27:16.950Z'
+  content: '2026-12-29T18:11:06.226Z'
 labels:
   - ready-for-agent
 dependencies: []
 references:
   - https://github.com/Fullchee/pomodoro/issues/87
+workflow_history:
+  - at: '2026-12-29T17:27:16Z'
+    from: To Do
+    status: In Progress
+  - at: '2026-12-29T18:11:05Z'
+    checked: {ac: [1, 2, 3]}
+  - at: '2026-12-29T18:11:06Z'
+    from: In Progress
+    status: Done
 ---
 
 ## Description
@@ -26,7 +38,13 @@ references:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The 5-minute, 1-minute and 10-second warnings grow in size or move closer to the centre, with no flashing.
-- [ ] #2 A setting turns warning sounds off; when on, sounds are soft.
-- [ ] #3 The warning schedule stays the same every time.
+- [x] #1 The 5-minute, 1-minute and 10-second warnings grow in size or move closer to the centre, with no flashing.
+- [x] #2 A setting turns warning sounds off; when on, sounds are soft.
+- [x] #3 The warning schedule stays the same every time.
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Warnings grow and move towards the centre at 5 minutes, 1 minute and 10 seconds, without flashing. One soft chime plays at 1 minute; "Play warning sound" in the menu bar turns it off. The schedule is the same every time, and tests cover it.
+<!-- SECTION:FINAL_SUMMARY:END -->

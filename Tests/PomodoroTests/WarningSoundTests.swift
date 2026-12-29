@@ -18,13 +18,16 @@ internal struct WarningSoundTests {
   }
 
   @Test
-  internal func theSoundIsOnAndSoftAtFirst() throws {
+  internal func theSoundIsOnAtFirstAndSoftlyFollowsTheAlertVolume() throws {
     let sound = WarningSound(defaults: try Self.defaults())
     var volumes: [Float] = []
     sound.playChime = { volumes.append($0.volume) }
-    sound.play()
+    for alertVolume: Float in [1, 0.5, 0] {
+      sound.alertVolume = { alertVolume }
+      sound.play()
+    }
     #expect(sound.menuItem().state == .on)
-    #expect(volumes == [0.25])
+    #expect(volumes == [0.25, 0.125, 0])
   }
 
   @Test
