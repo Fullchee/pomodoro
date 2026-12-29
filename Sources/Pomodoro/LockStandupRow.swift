@@ -23,7 +23,7 @@ internal final class LockStandupRow: NSObject {
     return LockRows.column([button, noteHolder])
   }
 
-  /// An opened note stays through the Intention phase, so typing in it isn't cut off; a lift puts it away.
+  /// An opened note stays through the Intention phase until it's hidden or the lock lifts.
   internal func show(_ screen: LockScreen?) {
     shown = screen
     if screen == nil { isOpened = false }
@@ -31,7 +31,7 @@ internal final class LockStandupRow: NSObject {
   }
 
   private func draw() {
-    button.isHidden = shown?.phase != .rest
+    button.isHidden = shown?.phase != .rest && !isOpened
     button.title = isOpened ? "Hide stand-up note" : "Stand-up note"
     noteHolder.isHidden = shown?.showsDay == false && !isOpened
   }

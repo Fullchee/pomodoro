@@ -20,4 +20,14 @@ extension LockContentTests {
     window.makeFirstResponder(field)
     #expect(field.currentEditor()?.selectedRange == NSRange(location: 10, length: 0))
   }
+
+  @Test
+  internal func anOpenedNoteCanBePutAwayInTheIntentionPhase() throws {
+    content.fill([first])
+    content.show(Self.breakLock(.rest))
+    try first.click("Stand-up note")
+    content.show(Self.breakLock(.intention))
+    try first.click("Hide stand-up note")
+    #expect(Set(["Stand-up note", "Copy for Slack"]).isDisjoint(with: first.visibleTexts))
+  }
 }
