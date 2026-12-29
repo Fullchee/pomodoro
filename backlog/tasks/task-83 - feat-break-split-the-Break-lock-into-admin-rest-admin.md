@@ -4,11 +4,12 @@ title: 'feat(break): split the Break lock into admin, rest, admin'
 status: To Do
 assignee: []
 created_date: '2026-12-20T21:23:16Z'
-updated_date: '2026-12-29T17:21:36Z'
+updated_date: '2026-12-29T20:19:34Z'
 field_updated_at:
-  content: '2026-12-29T17:21:36.261Z'
+  content: '2026-12-29T20:19:34.364Z'
+  labels: '2026-12-29T20:19:34.364Z'
 labels:
-  - ready-for-human
+  - ready-for-agent
 dependencies: []
 references:
   - https://github.com/Fullchee/pomodoro/issues/83
@@ -26,10 +27,11 @@ references:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Start: the Day timeline, Stand-up note and Check-in show until you press "Rest" (or after 2 minutes).
+- [ ] #1 Start: the Day timeline, Stand-up note, Check-in and "Did you do it?" review show until you press "Rest" (or after 2 minutes).
 - [ ] #2 Middle: a low-stimulus screen with the time left and one suggestion (stand up, look outside, drink water).
-- [ ] #3 End: in the last minute, the Intention field shows; the existing "holds until an Intention is set" rule stays.
-- [ ] #4 The Stand-up note stays reachable from the menu bar during the middle phase.
+- [ ] #3 Middle: a small "Stand-up note" button brings the note back onto the shield; the lock and its kiosk options stay as strong as today.
+- [ ] #4 End: in the last minute, the Intention field and the two extend buttons show; the existing "holds until an Intention is set" rule stays.
+- [ ] #5 A Check-in or review left unanswered when the middle phase starts carries into the end phase.
 <!-- AC:END -->
 
 ## Comments
@@ -57,6 +59,20 @@ So the menu bar can't reach the note during any Break today.
    - **B:** uncover the menu bar during the middle phase. This weakens the kiosk rules and needs a spec change.
 2. Where do the "Did you do it?" review and the two extend buttons go? Suggested: review at the start, extend buttons at the end with the Intention.
 3. If you press "Rest" or 2 minutes pass with the Check-in or review unanswered, do they carry into the end phase, or drop? Suggested: carry into the end phase.
+
+---
+
+author: @Fullchee
+created: 2026-12-29T20:19:34Z
+
+---
+
+Decided by the owner on 2026-12-29, all three as suggested:
+1. A "Stand-up note" button on the calm screen replaces menu bar access.
+2. The review shows at the start; the extend buttons show at the end with the Intention.
+3. An unanswered Check-in or review carries into the end phase.
+
+The acceptance criteria now say this.
 
 ---
 <!-- COMMENTS:END -->
