@@ -1,18 +1,30 @@
 ---
 id: TASK-83
 title: 'feat(break): split the Break lock into admin, rest, admin'
-status: To Do
-assignee: []
+status: Done
+assignee:
+  - '@Fullchee'
 created_date: '2026-12-20T21:23:16Z'
-updated_date: '2026-12-29T20:19:34Z'
+updated_date: '2026-12-29T20:34:21Z'
 field_updated_at:
-  content: '2026-12-29T20:19:34.364Z'
+  status: '2026-12-29T20:34:21.635Z'
+  assignee: '2026-12-29T20:19:59.579Z'
   labels: '2026-12-29T20:19:34.364Z'
+  content: '2026-12-29T20:34:21.635Z'
 labels:
   - ready-for-agent
 dependencies: []
 references:
   - https://github.com/Fullchee/pomodoro/issues/83
+workflow_history:
+  - at: '2026-12-29T20:19:59Z'
+    from: To Do
+    status: In Progress
+  - at: '2026-12-29T20:34:21Z'
+    checked: {ac: [1, 2, 3, 4, 5]}
+  - at: '2026-12-29T20:34:21Z'
+    from: In Progress
+    status: Done
 ---
 
 ## Description
@@ -27,11 +39,11 @@ references:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Start: the Day timeline, Stand-up note, Check-in and "Did you do it?" review show until you press "Rest" (or after 2 minutes).
-- [ ] #2 Middle: a low-stimulus screen with the time left and one suggestion (stand up, look outside, drink water).
-- [ ] #3 Middle: a small "Stand-up note" button brings the note back onto the shield; the lock and its kiosk options stay as strong as today.
-- [ ] #4 End: in the last minute, the Intention field and the two extend buttons show; the existing "holds until an Intention is set" rule stays.
-- [ ] #5 A Check-in or review left unanswered when the middle phase starts carries into the end phase.
+- [x] #1 Start: the Day timeline, Stand-up note, Check-in and "Did you do it?" review show until you press "Rest" (or after 2 minutes).
+- [x] #2 Middle: a low-stimulus screen with the time left and one suggestion (stand up, look outside, drink water).
+- [x] #3 Middle: a small "Stand-up note" button brings the note back onto the shield; the lock and its kiosk options stay as strong as today.
+- [x] #4 End: in the last minute, the Intention field and the two extend buttons show; the existing "holds until an Intention is set" rule stays.
+- [x] #5 A Check-in or review left unanswered when the middle phase starts carries into the end phase.
 <!-- AC:END -->
 
 ## Comments
@@ -76,3 +88,9 @@ The acceptance criteria now say this.
 
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+The Break lock has three phases: review (until Rest is pressed or 2 minutes pass), a calm rest screen with the time left, one suggestion and a Stand-up note button, and the Intention with both extend buttons in the last minute. An unanswered Check-in or review carries into the Intention phase. The lock is equally strong in every phase.
+<!-- SECTION:FINAL_SUMMARY:END -->
