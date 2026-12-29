@@ -13,9 +13,8 @@ internal struct WarningSoundTests {
   }
 
   private static func toggle(_ sound: WarningSound) {
-    let menu = NSMenu()
-    menu.addItem(sound.menuItem())
-    menu.performActionForItem(at: 0)
+    let item = sound.menuItem()
+    _ = unsafe item.target?.perform(item.action, with: item)
   }
 
   @Test
