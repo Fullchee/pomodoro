@@ -1,18 +1,30 @@
 ---
 id: TASK-84
 title: 'feat(break): add a body check to the Break'
-status: To Do
-assignee: []
+status: Done
+assignee:
+  - '@Fullchee'
 created_date: '2026-12-20T21:23:30Z'
-updated_date: '2026-12-29T17:21:35Z'
+updated_date: '2026-12-29T20:36:59Z'
 field_updated_at:
-  content: '2026-12-29T17:21:35.108Z'
+  status: '2026-12-29T20:36:59.054Z'
+  assignee: '2026-12-29T20:34:50.739Z'
+  content: '2026-12-29T20:36:59.054Z'
 labels:
   - ready-for-agent
 dependencies:
   - TASK-83
 references:
   - https://github.com/Fullchee/pomodoro/issues/84
+workflow_history:
+  - at: '2026-12-29T20:34:50Z'
+    from: To Do
+    status: In Progress
+  - at: '2026-12-29T20:36:58Z'
+    checked: {ac: [1, 2, 3]}
+  - at: '2026-12-29T20:36:59Z'
+    from: In Progress
+    status: Done
 ---
 
 ## Description
@@ -27,7 +39,13 @@ references:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The four prompts show on the rest phase of the Break lock as plain text or tick boxes.
-- [ ] #2 Ticks are optional and never block the Break from ending.
-- [ ] #3 No score, streak or "missed" state.
+- [x] #1 The four prompts show on the rest phase of the Break lock as plain text or tick boxes.
+- [x] #2 Ticks are optional and never block the Break from ending.
+- [x] #3 No score, streak or "missed" state.
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+The rest phase of the Break lock shows "Water? Food? Toilet? Move?" as plain text under the suggestion. It takes no answer, so it never blocks the Break and nothing is scored or missed.
+<!-- SECTION:FINAL_SUMMARY:END -->

@@ -15,6 +15,8 @@ public enum Display {
 
   /// The break lock's extend button.
   public static let extendBreakTitle = "+\(Rules.breakExtensionMinutes) min break"
+  /// The body signals to check for in the rest phase; it asks for no answer.
+  public static let bodyCheck = "Water? Food? Toilet? Move?"
   /// The most items the break lock lists from one service, such as Jira.
   public static let maxPicks = 10
   /// The question above the intention field on the break lock.

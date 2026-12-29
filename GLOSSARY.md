@@ -13,7 +13,7 @@ The lock that follows a **Work session**. It lasts 5 minutes after up to 25 minu
 _Avoid_: Rest, pause
 
 **Break phase**:
-The part of a **Break** its lock is in. **Review** shows the Check-in, "Did you do it?", **Stand-up note** and **Day timeline** until you press "Rest" or 2 minutes pass. **Rest** shows only the time left and one suggestion, with a button that brings the Stand-up note back. **Intention**, from the last minute on, asks for the **Intention**, offers more time, and carries a Check-in or review left unanswered. Every phase locks equally.
+The part of a **Break** its lock is in. **Review** shows the Check-in, "Did you do it?", **Stand-up note** and **Day timeline** until you press "Rest" or 2 minutes pass. **Rest** shows only the time left, one suggestion and the body check ("Water? Food? Toilet? Move?"), which takes no answer, with a button that brings the Stand-up note back. **Intention**, from the last minute on, asks for the **Intention**, offers more time, and carries a Check-in or review left unanswered. Every phase locks equally.
 _Avoid_: Admin phase, stage, step
 
 **Intention**:

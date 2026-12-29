@@ -72,7 +72,7 @@ public struct AppScreen: Equatable, Sendable {
       )
       let lines =
         breakPhase == .rest
-        ? ["", Display.minutes(remaining), rest.suggestion]
+        ? ["", Display.minutes(remaining), rest.suggestion, Display.bodyCheck]
         : [Self.breakHeading(section), Display.minutes(remaining), section.label]
       content = .lock(
         LockScreen(

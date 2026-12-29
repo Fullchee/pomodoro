@@ -2,7 +2,7 @@
 public enum BreakPhase: Equatable, Sendable {
   /// The end: the Intention, the extend buttons and any Check-in or review still unanswered.
   case intention
-  /// The middle: the time left and one suggestion.
+  /// The middle: the time left, one suggestion and the body check.
   case rest
   /// The start: the Check-in, "Did you do it?", Stand-up note and Day timeline.
   case review

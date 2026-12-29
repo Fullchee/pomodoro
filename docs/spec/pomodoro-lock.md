@@ -93,7 +93,7 @@ Proven by the [lock prototype](../research/macos-break-blocker.md#prototype-resu
 - **Self-test**: on launch, after an OS update and after a screen change, the app shows a 1-second invisible lock and checks every screen is covered and the tap is on. Failure is trigger 7.
 - **Lock screen content**: three phases, with the same windows, kiosk options and event tap in each.
   - **Review**, until "Rest" is pressed or 2 minutes pass: countdown, the section label, the Check-in picker when due, "Did you do it?", the stand-up note, the Day timeline, and today's calendar with a form that adds an event to the Mac's default calendar.
-  - **Rest**: countdown, one suggestion, and a button that brings the stand-up note back.
+  - **Rest**: countdown, one suggestion, the body check "Water? Food? Toilet? Move?" as plain text, and a button that brings the stand-up note back.
   - **Intention**, from the last minute until the break ends: the intention field until set, both extend buttons, and a Check-in or review still unanswered.
 
 ## Call detection

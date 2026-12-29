@@ -148,8 +148,9 @@ internal struct LockContentTests {
   @Test
   internal func theRestPhaseShowsOnlyItsLinesAndTheStandupButton() {
     content.fill([first])
-    content.show(Self.screen(lines: ["", "3m", "A good time to stand up"], phase: .rest))
-    #expect(first.visibleTexts.filter { !$0.isEmpty } == ["3m", "A good time to stand up", "Stand-up note"])
+    let lines = ["3m", "A good time to stand up", "Water? Food? Toilet? Move?"]
+    content.show(Self.screen(lines: [""] + lines, phase: .rest))
+    #expect(first.visibleTexts.filter { !$0.isEmpty } == lines + ["Stand-up note"])
   }
 
   @Test

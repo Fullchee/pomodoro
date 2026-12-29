@@ -41,9 +41,9 @@ internal struct BreakPhaseTests {
   }
 
   @Test
-  internal func theRestPhaseShowsOnlyTheTimeLeftAndOneSuggestion() throws {
+  internal func theRestPhaseShowsOnlyTheTimeLeftOneSuggestionAndTheBodyCheck() throws {
     let lock = try lock(after: 120)
-    #expect(lock.lines == ["", "3m", "A good time to stand up"])
+    #expect(lock.lines == ["", "3m", "A good time to stand up", "Water? Food? Toilet? Move?"])
     #expect(!lock.checkInDue)
     #expect(lock.review == nil)
     #expect(!lock.intentionDue)
@@ -83,13 +83,13 @@ internal struct BreakPhaseTests {
   internal mutating func theNextBreakStartsWithItsReviewAndAnotherSuggestion() throws {
     daemonView.startRest()
     daemonView.apply(.status(try draftPlanStatus(at: 21)), at: at(0))
-    #expect(try lock(after: 0).lines.last == "A good time to stand up")
-    var suggestions: [String?] = []
+    #expect(try lock(after: 0).lines[2] == "A good time to stand up")
+    var suggestions: [String] = []
     for _ in 1...3 {
       daemonView.apply(.status(try draftPlanStatus(at: 5)), at: at(0))
       daemonView.apply(.status(try draftPlanStatus(at: 20)), at: at(0))
       #expect(try lock(after: 0).phase == .review)
-      suggestions.append(try lock(after: 120).lines.last)
+      suggestions.append(try lock(after: 120).lines[2])
     }
     #expect(
       suggestions == ["A good time to look outside", "A good time to drink some water", "A good time to stand up"]
