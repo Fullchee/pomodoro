@@ -1,12 +1,14 @@
+# A finding is skipped when `filter` is true.
+filter = '''
+(
+    // Test fixtures use made-up settings passwords
+    finding.rule_id == "generic-password" &&
+    matchesAny(attributes["path"], [`^Tests/`])
+)
+||
+// Error codes and messages named after a password, not password values
+matchesAny(finding.match, [`Password:\s*"(wrong-password|Wrong settings password\.|The settings password can't be empty\.)"`])
+'''
+
 [extend]
 useDefault = true
-
-[[allowlists]]
-description = "Test fixtures use made-up settings passwords"
-targetRules = ["generic-password"]
-paths = ['''^Tests/''']
-
-[[allowlists]]
-description = "Error codes and messages named after a password, not password values"
-regexTarget = "match"
-regexes = ['''Password: "(wrong-password|Wrong settings password\.|The settings password can't be empty\.)"''']
