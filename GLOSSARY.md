@@ -9,7 +9,7 @@ One timed block of work, 10 to 45 minutes long, with a label. A **Break** follow
 _Avoid_: Section, pomodoro, work block
 
 **Break**:
-The lock that follows a **Work session**. It lasts 5 minutes after up to 25 minutes of work, 10 after up to 45, and 15 after an **Extension** or more than 45; time held for a call or meeting counts as work. **Scheduled breaks** keep their own windows. Nothing ends it early, and it holds past its time until an **Intention** is set.
+The lock that follows a **Work session**. It lasts 5 minutes after up to 25 minutes of work, 10 after up to 45, and 15 after an **Extension** or more than 45; time held for a call or meeting counts as work. One that starts after a Storm or Rain Check-in that Day is longer, by a set number of minutes. **Scheduled breaks** keep their own windows. Nothing ends it early, and it holds past its time until an **Intention** is set.
 _Avoid_: Rest, pause
 
 **Intention**:
@@ -105,5 +105,5 @@ What the Mac is doing at one **Moment**: how long it slept, the call that is on 
 _Avoid_: Snapshot, sample, activity
 
 **Last activity**:
-What the app last told the daemon: input idle time, the mic and camera, and the Mac's calendar. The daemon believes it for 5 seconds, then the app counts as gone, with no call, Held meeting or idle time. The calendar outlives that, so a **Work session** still ends before the next event. Each **Mac reading** is made from it, and so is the length of an auto-started **Work session**: the default, cut to fit the **Storm or Rain cap** and the time before the next event.
+What the app last told the daemon: input idle time, the mic and camera, and the Mac's calendar. The daemon believes it for 5 seconds, then the app counts as gone, with no call, Held meeting or idle time. The calendar outlives that, so a **Work session** still ends before the next event. Each **Mac reading** is made from it, and so is the length of an auto-started **Work session**: the default, cut to fit the **Storm or Rain cap** and the time before the next event, less the **Break** that follows.
 _Avoid_: Fresh activity, app report, heartbeat
