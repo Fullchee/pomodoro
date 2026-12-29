@@ -1,17 +1,29 @@
 ---
 id: TASK-85
 title: 'feat(checkin): let a Storm or Rain Check-in lengthen Breaks'
-status: To Do
-assignee: []
+status: Done
+assignee:
+  - '@Fullchee'
 created_date: '2026-12-20T21:23:32Z'
-updated_date: '2026-12-29T17:21:34Z'
+updated_date: '2026-12-29T18:10:23Z'
 field_updated_at:
-  content: '2026-12-29T17:21:34.560Z'
+  status: '2026-12-29T18:10:23.554Z'
+  assignee: '2026-12-29T17:27:17.584Z'
+  content: '2026-12-29T18:10:23.554Z'
 labels:
   - ready-for-agent
 dependencies: []
 references:
   - https://github.com/Fullchee/pomodoro/issues/85
+workflow_history:
+  - at: '2026-12-29T17:27:17Z'
+    from: To Do
+    status: In Progress
+  - at: '2026-12-29T18:10:23Z'
+    checked: {ac: [1, 2, 3, 4]}
+  - at: '2026-12-29T18:10:23Z'
+    from: In Progress
+    status: Done
 ---
 
 ## Description
@@ -26,8 +38,14 @@ references:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A setting adds minutes to every Break on a Storm or Rain Day (default +5).
-- [ ] #2 It stacks with Break scaling (#82) if that lands first.
-- [ ] #3 The Break lock says why the Break is longer.
-- [ ] #4 Unit tests cover a Storm Day, a Rain Day and a clear Day.
+- [x] #1 A setting adds minutes to every Break on a Storm or Rain Day (default +5).
+- [x] #2 It stacks with Break scaling (#82) if that lands first.
+- [x] #3 The Break lock says why the Break is longer.
+- [x] #4 Unit tests cover a Storm Day, a Rain Day and a clear Day.
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Breaks after a Storm or Rain Check-in are longer by stormOrRainExtraBreakMinutes (default 5), on top of the scaled Break length. The Break lock names the Check-in that lengthened it.
+<!-- SECTION:FINAL_SUMMARY:END -->

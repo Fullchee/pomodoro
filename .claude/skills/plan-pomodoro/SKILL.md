@@ -21,6 +21,7 @@ Use these fields:
 | `status.canStartPlan` | `true` when `pomo plan` is accepted now. An auto-started section can be replaced only in its first 5 minutes. |
 | `busy` | Today's calendar events, ISO 8601 UTC. Empty when `calendar` isn't `ok`: then plan as if there are no events. |
 | `minSectionMinutes`, `maxSectionMinutes` | The section range. `maxSectionMinutes` is 25 on a Storm or Rain day. |
+| `checkInZone`, `rules.stormOrRainExtraBreakMinutes` | On a `storm` or `rain` day, every break is this many minutes longer. |
 | `calendarGapMinutes` | Each section's break must end at least this long before an event. |
 | `history` | The last 30 days of sections, `plannedMinutes` against `actualMinutes`. |
 
