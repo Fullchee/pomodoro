@@ -1,6 +1,8 @@
 import AppKit
 import Testing
 
+@testable import Pomodoro
+
 extension NSView {
   /// Every button inside, hidden ones included.
   internal var buttons: [NSButton] {
@@ -19,6 +21,11 @@ extension NSView {
       return [field.stringValue]
     }
     return subviews.flatMap(\.visibleTexts)
+  }
+
+  /// The Day timeline's drawing inside, hidden or not.
+  internal var dayCanvas: LockDayCanvas? {
+    self as? LockDayCanvas ?? subviews.lazy.compactMap(\.dayCanvas).first
   }
 
   /// The text field inside with this placeholder, hidden or not.

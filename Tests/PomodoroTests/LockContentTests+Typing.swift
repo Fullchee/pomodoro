@@ -6,6 +6,30 @@ import Testing
 
 /// Where the keyboard goes on a lock, and what an unfinished edit does when the phase changes.
 extension LockContentTests {
+  /// Clicks the empty top of the Day timeline, which opens a new section in the editor.
+  private func clickTopOfDay(in window: NSWindow) throws {
+    let canvas = try #require(first.dayCanvas)
+    let point = canvas.convert(canvas.bounds.origin, to: nil)
+    canvas.mouseDown(with: try mouse(.leftMouseDown, at: point, in: window))
+    canvas.mouseUp(with: try mouse(.leftMouseUp, at: point, in: window))
+  }
+
+  private func mouse(_ type: NSEvent.EventType, at point: NSPoint, in window: NSWindow) throws -> NSEvent {
+    try #require(
+      NSEvent.mouseEvent(
+        with: type,
+        location: point,
+        modifierFlags: [],
+        timestamp: 0,
+        windowNumber: window.windowNumber,
+        context: nil,
+        eventNumber: 0,
+        clickCount: 1,
+        pressure: 1
+      )
+    )
+  }
+
   @Test
   internal func focusSelectsThePrefillButNotTypedWords() throws {
     let window = window(showing: first)
@@ -64,10 +88,9 @@ extension LockContentTests {
     let window = window(showing: first)
     content.fill([first])
     content.show(Self.breakLock(.review))
-    timeline.pointer(.press, at: 0)
-    timeline.pointer(.release, at: 0)
+    try clickTopOfDay(in: window)
     let label = try #require(first.textField(placeholder: "Label"))
-    window.makeFirstResponder(label)
+    #expect(content.typingView?.isDescendant(of: label) == true)
     content.show(Self.breakLock(.rest))
     #expect(first.visibleTexts.contains("Today's sessions"))
     content.show(Self.breakLock(.intention))
